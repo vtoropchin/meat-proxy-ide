@@ -2,9 +2,11 @@ import Core
 
 /// Разбор `git log` с форматом `LogParser.format`.
 enum LogParser {
-    /// Поля коммита, каждое завершается NUL; коммиты разделены `\n`.
-    static let format = "--format=%H%x00%P%x00%an%x00%ae%x00%at%x00%cn%x00%ce%x00%ct%x00%s%x00%b%x00"
-    private static let fieldCount = 10
+    /// Поля коммита, каждое завершается NUL; коммиты разделены `\n`. `%s` — заголовок git
+    /// (строки первого абзаца склеены пробелом), `%B` — сырое сообщение: из него берётся
+    /// только многострочный первый абзац (`Commit.subjectParagraph`).
+    static let format = "--format=%H%x00%P%x00%an%x00%ae%x00%at%x00%cn%x00%ce%x00%ct%x00%s%x00%b%x00%B%x00"
+    private static let fieldCount = 11
 
     /// Разбор без промежуточных массивов полей (на 100 000 коммитов это сотни тысяч копий),
     /// с общими строками для повторяющихся значений: хеш родителя и хеш самого коммита, имена
@@ -45,7 +47,8 @@ enum LogParser {
                         committer: Signature(
                             name: pool.intern(string(fields[5])), email: pool.intern(string(fields[6])),
                             timestamp: Int64(string(fields[7])) ?? 0),
-                        subject: string(fields[8]), body: body))
+                        subject: string(fields[8]), body: body,
+                        subjectParagraph: subjectParagraph(UnsafeBufferPointer(rebasing: buffer[fields[10]]))))
                 fields.removeAll(keepingCapacity: true)
             }
             // Хвост после последнего NUL — только перевод строки; иначе это неполное поле.
@@ -56,6 +59,39 @@ enum LogParser {
             throw GitError(kind: .unexpectedOutput, arguments: ["log"], message: "log: \(fieldCountSeen) fields")
         }
         return commits
+    }
+}
+
+extension LogParser {
+    /// Первый абзац сырого сообщения (`%B`), если в нём больше одной строки; иначе `nil`.
+    /// Ведущие пустые строки пропускаются, конец абзаца — пустая (из пробелов) строка, как у
+    /// git; пробелы в конце строк обрезаются. Однострочный абзац не создаёт строку.
+    static func subjectParagraph(_ raw: UnsafeBufferPointer<UInt8>) -> String? {
+        let newline = UInt8(ascii: "\n")
+        func isSpace(_ byte: UInt8) -> Bool { byte == 0x20 || (0x09...0x0D).contains(byte) }
+        /// Строки `[start, end)` без `\n`.
+        var lines: [Range<Int>] = []
+        var start = 0
+        while start < raw.count {
+            let end = raw[start...].firstIndex(of: newline) ?? raw.count
+            var trimmed = end
+            while trimmed > start, isSpace(raw[trimmed - 1]) { trimmed -= 1 }
+            if trimmed == start {
+                if !lines.isEmpty { break }
+            } else {
+                lines.append(start..<trimmed)
+                // Обычный случай — однострочный заголовок: дальше не читаем.
+                if lines.count == 1, end < raw.count {
+                    let next = end + 1
+                    let nextEnd = raw[next...].firstIndex(of: newline) ?? raw.count
+                    if raw[next..<nextEnd].allSatisfy(isSpace) { return nil }
+                }
+            }
+            start = end + 1
+        }
+        guard lines.count > 1 else { return nil }
+        return lines.map { String(decoding: UnsafeBufferPointer(rebasing: raw[$0]), as: UTF8.self) }
+            .joined(separator: "\n")
     }
 }
 

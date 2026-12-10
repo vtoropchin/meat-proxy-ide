@@ -18,12 +18,16 @@ public struct Commit: Equatable, Sendable, Identifiable {
     public var parents: [ObjectID]
     public var author: Signature
     public var committer: Signature
+    /// Заголовок в смысле git (`%s`): первый абзац, строки склеены пробелом.
     public var subject: String
     public var body: String
+    /// Первый абзац сообщения с исходными переводами строк — только если в нём больше одной
+    /// строки; иначе `nil` (совпадает с `subject`, лишняя копия не хранится).
+    public var subjectParagraph: String?
 
     public init(
         id: ObjectID, parents: [ObjectID], author: Signature, committer: Signature,
-        subject: String, body: String = ""
+        subject: String, body: String = "", subjectParagraph: String? = nil
     ) {
         self.id = id
         self.parents = parents
@@ -31,6 +35,7 @@ public struct Commit: Equatable, Sendable, Identifiable {
         self.committer = committer
         self.subject = subject
         self.body = body
+        self.subjectParagraph = subjectParagraph
     }
 
     public var isMerge: Bool { parents.count > 1 }
