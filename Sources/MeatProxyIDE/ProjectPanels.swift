@@ -35,8 +35,8 @@ enum ProjectPanels {
         // Конфликты merge/rebase (снизу); команда агента — настройка `conflicts.agentCommand`:
         registry.register(.conflictsPanel(agentCommand: ConflictsComposition.agentCommand))
 
-        // Find in Files (снизу):
-        // registry.register(.findPanel)
+        // Find in Files (снизу): ripgrep, если установлен, иначе git grep.
+        registry.register(.findPanel(makeSearcher: FindComposition.makeSearcher))
 
         // PR/MR (слева):
         registry.register(dependencies.pullRequests.listPanel)

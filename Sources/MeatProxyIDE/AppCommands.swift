@@ -69,7 +69,7 @@ enum AppCommands {
         registry.register(Command.branchSyncCommands)
 
         // Поиск (Search Everywhere ⇧⇧, Find in Files ⌘⇧F):
-        // registry.register(...)
+        registry.register(Command.findInFilesCommand)
 
         // PR/MR (Git → Create Pull Request…):
         registry.register(dependencies.pullRequests.createCommand)

@@ -29,6 +29,7 @@
 | Хранилище раскладки | `Sources/MeatProxyIDE/UserDefaultsWindowLayoutStore.swift` |
 | Панель коммита: модель и вариант использования / вью | `Sources/Core/Commit` / `Sources/UI/Commit` |
 | Панель конфликтов (`.conflicts`, снизу): модель / вью | `Sources/Core/Conflicts` / `Sources/UI/Conflicts` |
+| Find in Files: модель, запрос, порт `TextSearching` / адаптеры rg и git grep / панель | `Sources/Core/Search` / `Sources/Git/Search` / `Sources/UI/Find` |
 
 ## Добавить или заменить панель
 

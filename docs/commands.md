@@ -88,7 +88,7 @@ App, File, Edit, View, Navigate, Git, Window, Help (пустые не показ
 | Search Everywhere | `searchEverywhere` | ⇧⇧ | попап поиска файлов (`UI/FileSearch`) |
 | Go to File… | `goToFile` | ⇧⌘O | тот же попап поиска файлов |
 | Recent Files | `recentFiles` | ⌘E | попап недавних файлов |
-| Find in Files… | `findInFiles` | ⇧⌘F | открывает панель Find |
+| Find in Files… | `findInFiles` | ⇧⌘F | открывает панель Find и ставит фокус в поле запроса (`Command.findInFilesCommand`) |
 | Save All | `editorSaveAll` | ⌘S | сохраняет вкладки редактора окна; доступна при несохранённых правках |
 | Find…, Replace… | `editorFind`, `editorReplace` | ⌘F / ⌘R | панель поиска/замены в тексте вкладки (цепочка ответчиков: только с фокусом в редакторе) |
 | Line/Column… | `editorGoToLine` | ⌘L | переход к строке и столбцу во вкладке (цепочка ответчиков) |
