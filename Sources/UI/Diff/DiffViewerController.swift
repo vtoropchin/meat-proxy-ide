@@ -17,14 +17,26 @@ public final class DiffViewerController {
         return document.supportsPartialSelection ? .lines(view.selection) : .wholeFile
     }
 
+    /// Подсветка синтаксиса обеих сторон; `nil` — текст одним цветом.
+    public var highlighter: (any SyntaxHighlighting)?
+
+    /// Подсветка по умолчанию для всех вьюеров: задаёт Main при запуске, чтобы панели,
+    /// создающие вьюер сами (коммит, лог), получали её без лишних параметров.
+    public static var defaultHighlighter: (any SyntaxHighlighting)?
+
     private let reader: any DiffReading
     private var loading: Task<Void, Never>?
+    private var syntaxTask: Task<Void, Never>?
     /// Номер загрузки: устаревший результат не показывается.
     private var generation = 0
 
-    public init(reader: any DiffReading, view: DiffViewerView = DiffViewerView()) {
+    public init(
+        reader: any DiffReading, view: DiffViewerView = DiffViewerView(),
+        highlighter: (any SyntaxHighlighting)? = DiffViewerController.defaultHighlighter
+    ) {
         self.reader = reader
         self.view = view
+        self.highlighter = highlighter
         view.onSelectionChange = { [weak self] _ in
             self?.reportScope()
         }
@@ -50,6 +62,12 @@ public final class DiffViewerController {
     /// Ожидание текущей загрузки (для тестов и сценариев, которым нужен готовый документ).
     public func waitUntilLoaded() async {
         await loading?.value
+    }
+
+    /// Ожидание подсветки синтаксиса текущего документа (для тестов).
+    public func waitUntilHighlighted() async {
+        await loading?.value
+        await syntaxTask?.value
     }
 
     private func load(_ source: DiffSource, selection: DiffSelection?, keepSelectionIfUnchanged: Bool = false) {
@@ -83,6 +101,7 @@ public final class DiffViewerController {
             } else {
                 view.show(document, selectionEnabled: source.allowsSelection, selection: selection)
             }
+            highlightSyntax(of: document)
         case .success(.identical):
             view.showMessage("Contents are identical", path: source.path)
         case .failure(is CancellationError):
@@ -93,6 +112,19 @@ public final class DiffViewerController {
             view.showMessage("Cannot load diff: \(error)", path: source.path)
         }
         reportScope()
+    }
+
+    /// Раскраска приходит после показа документа: дифф виден сразу, цвет — когда готов.
+    /// Перечитывание того же содержимого её не отменяет: вью примет результат, только если
+    /// показывает тот же документ.
+    private func highlightSyntax(of document: DiffDocument) {
+        syntaxTask?.cancel()
+        guard let highlighter, !document.diff.isBinary else { return }
+        syntaxTask = Task { [weak self] in
+            let highlights = await DiffSyntax.highlight(document, using: highlighter)
+            guard let self, !Task.isCancelled else { return }
+            self.view.showSyntax(highlights, for: document)
+        }
     }
 
     private func reportScope() {

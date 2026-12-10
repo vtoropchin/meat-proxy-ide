@@ -1,6 +1,7 @@
 import AppKit
 import Core
 import Git
+import Syntax
 import UI
 
 /// Main: composition root. Единственное место, где встречаются конкретные модули:
@@ -20,6 +21,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let product = Self.productInfo(from: .main)
         // Окружение login-оболочки: PATH для хуков, LFS и credential helper при запуске из Dock.
         let git = GitCLI(environment: .app)
+        // Подсветка синтаксиса: у редактора и diff-вьюеров свои экземпляры (свой кэш деревьев и
+        // своя очередь), чтобы разбор сторон большого диффа не задерживал подсветку правки.
+        let syntax = TreeSitterHighlighter()
+        DiffViewerController.defaultHighlighter = TreeSitterHighlighter(cacheLimit: 2)
         let windows = WindowManager(
             product: product,
             projectEnvironment: ProjectWindowEnvironment(
@@ -31,7 +36,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     return Repository(root: root, git: git.client(for: root))
                 },
                 makeEditor: { repository in
-                    EditorSession(files: DiskTextFileStore(root: repository.root), baseline: repository.reader)
+                    EditorSession(
+                        files: DiskTextFileStore(root: repository.root), baseline: repository.reader, highlighter: syntax)
                 }
             )
         )

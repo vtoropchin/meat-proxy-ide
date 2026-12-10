@@ -21,6 +21,8 @@ public final class DiffViewerView: NSView {
 
     /// Показанный документ; `nil` — пусто или сообщение.
     public private(set) var document: DiffDocument?
+    /// Подсветка синтаксиса текущего документа; `.none` — пока не пришла или её нет.
+    public private(set) var syntax: DiffSyntaxHighlights = .none
 
     /// Выбранные для коммита строки. Меняется флажками; задаётся снаружи при показе.
     public var selection = DiffSelection() {
@@ -99,6 +101,7 @@ public final class DiffViewerView: NSView {
         let keepPosition = self.document?.path == document.path
         let topRow = keepPosition ? topVisibleRow(in: layoutMode) : 0
         self.document = document
+        syntax = .none
         isSelectionEnabled = selectionEnabled && document.supportsPartialSelection
         self.selection = selection ?? (isSelectionEnabled ? .all(in: document) : DiffSelection())
         currentChange = nil
@@ -109,9 +112,18 @@ public final class DiffViewerView: NSView {
         scroll(toRow: min(topRow, max(document.rowCount(in: layoutMode) - 1, 0)), alignment: .top)
     }
 
+    /// Подсветка синтаксиса показанного документа (приходит позже документа, вне главного
+    /// потока). Для другого документа не применяется.
+    public func showSyntax(_ highlights: DiffSyntaxHighlights, for document: DiffDocument) {
+        guard self.document == document, syntax != highlights else { return }
+        syntax = highlights
+        applyDocument()
+    }
+
     /// Показать сообщение вместо диффа (загрузка, ошибка, нет изменений).
     public func showMessage(_ text: String, path: RepoPath? = nil) {
         document = nil
+        syntax = .none
         isSelectionEnabled = false
         selection = DiffSelection()
         currentChange = nil
@@ -259,11 +271,11 @@ public final class DiffViewerView: NSView {
         if let document, !document.diff.isBinary {
             switch layoutMode {
             case .sideBySide:
-                let lines = DiffPaneLine.sideBySide(document)
+                let lines = DiffPaneLine.sideBySide(document, syntax: syntax)
                 leftPane.lines = lines.left
                 rightPane.lines = lines.right
             case .unified:
-                leftPane.lines = DiffPaneLine.unified(document)
+                leftPane.lines = DiffPaneLine.unified(document, syntax: syntax)
                 rightPane.lines = []
             }
         } else {
