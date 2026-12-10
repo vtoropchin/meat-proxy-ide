@@ -44,8 +44,8 @@ enum AppCommands {
         // Терминал (⌥F12 уже переключает панель Terminal):
         registry.register(TerminalComposition.toggleCommand)
 
-        // Редактор (Recent Files ⌘E):
-        // registry.register(...)
+        // Редактор (Save All ⌘S, Find ⌘F, Replace ⌘R, Line/Column ⌘L; Recent Files ⌘E — заглушка):
+        registry.register(Command.editorCommands)
 
         // Дерево проекта (⌘1 уже переключает панель Project):
         // registry.register(...)

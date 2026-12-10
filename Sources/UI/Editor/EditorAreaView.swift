@@ -5,14 +5,17 @@ import SwiftUI
 /// Центральная область окна: вкладки открытых файлов и текст выбранной.
 ///
 /// Подключается в Main: `registry.setEditorArea { EditorAreaView.make(context: $0) }`.
-/// Над ней Main может поставить уведомления (внешние изменения файлов — задача FSEvents).
+/// Сверху — баннеры внешних изменений открытых файлов с несохранёнными правками
+/// (`context.openFiles.conflicts`).
 public struct EditorAreaView: View {
     let session: EditorSession
     let repository: Repository
+    let openFiles: OpenFilesMonitor?
 
     public init(context: ProjectContext) {
         session = context.editor
         repository = context.repository
+        openFiles = context.openFiles
     }
 
     /// Вью для `PanelRegistry.setEditorArea`.
@@ -23,6 +26,13 @@ public struct EditorAreaView: View {
 
     public var body: some View {
         VStack(spacing: 0) {
+            if let openFiles {
+                ForEach(openFiles.conflicts) { conflict in
+                    ExternalChangeBanner(conflict: conflict) { resolution in
+                        session.resolveConflict(conflict, resolution, in: openFiles)
+                    }
+                }
+            }
             if !session.documents.isEmpty {
                 EditorTabBar(session: session)
             }

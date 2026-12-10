@@ -37,6 +37,8 @@ public final class ProjectContext {
         self.openFiles = openFiles
         let editor = editor ?? EditorSession(files: UnavailableTextFiles(), baseline: repository.reader)
         self.editor = editor
+        // Редактор сообщает монитору об открытых файлах; указания монитора применяет окно.
+        if let openFiles { editor.connect(to: openFiles) }
         openFile = { path in Task { await editor.open(path) } }
     }
 }

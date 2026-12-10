@@ -105,6 +105,37 @@ private struct LetHighlighter: SyntaxHighlighting {
         #expect(firstUndo.canUndo)
     }
 
+    /// ⌘F/⌘R/⌘L — команды реестра (`Command.editorCommands`), без своей обработки клавиш.
+    @Test func editorShortcutsComeFromCommandRegistry() {
+        let catalog = CommandRegistry.standard.registering(Command.editorCommands).catalog(keymap: .jetBrainsMacOS)
+        #expect(catalog.issues.isEmpty)
+        #expect(catalog.shortcut(for: .editorSaveAll) == .stroke("s", [.command]))
+        #expect(catalog.shortcut(for: .editorFind) == .stroke("f", [.command]))
+        #expect(catalog.shortcut(for: .editorReplace) == .stroke("r", [.command]))
+        #expect(catalog.shortcut(for: .editorGoToLine) == .stroke("l", [.command]))
+        let paneHandler = class_getMethodImplementation(EditorPane.self, #selector(NSView.performKeyEquivalent(with:)))
+        let viewHandler = class_getMethodImplementation(NSView.self, #selector(NSView.performKeyEquivalent(with:)))
+        #expect(paneHandler == viewHandler, "панель не перехватывает сочетания в обход меню")
+    }
+
+    @Test func findCommandReachesPaneThroughResponderChain() async throws {
+        let (_, pane, window) = try await openPane(["a.swift": "let a = 1\n"])
+        window.makeFirstResponder(pane.textView)
+        let scrollView = try #require(pane.textView.enclosingScrollView)
+        #expect(!scrollView.isFindBarVisible)
+        #expect(pane.textView.tryToPerform(#selector(EditorPane.editorFind(_:)), with: nil))
+        #expect(scrollView.isFindBarVisible)
+    }
+
+    @Test func saveAllCommandNeedsProjectWindow() async throws {
+        let (session, pane, _) = try await openPane(["a.swift": "a"])
+        let command = try #require(Command.editorCommands.first { $0.id == .editorSaveAll })
+        guard case .perform(let isEnabled, _) = command.action else { Issue.record("Save All — своё действие"); return }
+        #expect(!isEnabled(CommandContext(windows: nil, projectWindow: nil)))
+        pane.textView.insertText("x", replacementRange: NSRange(location: 0, length: 0))
+        #expect(session.hasUnsavedChanges)
+    }
+
     @Test func binaryFileShowsPlaceholder() async throws {
         let (_, pane, _) = try await openPane(["bin": "a\u{0}b"])
         #expect(pane.placeholder != nil)

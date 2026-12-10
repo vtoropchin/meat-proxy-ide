@@ -348,3 +348,109 @@ private func untracked(_ status: WorkingTreeStatus?) -> Set<String> {
         watcher.stop()
     }
 }
+
+/// Редактор на настоящем FSEvents: вкладки, монитор открытых файлов и запись на диск.
+@MainActor
+@Suite(.serialized) struct EditorFileWatchingIntegrationTests {
+    @MainActor private struct Harness {
+        let sandbox: Sandbox
+        let editor: EditorSession
+        let openFiles: OpenFilesMonitor
+        let watcher: WorkspaceWatcher
+        let sync: Task<Void, Never>
+
+        func stop() {
+            sync.cancel()
+            watcher.stop()
+            sandbox.remove()
+        }
+    }
+
+    private func start(_ files: [String: String]) async throws -> Harness {
+        let sandbox = try Sandbox()
+        for (path, text) in files { try sandbox.write(path, text) }
+        let openFiles = OpenFilesMonitor(root: sandbox.root, reader: DiskFileReader())
+        let editor = EditorSession(files: DiskTextFileStore(root: sandbox.root), baseline: nil)
+        editor.connect(to: openFiles)
+        let sync = Task { await editor.followDiskChanges(of: openFiles) }
+        let watcher = WorkspaceWatcher(
+            root: sandbox.root, watching: FSEventsWatcher(), ignore: sandbox.client, layout: sandbox.client,
+            openFiles: openFiles)
+        try await watcher.start()
+        try await Task.sleep(for: .milliseconds(200))
+        return Harness(sandbox: sandbox, editor: editor, openFiles: openFiles, watcher: watcher, sync: sync)
+    }
+
+    @Test func externalEditReloadsCleanFileAndOwnSaveDoesNot() async throws {
+        let harness = try await start(["doc.txt": "v1"])
+        defer { harness.stop() }
+        let editor = harness.editor
+        await editor.open("doc.txt")
+        let document = try #require(editor.selected)
+
+        try harness.sandbox.write("doc.txt", "v2")
+        #expect(await waitFor { document.loadedText == "v2" } != nil, "внешняя правка перечитана")
+        let reloads = document.contentVersion
+
+        // Своя запись (⌘S) — ни перезагрузки, ни конфликта.
+        document.textSource = { "mine" }
+        editor.markEdited("doc.txt")
+        #expect(await editor.save("doc.txt"))
+        try await Task.sleep(for: .milliseconds(700))
+        #expect(document.contentVersion == reloads)
+        #expect(harness.openFiles.conflicts.isEmpty)
+        #expect(!document.hasUnsavedChanges)
+    }
+
+    @Test func externalEditWithUnsavedChangesShowsConflictAndBothResolutionsWork() async throws {
+        let harness = try await start(["doc.txt": "v1"])
+        defer { harness.stop() }
+        let editor = harness.editor
+        let openFiles = harness.openFiles
+        await editor.open("doc.txt")
+        let document = try #require(editor.selected)
+        var buffer = "mine"
+        document.textSource = { buffer }
+        editor.markEdited("doc.txt")
+
+        // Оставить моё: правки остаются, ⌘S перезаписывает диск.
+        try harness.sandbox.write("doc.txt", "theirs-1")
+        #expect(await waitFor { openFiles.conflicts == [OpenFileConflict(path: "doc.txt", kind: .modified)] } != nil)
+        editor.resolveConflict(openFiles.conflicts[0], .keepMine, in: openFiles)
+        #expect(openFiles.conflicts.isEmpty)
+        #expect(document.hasUnsavedChanges)
+        #expect(await editor.save("doc.txt"))
+        let onDisk = try String(contentsOf: harness.sandbox.url.appendingPathComponent("doc.txt"), encoding: .utf8)
+        #expect(onDisk == "mine")
+
+        // Перезагрузить: правки отброшены, буфер — версия с диска.
+        buffer = "mine-2"
+        editor.markEdited("doc.txt")
+        try harness.sandbox.write("doc.txt", "theirs-2")
+        #expect(await waitFor { openFiles.conflicts.count == 1 } != nil)
+        editor.resolveConflict(openFiles.conflicts[0], .reload, in: openFiles)
+        document.textSource = nil
+        #expect(await waitFor { document.loadedText == "theirs-2" && !document.hasUnsavedChanges } != nil)
+    }
+
+    @Test func deletionClosesCleanTabAndConflictsForEditedOne() async throws {
+        let harness = try await start(["a.txt": "a", "b.txt": "b"])
+        defer { harness.stop() }
+        let editor = harness.editor
+        let openFiles = harness.openFiles
+        await editor.open("a.txt")
+        await editor.open("b.txt")
+        editor.document(for: "b.txt")?.textSource = { "mine" }
+        editor.markEdited("b.txt")
+
+        try FileManager.default.removeItem(at: harness.sandbox.url.appendingPathComponent("a.txt"))
+        #expect(await waitFor { editor.document(for: "a.txt") == nil } != nil, "чистая вкладка закрыта")
+
+        try FileManager.default.removeItem(at: harness.sandbox.url.appendingPathComponent("b.txt"))
+        #expect(await waitFor { openFiles.conflicts == [OpenFileConflict(path: "b.txt", kind: .deleted)] } != nil)
+        editor.resolveConflict(openFiles.conflicts[0], .keepMine, in: openFiles)
+        #expect(editor.document(for: "b.txt")?.isDeletedOnDisk == true)
+        #expect(await editor.save("b.txt"), "⌘S создаёт файл заново")
+        #expect(FileManager.default.fileExists(atPath: harness.sandbox.url.appendingPathComponent("b.txt").path))
+    }
+}

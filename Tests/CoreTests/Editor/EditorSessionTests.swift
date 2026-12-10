@@ -126,9 +126,13 @@ private final class RecordingObserver: OpenDocumentsObserver {
         await files.set("huge.txt", String(repeating: "x", count: 200))
         await files.set("bin", "a\u{0}b")
         let editor = session()
+        let observer = RecordingObserver()
+        editor.observer = observer
         await editor.open("big.txt")
         await editor.open("huge.txt")
         await editor.open("bin")
+        // Слишком большой файл не сверяется с диском: наблюдатель о нём не знает.
+        #expect(observer.events.map { $0.split(separator: " ").prefix(2).joined(separator: " ") } == ["open big.txt", "open bin"])
         #expect(editor.document(for: "big.txt")?.isEditable == false)
         #expect(editor.document(for: "big.txt")?.loadedText != nil)
         #expect(editor.document(for: "huge.txt")?.content == .unsupported(.tooLarge(size: 200)))
@@ -155,7 +159,7 @@ private final class RecordingObserver: OpenDocumentsObserver {
         #expect(!document.hasUnsavedChanges)
         #expect(document.loadedText == "new")
         #expect(await files.files["a.txt"] == Array("new".utf8))
-        #expect(observer.events == ["open a.txt old", "dirty a.txt true", "dirty a.txt false", "save a.txt new"])
+        #expect(observer.events == ["open a.txt old", "dirty a.txt true", "save a.txt new", "dirty a.txt false"])
     }
 
     @Test func saveFailureKeepsChanges() async throws {

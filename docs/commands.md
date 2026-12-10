@@ -87,6 +87,9 @@ App, File, Edit, View, Navigate, Git, Window, Help (пустые не показ
 | Search Everywhere | `searchEverywhere` | ⇧⇧ | заглушка (задача поиска) |
 | Recent Files | `recentFiles` | ⌘E | заглушка (задача редактора/поиска) |
 | Find in Files… | `findInFiles` | ⇧⌘F | открывает панель Find |
+| Save All | `editorSaveAll` | ⌘S | сохраняет вкладки редактора окна; доступна при несохранённых правках |
+| Find…, Replace… | `editorFind`, `editorReplace` | ⌘F / ⌘R | панель поиска/замены в тексте вкладки (цепочка ответчиков: только с фокусом в редакторе) |
+| Line/Column… | `editorGoToLine` | ⌘L | переход к строке и столбцу во вкладке (цепочка ответчиков) |
 | Project / Commit / Find / Git / Terminal | `projectToolWindow`, `commitToolWindow`, `findToolWindow`, `gitToolWindow`, `terminalToolWindow` | ⌘1 / ⌘0 / ⌘3 / ⌘9 / ⌥F12 | открыть панель или спрятать её зону |
 | Open…, Clone Repository…, Welcome Screen | `openProject`, `cloneRepository`, `welcomeScreen` | ⌘O / — / — | окна рабочего пространства |
 | Undo, Redo, Cut, Copy, Paste, Select All, Close Window, Minimize, Hide, Quit | … | стандартные macOS | цепочка ответчиков |
