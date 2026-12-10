@@ -10,16 +10,21 @@ public struct ProjectWindowEnvironment {
     /// Наблюдение за файлами окна (FSEvents); `nil` — без автообновления.
     public var fileWatching: (any FileWatchingFactory)?
     public var makeRepository: @MainActor (ProjectLocation) -> Repository
+    /// Вкладки редактора окна (адаптер файлов и подсветка подключаются в Main);
+    /// `nil` — редактор без доступа к файлам.
+    public var makeEditor: (@MainActor (Repository) -> EditorSession)?
 
     public init(
         panels: PanelRegistry, layoutStore: any WindowLayoutStore,
         fileWatching: (any FileWatchingFactory)? = nil,
-        makeRepository: @escaping @MainActor (ProjectLocation) -> Repository
+        makeRepository: @escaping @MainActor (ProjectLocation) -> Repository,
+        makeEditor: (@MainActor (Repository) -> EditorSession)? = nil
     ) {
         self.panels = panels
         self.layoutStore = layoutStore
         self.fileWatching = fileWatching
         self.makeRepository = makeRepository
+        self.makeEditor = makeEditor
     }
 }
 
@@ -41,7 +46,8 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         let openFiles = environment.fileWatching?.makeOpenFilesMonitor(root: repository.root)
         let watcher = environment.fileWatching?.makeWatcher(repository: repository, openFiles: openFiles)
         context = ProjectContext(
-            project: project, repository: repository, layout: layout, watcher: watcher, openFiles: openFiles)
+            project: project, repository: repository, layout: layout, watcher: watcher, openFiles: openFiles,
+            editor: environment.makeEditor?(repository))
 
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
@@ -112,6 +118,17 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     private var layoutController: MainLayoutViewController? {
         window?.contentViewController as? MainLayoutViewController
+    }
+
+    /// Несохранённые правки в редакторе: спросить, сохранить ли их, до закрытия окна.
+    public func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard context.editor.hasUnsavedChanges else { return true }
+        context.editor.confirmClosingWindow(sender) { [weak sender] shouldClose in
+            guard shouldClose, let sender else { return }
+            // close() не спрашивает windowShouldClose повторно; windowWillClose сообщит WindowManager.
+            sender.close()
+        }
+        return false
     }
 
     public func windowWillClose(_ notification: Notification) {

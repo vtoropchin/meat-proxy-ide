@@ -30,6 +30,6 @@ enum ProjectPanels {
         // registry.register(.findPanel)
 
         // Редактор (центр):
-        // registry.setEditorArea { context in ... }
+        registry.setEditorArea { context in EditorAreaView.make(context: context) }
     }
 }

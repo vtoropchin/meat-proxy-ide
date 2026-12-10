@@ -28,6 +28,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 makeRepository: { project in
                     let root = RepositoryRoot(path: project.path)
                     return Repository(root: root, git: git.client(for: root))
+                },
+                makeEditor: { repository in
+                    EditorSession(files: DiskTextFileStore(root: repository.root), baseline: repository.reader)
                 }
             )
         )
@@ -47,6 +50,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.workspace = workspace
         NSApp.activate()
         Task { await workspace.start() }
+    }
+
+    /// ⌘Q при несохранённых правках в редакторе: спросить, сохранить ли их, до выхода.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let windowManager, windowManager.hasUnsavedChanges else { return .terminateNow }
+        windowManager.confirmTermination { proceed in
+            NSApp.reply(toApplicationShouldTerminate: proceed)
+        }
+        return .terminateLater
     }
 
     func applicationWillTerminate(_ notification: Notification) {

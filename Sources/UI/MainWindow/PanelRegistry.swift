@@ -15,21 +15,26 @@ public final class ProjectContext {
     public let watcher: WorkspaceWatcher?
     /// Открытые в редакторе файлы и их сверка с диском; `nil` без наблюдения.
     public let openFiles: OpenFilesMonitor?
-    /// Открыть файл в редакторе окна (дерево проекта, поиск, лог). Ставит редактор при
-    /// создании центральной области; по умолчанию ничего не делает.
+    /// Открыть файл в редакторе окна (дерево проекта, поиск, лог). По умолчанию —
+    /// вкладка `editor`.
     public var openFile: @MainActor (RepoPath) -> Void = { _ in }
     /// Ветки и синхронизация с remote: попап статус-бара и команды Push/Update Project.
     public private(set) lazy var branches = BranchesModel(repository: repository)
+    /// Вкладки редактора: панели открывают файлы через `editor.open(path, at:)`.
+    public let editor: EditorSession
 
     public init(
         project: ProjectLocation, repository: Repository, layout: ProjectLayout,
-        watcher: WorkspaceWatcher? = nil, openFiles: OpenFilesMonitor? = nil
+        watcher: WorkspaceWatcher? = nil, openFiles: OpenFilesMonitor? = nil, editor: EditorSession? = nil
     ) {
         self.project = project
         self.repository = repository
         self.layout = layout
         self.watcher = watcher
         self.openFiles = openFiles
+        let editor = editor ?? EditorSession(files: UnavailableTextFiles(), baseline: repository.reader)
+        self.editor = editor
+        openFile = { path in Task { await editor.open(path) } }
     }
 }
 
@@ -165,5 +170,16 @@ public struct PlaceholderPanelView: View {
         .foregroundStyle(Color.theme(.textDisabled))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.theme(.panelBackground))
+    }
+}
+
+/// Файлы недоступны: окно собрано без адаптера файловой системы (тесты, превью).
+struct UnavailableTextFiles: TextFileAccess {
+    func read(_ path: RepoPath, maxBytes: Int) async throws(EditorFileError) -> FileReadResult {
+        throw EditorFileError(kind: .other, message: "Чтение файлов не подключено")
+    }
+
+    func write(_ bytes: [UInt8], to path: RepoPath) async throws(EditorFileError) {
+        throw EditorFileError(kind: .other, message: "Запись файлов не подключена")
     }
 }
