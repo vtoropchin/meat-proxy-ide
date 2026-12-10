@@ -174,6 +174,20 @@ private struct CommitGit: GitClient {
         #expect(workflow.outcome == .rolledBack(count: 2))
     }
 
+    @Test func conflictsBlockCommit() async {
+        let (git, workflow) = await makeWorkflow(entries + [StatusEntry(path: "c.txt", kind: .conflicted(.bothModified))])
+        workflow.message = "Try"
+        #expect(workflow.blockedReason == "Resolve merge conflicts before committing")
+        #expect(!workflow.canCommit)
+        await workflow.commit(push: false)
+        #expect(await git.state.commits.isEmpty)
+    }
+
+    @Test func rollbackCandidatesSkipUntracked() async {
+        let (_, workflow) = await makeWorkflow(entries)
+        #expect(workflow.rollbackCandidates(["src/a.txt", "new.txt", "missing.txt"]) == ["src/a.txt"])
+    }
+
     @Test func syncFollowsRepositoryRevision() async {
         let (git, workflow) = await makeWorkflow(entries)
         await git.state.set(WorkingTreeStatus(branch: BranchStatus(head: ObjectID("h0"), name: "main"), entries: []))

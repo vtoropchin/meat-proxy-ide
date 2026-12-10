@@ -141,6 +141,79 @@ import Testing
         #expect(try repo.read("a.txt") == "dirty\n")
     }
 
+    @Test func filesAddedByHookAreSyncedInUserIndex() async throws {
+        let repo = try TestRepository()
+        try repo.write("a.txt", "a\n")
+        try repo.write("extra.txt", "extra\n")
+        try repo.commitAll("base")
+        try repo.write("a.txt", "a2\n")
+        try repo.write("extra.txt", "formatted by hook\n")
+        let hook = repo.url.appendingPathComponent(".git/hooks/pre-commit")
+        try "#!/bin/sh\ngit add extra.txt\n".write(to: hook, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: hook.path)
+
+        try await repo.client.commit(
+            CommitChangeSet(files: [CommitChangeSet.File(path: "a.txt")]), message: "Hooked", options: CommitOptions())
+        #expect(try repo.git(["show", "HEAD:extra.txt"]) == "formatted by hook\n")
+        #expect(try repo.git(["status", "--porcelain"]).isEmpty)
+    }
+
+    @Test func lockedUserIndexDoesNotTurnSuccessfulCommitIntoError() async throws {
+        let repo = try TestRepository()
+        try repo.write("a.txt", "a\n")
+        try repo.commitAll("base")
+        try repo.write("a.txt", "a2\n")
+        let lock = repo.url.appendingPathComponent(".git/index.lock")
+        try Data().write(to: lock)
+        defer { try? FileManager.default.removeItem(at: lock) }
+
+        let id = try await repo.client.commit(
+            CommitChangeSet(files: [CommitChangeSet.File(path: "a.txt")]), message: "Locked", options: CommitOptions())
+        #expect(id.hex == (try repo.head()))
+        #expect(try repo.git(["log", "--format=%s"]) == "Locked\nbase\n")
+    }
+
+    /// Merge: при конфликтах коммит запрещён; после разрешения — merge-коммит с результатом
+    /// из индекса и выбранными файлами.
+    @MainActor
+    @Test func mergeIsCommittedThroughUserIndexOnlyWithoutConflicts() async throws {
+        let repo = try TestRepository()
+        try repo.write("f.txt", "base\n")
+        try repo.write("g.txt", "g\n")
+        try repo.commitAll("base")
+        try repo.git(["switch", "-q", "-c", "side"])
+        try repo.write("f.txt", "side\n")
+        try repo.write("g.txt", "g from side\n")
+        try repo.commitAll("side")
+        try repo.git(["switch", "-q", "main"])
+        try repo.write("f.txt", "main\n")
+        try repo.commitAll("main")
+        _ = try? repo.git(["merge", "side"])
+        try repo.write("own.txt", "selected\n")
+
+        let repository = Repository(root: repo.root, git: repo.client)
+        await repository.refresh()
+        #expect(repository.operation == .merge)
+        let workflow = CommitWorkflow(repository: repository, historyStore: InMemoryCommitMessageHistoryStore())
+        workflow.message = "Merge side"
+        #expect(workflow.blockedReason != nil && !workflow.canCommit)
+
+        try repo.write("f.txt", "resolved\n")
+        try repo.git(["add", "f.txt"])
+        await repository.refresh()
+        workflow.sync()
+        workflow.setIncluded(["own.txt"], true)
+        #expect(workflow.blockedReason == nil)
+        await workflow.commit(push: false)
+
+        #expect(workflow.outcome == .committed(ObjectID(try repo.head())))
+        #expect(try repo.git(["rev-list", "--parents", "-n1", "HEAD"]).split(separator: " ").count == 3)
+        #expect(try repo.git(["show", "HEAD:g.txt"]) == "g from side\n")
+        #expect(try repo.git(["show", "HEAD:f.txt"]) == "resolved\n")
+        #expect(try repo.git(["show", "HEAD:own.txt"]) == "selected\n")
+        #expect(repository.operation == InProgressOperation.none)
+    }
+
     /// Приёмка: часть изменений → Commit and Push в локальный bare-remote, без терминала.
     @MainActor
     @Test func panelCommitsPartOfChangesAndPushesToLocalRemote() async throws {

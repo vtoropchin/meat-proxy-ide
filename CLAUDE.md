@@ -146,3 +146,18 @@ make clean      # удалить .build и build
 - Окно проекта получает порт `FileWatchingFactory` (реализация `LiveFileWatchingFactory`
   в Main), вызывает `try await start()` при открытии и `stop()` при закрытии; UI не создаёт
   `WorkspaceWatcher` напрямую.
+
+## Панель коммита (модель Core, вью UI)
+
+Модель и вариант использования — `Sources/Core/Commit` (`CommitWorkflow`, `CommitInclusion`,
+`ChangeTree`, порт `CommitMessageHistoryStore`), вью — `Sources/UI/Commit`, хранилище истории
+сообщений (UserDefaults) и регистрация — Main.
+
+- Staging скрыт: панель коммитит только через `Repository.commit(_ changes: CommitChangeSet, …)`.
+  Адаптер собирает дерево во временном индексе (`GIT_INDEX_FILE`) от HEAD; индекс пользователя
+  при ошибке не меняется, при успехе выравниваются с новым HEAD только пути, изменённые коммитом.
+  `stage`/`applyToIndex` для коммита панели не использовать. Исключение — merge, cherry-pick,
+  revert: коммит через настоящий индекс, только целые файлы; при конфликтах коммит запрещён.
+- Флажки строк — из diff-вьюера (`applyDiffSelection`); перед коммитом частичный выбор
+  перечитывается по текущему файлу.
+- Команды ⌘K / ⌥⌘K — меню Git (`CommitCommands`), по цепочке ответчиков к `MainWindowController`.

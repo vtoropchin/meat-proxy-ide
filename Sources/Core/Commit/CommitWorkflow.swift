@@ -141,10 +141,34 @@ public final class CommitWorkflow {
 
     // MARK: Commit
 
-    /// Можно ли нажать Commit: есть сообщение и выбор (amend без выбора правит сообщение).
+    /// Можно ли нажать Commit: есть сообщение и выбор (amend без выбора правит сообщение),
+    /// и ничто не мешает (`blockedReason`).
     public var canCommit: Bool {
         !isBusy && repository.status != nil && !CommitMessageHistory.isBlank(message)
-            && (amend || !inclusion.isEmpty)
+            && (amend || !inclusion.isEmpty) && blockedReason == nil
+    }
+
+    /// Почему коммит сейчас невозможен; `nil` — возможен.
+    ///
+    /// - Неразрешённые конфликты: временный индекс их не видит, и git создал бы коммит
+    ///   (при merge — merge-коммит) без разрешения.
+    /// - Merge, cherry-pick, revert: коммит идёт через настоящий индекс (там результат
+    ///   операции), поэтому выбор строк невозможен — только файлы целиком.
+    public var blockedReason: String? {
+        guard let status = repository.status else { return nil }
+        if !status.conflicted.isEmpty { return "Resolve merge conflicts before committing" }
+        if Self.commitsThroughIndex(repository.operation), !inclusion.partial.isEmpty {
+            return "Selected lines cannot be committed while a merge, cherry-pick or revert is in progress"
+        }
+        return nil
+    }
+
+    /// Операции, чей коммит должен включить результат из индекса пользователя (MERGE_HEAD и т.п.).
+    static func commitsThroughIndex(_ operation: InProgressOperation) -> Bool {
+        switch operation {
+        case .merge, .cherryPick, .revert: true
+        case .none, .rebase: false
+        }
     }
 
     /// Commit или Commit and Push выбранного. Ошибка — в `outcome`.
@@ -166,7 +190,19 @@ public final class CommitWorkflow {
                 outcome = .failed(message: "Nothing selected to commit")
                 return
             }
-            id = try await repository.commit(changes, message: commitMessage, options: CommitOptions(amend: amend))
+            guard blockedReason == nil else {
+                outcome = .failed(message: blockedReason ?? "")
+                return
+            }
+            let options = CommitOptions(amend: amend)
+            if Self.commitsThroughIndex(repository.operation) {
+                // Завершение merge/cherry-pick/revert: выбранные файлы добавляются к результату
+                // операции в индексе пользователя, коммитится весь индекс (как `git commit`).
+                if !changes.paths.isEmpty { try await repository.stage(changes.paths) }
+                id = try await repository.commit(message: commitMessage, options: options)
+            } else {
+                id = try await repository.commit(changes, message: commitMessage, options: options)
+            }
         } catch {
             sync()
             outcome = .failed(message: Self.describe(error))
@@ -208,11 +244,24 @@ public final class CommitWorkflow {
 
     // MARK: Rollback
 
+    /// Файлы из `paths`, которые Rollback действительно вернёт к HEAD (без неотслеживаемых
+    /// и конфликтов) — для подтверждения.
+    public func rollbackCandidates(_ paths: [RepoPath]) -> [RepoPath] {
+        rollbackEntries(paths).map(\.path)
+    }
+
+    private func rollbackEntries(_ paths: [RepoPath]) -> [StatusEntry] {
+        let wanted = Set(paths)
+        return (repository.status?.entries ?? []).filter { entry in
+            guard wanted.contains(entry.path), let status = CommitFileStatus(entry) else { return false }
+            return status != .untracked && status != .conflicted
+        }
+    }
+
     /// Вернуть файлы к HEAD (подтверждение — у вью). Неотслеживаемые не трогаются.
     public func rollback(_ paths: [RepoPath]) async {
-        guard !isBusy, let status = repository.status else { return }
-        let wanted = Set(paths)
-        let entries = status.entries.filter { wanted.contains($0.path) }
+        guard !isBusy else { return }
+        let entries = rollbackEntries(paths)
         let plan = RollbackPlan(entries: entries)
         guard !plan.isEmpty else { return }
         isBusy = true
@@ -220,7 +269,7 @@ public final class CommitWorkflow {
         do {
             if !plan.unstage.isEmpty { try await repository.unstage(plan.unstage) }
             if !plan.restore.isEmpty { try await repository.discardWorkingTreeChanges(plan.restore) }
-            outcome = .rolledBack(count: entries.count { CommitFileStatus($0).map { $0 != .untracked && $0 != .conflicted } ?? false })
+            outcome = .rolledBack(count: entries.count)
         } catch {
             outcome = .failed(message: Self.describe(error))
         }

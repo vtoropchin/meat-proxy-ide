@@ -71,6 +71,8 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
             _ = workflow.isBusy
             _ = workflow.outcome
             _ = workflow.history
+            _ = workflow.repository.status
+            _ = workflow.repository.operation
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self else { return }
@@ -107,6 +109,11 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
         historyButton.isEnabled = !workflow.history.messages.isEmpty
         summaryLabel.stringValue = Self.summary(workflow.includedCount, amend: workflow.amend)
         renderOutcome()
+        if let reason = workflow.blockedReason, workflow.outcome == nil {
+            statusLabel.stringValue = reason
+            statusLabel.textColor = .theme(.statusWarning)
+            statusLabel.isHidden = false
+        }
     }
 
     private func renderOutcome() {
@@ -164,10 +171,7 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
     }
 
     @objc func rollbackSelected(_ sender: Any?) {
-        let paths = outline.selectedFiles.filter { path in
-            workflow.repository.status?.entries.first { $0.path == path }.flatMap(CommitFileStatus.init)
-                .map { $0 != .untracked && $0 != .conflicted } ?? false
-        }
+        let paths = workflow.rollbackCandidates(outline.selectedFiles)
         guard !paths.isEmpty, let window else { return }
         let alert = NSAlert()
         alert.messageText = paths.count == 1 ? "Rollback \(paths[0].fileName)?" : "Rollback \(paths.count) files?"
