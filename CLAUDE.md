@@ -159,3 +159,20 @@ make clean      # удалить .build и build
 - Окно проекта получает порт `FileWatchingFactory` (реализация `LiveFileWatchingFactory`
   в Main), вызывает `try await start()` при открытии и `stop()` при закрытии; UI не создаёт
   `WorkspaceWatcher` напрямую.
+
+## Ветки и синхронизация (модель Core, попап UI)
+
+Модель — `Sources/Core/Branches`, попап и команды — `Sources/UI/Branches`.
+
+- `BranchesModel` (`@MainActor @Observable`) — одна на окно, `ProjectContext.branches`: список
+  `BranchList` (локальные — текущая первой; remote без `*/HEAD`; фильтр), checkout (remote-ветка →
+  одноимённая локальная или новая с upstream), создать, переименовать (`renameBranch`, порт
+  `BranchOperating`), удалить (неслитая → `unmergedBranch`, диалог «Delete Anyway»; remote — push
+  `:refs/heads/<name>`), merge в текущую, rebase текущей, fetch, Update Project (⌘T: fetch + merge
+  upstream, если позади), Push (⇧⌘K: upstream или `origin` с `--set-upstream`). Одна операция за раз.
+- Имя ветки проверяет `BranchName` до вызова git; ошибки git — `GitFailureMessage` (заголовок,
+  объяснение по `GitError.Kind`, текст git), диалог показывает кнопка ветки в статус-баре.
+- UI: кнопка ветки статус-бара открывает `BranchesPopover`; команды `Command.branchSyncCommands`
+  в слоте синхронизации `AppCommands`.
+- Тесты fetch/pull/push — только с локальным bare-remote во временной папке
+  (`Tests/GitTests/BranchesIntegrationTests.swift`).

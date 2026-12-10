@@ -40,6 +40,8 @@ enum GitErrorClassifier {
             "cannot rebase: you have unstaged changes")
         {
             kind = .localChangesWouldBeOverwritten
+        } else if has("is not fully merged") {
+            kind = .branchNotFullyMerged
         } else if has("index.lock") {
             kind = .indexLocked
         } else if has("patch does not apply", "corrupt patch", "patch failed") {

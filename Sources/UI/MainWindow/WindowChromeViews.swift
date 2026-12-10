@@ -120,18 +120,20 @@ struct BranchStatusText: Equatable {
     }
 }
 
-/// Статус-бар окна: текущая ветка и ahead/behind относительно upstream.
+/// Статус-бар окна: текущая ветка (по клику — попап веток), ahead/behind относительно
+/// upstream, идущая операция с ветками и её результат.
 struct StatusBarView: View {
     let repository: Repository
+    let branches: BranchesModel
 
     var body: some View {
         let text = BranchStatusText(status: repository.status)
         HStack(spacing: 6) {
-            Image(systemName: "arrow.triangle.branch").font(.system(size: 11))
-            Text(text.branch).lineLimit(1).truncationMode(.middle)
+            BranchStatusButton(branches: branches, text: text)
             if let sync = text.sync {
                 Text(sync).help(repository.status?.branch.upstream.map { "Compared with \($0)" } ?? "")
             }
+            BranchActivityView(branches: branches)
             if let error = repository.refreshError {
                 Image(systemName: "exclamationmark.triangle")
                     .foregroundStyle(Color.theme(.statusWarning))

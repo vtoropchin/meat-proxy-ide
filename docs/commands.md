@@ -78,8 +78,9 @@ App, File, Edit, View, Navigate, Git, Window, Help (пустые не показ
 | Команда | ID | Сочетание | Сейчас |
 |---|---|---|---|
 | Commit… | `commit` | ⌘K | открывает панель Commit |
-| Push… | `push` | ⇧⌘K | заглушка (задача синхронизации) |
-| Update Project… | `updateProject` | ⌘T | заглушка (задача синхронизации) |
+| Push | `push` | ⇧⌘K | push текущей ветки (без upstream — в `origin` с `--set-upstream`) |
+| Update Project | `updateProject` | ⌘T | fetch всех remote, затем merge upstream в текущую ветку |
+| Fetch | `branchesFetch` | — | fetch всех remote |
 | Show Diff | `showDiff` | ⌘D | заглушка (задача diff) |
 | Rollback… | `rollback` | ⌥⌘Z | заглушка (задача коммита) |
 | Search Everywhere | `searchEverywhere` | ⇧⇧ | заглушка (задача поиска) |

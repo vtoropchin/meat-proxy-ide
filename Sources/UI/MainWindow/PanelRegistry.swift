@@ -10,6 +10,8 @@ public final class ProjectContext {
     public let repository: Repository
     /// Раскладка окна: панель может открыть другую панель (`layout.showPanel(.commit)`).
     public let layout: ProjectLayout
+    /// Ветки и синхронизация с remote: попап статус-бара и команды Push/Update Project.
+    public private(set) lazy var branches = BranchesModel(repository: repository)
 
     public init(project: ProjectLocation, repository: Repository, layout: ProjectLayout) {
         self.project = project

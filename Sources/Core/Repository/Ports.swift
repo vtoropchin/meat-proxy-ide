@@ -78,14 +78,23 @@ public protocol RemoteSyncing: Sendable {
 public protocol BranchOperating: Sendable {
     func checkout(_ target: CheckoutTarget) async throws
     func createBranch(_ name: String, startPoint: String?) async throws
-    /// `force` — удалить неслитую ветку.
+    /// `force` — удалить неслитую ветку; без него неслитая — `GitError.Kind.branchNotFullyMerged`.
     func deleteBranch(_ name: String, force: Bool) async throws
+    /// Переименовать локальную ветку (`git branch -m`); upstream сохраняется.
+    func renameBranch(_ name: String, to newName: String) async throws
     /// Конфликты — `GitError.Kind.conflicts`, операция остаётся незавершённой.
     func merge(_ revision: String, options: MergeOptions) async throws
     /// Конфликты — `GitError.Kind.conflicts`, операция остаётся незавершённой.
     func rebase(onto revision: String) async throws
     /// Продолжить, прервать или пропустить шаг незавершённого merge/rebase.
     func control(_ operation: InProgressOperation, _ action: OperationControl) async throws
+}
+
+extension BranchOperating {
+    /// Реализация по умолчанию — для тестовых фейков `GitClient`; адаптер Git её переопределяет.
+    public func renameBranch(_ name: String, to newName: String) async throws {
+        throw GitError(kind: .commandFailed, arguments: ["branch", "-m", name, newName], message: "rename is not supported")
+    }
 }
 
 /// Перенос изменений коммита на текущую ветку (действия лога).
