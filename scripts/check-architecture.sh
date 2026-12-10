@@ -25,9 +25,16 @@ check Sources/Git  'AppKit|SwiftUI|Cocoa|UIKit|UI' 'Git imports UI'
 check Sources/UI   'Git' 'UI imports the Git adapter'
 
 # Тема: в UI цвета берутся только из дизайн-токенов (NSColor.theme / Color.theme).
-# Литералы и системные цвета допустимы лишь в Sources/UI/Theme, который переводит палитру Core.
-color_literal='(NS|UI|CG)?Color\((red|srgbRed|calibratedRed|deviceRed|displayP3Red|white|calibratedWhite|deviceWhite|genericWhite|hue|calibratedHue|deviceHue|cgColor|nsColor|\.sRGB|\.displayP3)|#colorLiteral|NSColor\.[a-z][A-Za-z]*Color([^A-Za-z]|$)|NSColor\.(system[A-Z][A-Za-z]*|black|white|red|green|blue|gray|darkGray|lightGray|orange|yellow|purple|brown|cyan|magenta)([^A-Za-z]|$)|Color\.(red|green|blue|gray|orange|yellow|purple|pink|brown|cyan|mint|teal|indigo|black|white|primary|secondary|accentColor)([^A-Za-z]|$)|[(:,] *\.(red|green|blue|gray|orange|yellow|purple|pink|brown|cyan|mint|teal|indigo|white|accentColor)([^A-Za-z(]|$)|\.system(Red|Green|Blue|Gray|Orange|Yellow|Purple|Pink|Brown|Teal|Indigo|Mint|Cyan)([^A-Za-z]|$)'
-color_hits=$(grep -rnE --include='*.swift' "$color_literal" Sources/UI | grep -v '^Sources/UI/Theme/' || true)
+# Литералы и системные цвета допустимы лишь в Sources/UI/Theme, который переводит палитру темы в цвета платформы.
+color_literal='(^|[^A-Za-z])(NS|UI|CG)?Color(\.init)?\((red|srgbRed|calibratedRed|deviceRed|displayP3Red|white|calibratedWhite|deviceWhite|genericWhite|hue|calibratedHue|deviceHue|cgColor|nsColor|named|\.sRGB|\.displayP3|")|#colorLiteral|NSColor\.[a-z][A-Za-z]*Color([^A-Za-z]|$)|NSColor\.(system[A-Z][A-Za-z]*|clear|black|white|red|green|blue|gray|darkGray|lightGray|orange|yellow|purple|brown|cyan|magenta)([^A-Za-z]|$)|Color\.(red|green|blue|gray|orange|yellow|purple|pink|brown|cyan|mint|teal|indigo|black|white|primary|secondary|accentColor)([^A-Za-z]|$)|(foregroundStyle|foregroundColor|backgroundStyle|background|fill|stroke|strokeBorder|border|tint|shadow|listRowBackground|accentColor)\( *\.(red|green|blue|gray|orange|yellow|purple|pink|brown|cyan|mint|teal|indigo|black|white|primary|secondary|accentColor)([^A-Za-z(]|$)|\.system(Red|Green|Blue|Gray|Orange|Yellow|Purple|Pink|Brown|Teal|Indigo|Mint|Cyan)([^A-Za-z]|$)'
+# grep: 0 — найдено, 1 — нет совпадений, иначе ошибка (например, сломанный regex) — тоже провал.
+status=0
+color_hits=$(grep -rnE --include='*.swift' "$color_literal" Sources/UI) || status=$?
+if [ "$status" -gt 1 ]; then
+    echo "Theme rule check failed: grep exit $status"
+    exit 1
+fi
+color_hits=$(printf '%s\n' "$color_hits" | grep -v '^Sources/UI/Theme/' | grep -v '^$' || true)
 if [ -n "$color_hits" ]; then
     echo "Theme rule violation (UI colors must come from design tokens):"
     echo "$color_hits"

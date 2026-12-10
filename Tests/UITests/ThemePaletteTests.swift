@@ -1,5 +1,5 @@
-import Core
 import Testing
+@testable import UI
 
 @Suite struct RGBAColorTests {
     @Test func parsesSixDigitHex() {
@@ -77,7 +77,7 @@ import Testing
     func foregroundTokensAreReadable(appearance: ThemeAppearance) {
         let palette = ThemePalette.palette(for: appearance)
         let foregrounds: [ThemeToken] = [.textPrimary, .textSecondary, .accentForeground]
-            + ThemeToken.allCases.filter { $0.group == .syntax || $0.group == .fileStatus }
+            + ThemeToken.allCases.filter { $0.rawValue.hasPrefix("syntax") || $0.rawValue.hasPrefix("fileStatus") }
         for background in [ThemeToken.editorBackground, .panelBackground] {
             for token in foregrounds where token != .syntaxComment {
                 let ratio = palette.color(for: token).contrastRatio(with: palette.color(for: background))
@@ -85,11 +85,6 @@ import Testing
             }
         }
         #expect(palette.color(for: .textPrimary).contrastRatio(with: palette.color(for: .editorBackground)) >= 7)
-    }
-
-    @Test func tokensAreGroupedForEveryArea() {
-        let groups = Set(ThemeToken.allCases.map(\.group))
-        #expect(groups == Set(ThemeTokenGroup.allCases))
     }
 }
 

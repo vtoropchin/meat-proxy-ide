@@ -1,13 +1,12 @@
 import AppKit
-import Core
 import SwiftUI
 
-// Единственное место UI, где палитра Core превращается в цвета и шрифты платформы.
+// Единственное место UI, где палитра темы превращается в цвета и шрифты платформы.
 // Остальные компоненты берут цвета через `NSColor.theme(_:)` / `Color.theme(_:)`;
 // литералы цветов вне этого каталога ловит scripts/check-architecture.sh.
 
 extension ThemeAppearance {
-    /// Схема Core для внешнего вида AppKit: тёмная для Dark Aqua и её вариантов.
+    /// Схема темы для внешнего вида AppKit: тёмная для Dark Aqua и её вариантов.
     public init(_ appearance: NSAppearance) {
         self = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light
     }
@@ -41,7 +40,7 @@ extension Color {
 }
 
 extension NSFont {
-    /// Шрифт редактора по политике Core: JetBrains Mono, если установлен, иначе SF Mono.
+    /// Шрифт редактора по политике: JetBrains Mono, если установлен, иначе SF Mono.
     @MainActor
     public static func editor(_ policy: EditorFontPolicy = .default) -> NSFont {
         let size = CGFloat(policy.size)
@@ -53,28 +52,4 @@ extension NSFont {
         }
         return .monospacedSystemFont(ofSize: size, weight: .regular)
     }
-}
-
-/// Сообщает о смене светлой/тёмной схемы приложения — для потребителей, которые
-/// кэшируют резолвленные цвета (CGColor слоёв, атрибуты текста). Обычным вью это
-/// не нужно: динамические цвета перерисовываются сами.
-@MainActor
-public final class ThemeAppearanceObserver {
-    public private(set) var appearance: ThemeAppearance
-    private var observation: NSKeyValueObservation?
-
-    public init(application: NSApplication = .shared, onChange: @escaping @MainActor (ThemeAppearance) -> Void) {
-        appearance = ThemeAppearance(application.effectiveAppearance)
-        observation = application.observe(\.effectiveAppearance, options: [.new]) { [weak self] app, _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                let next = ThemeAppearance(app.effectiveAppearance)
-                guard next != self.appearance else { return }
-                self.appearance = next
-                onChange(next)
-            }
-        }
-    }
-
-    deinit { observation?.invalidate() }
 }

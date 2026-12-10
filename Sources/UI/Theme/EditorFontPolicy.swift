@@ -6,7 +6,7 @@ public enum EditorFont: Equatable, Sendable {
 }
 
 /// Правило выбора шрифта редактора: первое установленное семейство из списка,
-/// иначе системный моноширинный. Наличие семейства проверяет вызывающий (порт — замыкание).
+/// иначе системный моноширинный. Наличие семейства проверяет вызывающий (замыкание), что делает правило тестируемым без установленных шрифтов.
 public struct EditorFontPolicy: Equatable, Sendable {
     public let preferredFamilies: [String]
     public let size: Double

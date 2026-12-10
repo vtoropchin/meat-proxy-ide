@@ -1,12 +1,8 @@
 /// Светлая или тёмная схема. Выбирает её система; приложение следует за ней.
+/// Тема — деталь представления, поэтому живёт в UI, а не в Core.
 public enum ThemeAppearance: String, CaseIterable, Sendable {
     case light
     case dark
-}
-
-/// Область интерфейса, к которой относится токен.
-public enum ThemeTokenGroup: String, CaseIterable, Sendable {
-    case surface, text, accent, selection, editor, diff, fileStatus, syntax, status
 }
 
 /// Семантический дизайн-токен цвета. Компоненты UI берут цвета только через токены,
@@ -35,30 +31,4 @@ public enum ThemeToken: String, CaseIterable, Sendable {
     // Статусы сообщений и уведомлений.
     case statusError, statusWarning, statusSuccess, statusInfo
 
-    public var group: ThemeTokenGroup {
-        switch self {
-        case .windowBackground, .panelBackground, .editorBackground, .separator, .hoverBackground:
-            .surface
-        case .textPrimary, .textSecondary, .textDisabled:
-            .text
-        case .accent, .accentForeground, .focusRing:
-            .accent
-        case .selectionBackground, .selectionInactiveBackground:
-            .selection
-        case .editorCaret, .editorCurrentLine, .editorLineNumber, .editorSelection:
-            .editor
-        case .diffInsertedBackground, .diffDeletedBackground, .diffModifiedBackground,
-             .diffInsertedGutter, .diffDeletedGutter, .diffModifiedGutter,
-             .diffInlineInserted, .diffInlineDeleted:
-            .diff
-        case .fileStatusAdded, .fileStatusModified, .fileStatusDeleted, .fileStatusRenamed,
-             .fileStatusUntracked, .fileStatusIgnored, .fileStatusConflicted:
-            .fileStatus
-        case .syntaxPlain, .syntaxKeyword, .syntaxString, .syntaxNumber, .syntaxComment,
-             .syntaxType, .syntaxFunction, .syntaxProperty, .syntaxConstant, .syntaxAttribute, .syntaxOperator:
-            .syntax
-        case .statusError, .statusWarning, .statusSuccess, .statusInfo:
-            .status
-        }
-    }
 }

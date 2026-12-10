@@ -1,5 +1,4 @@
 import AppKit
-import Core
 import Testing
 import UI
 
@@ -44,22 +43,5 @@ import UI
     @Test func editorFontFallsBackToSystemMonospaced() {
         let font = NSFont.editor(EditorFontPolicy(preferredFamilies: ["No Such Font Family 42"], size: 11))
         #expect(font == NSFont.monospacedSystemFont(ofSize: 11, weight: .regular))
-    }
-
-    @Test func observerReportsAppearanceChanges() {
-        let app = NSApplication.shared
-        let original = app.appearance
-        defer { app.appearance = original }
-
-        app.appearance = NSAppearance(named: .aqua)
-        var seen: [ThemeAppearance] = []
-        let observer = ThemeAppearanceObserver(application: app) { seen.append($0) }
-        #expect(observer.appearance == .light)
-
-        app.appearance = NSAppearance(named: .darkAqua)
-        app.appearance = NSAppearance(named: .darkAqua)
-        app.appearance = NSAppearance(named: .aqua)
-        #expect(seen == [.dark, .light])
-        #expect(observer.appearance == .light)
     }
 }
