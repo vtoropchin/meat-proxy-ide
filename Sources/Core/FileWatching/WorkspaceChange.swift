@@ -1,8 +1,8 @@
-/// Что изменилось в рабочем дереве и в git за одну пачку событий.
+/// Что изменилось в рабочем дереве и в репозитории за одну пачку событий.
 public struct WorkspaceChange: Equatable, Sendable {
-    /// Изменённые пути рабочего дерева, которые git не игнорирует (каталоги — с `/` на конце).
+    /// Изменённые пути рабочего дерева, которые не игнорируются (каталоги — с `/` на конце).
     public var paths: Set<RepoPath>
-    /// Изменились HEAD, индекс, ссылки, конфигурация или состояние операции git.
+    /// Изменились HEAD, индекс, ссылки, конфигурация или состояние операции.
     public var gitMetadataChanged: Bool
     /// События потеряны: дерево и статус нужно перечитать целиком.
     public var requiresRescan: Bool
@@ -16,14 +16,11 @@ public struct WorkspaceChange: Equatable, Sendable {
     public var isEmpty: Bool { paths.isEmpty && !gitMetadataChanged && !requiresRescan }
 }
 
-/// Разбор событий файловой системы: пути рабочего дерева, служебные файлы git и шум.
-///
-/// Шум — то, что не меняет видимого состояния и что git пишет сам при чтении: объекты,
-/// журналы ссылок, файлы блокировок, FETCH_HEAD. Без этого фильтра собственное
-/// обновление статуса порождало бы новые события (цикл обновлений).
+/// Разбор событий файловой системы: пути рабочего дерева, значимые служебные файлы и шум
+/// (правила шума задаёт `MetadataLayout` от адаптера VCS).
 public struct FileEventClassifier: Sendable {
     public struct Result: Equatable, Sendable {
-        /// Кандидаты рабочего дерева (до проверки .gitignore).
+        /// Кандидаты рабочего дерева (до проверки игнорирования).
         public var paths: Set<RepoPath> = []
         public var gitMetadataChanged = false
         public var requiresRescan = false
@@ -36,16 +33,18 @@ public struct FileEventClassifier: Sendable {
     }
 
     public let root: String
-    public let metadataDirectories: [String]
+    public let layout: MetadataLayout
 
-    /// `root` — корень рабочего дерева; `metadataDirectories` — git-dir и common-dir.
-    /// Каталог `.git` в корне считается служебным всегда.
-    public init(root: String, metadataDirectories: [String] = []) {
+    public init(root: String, layout: MetadataLayout) {
         self.root = Self.trimmed(root)
-        var directories = metadataDirectories.map(Self.trimmed)
-        let defaultGitDirectory = self.root + "/.git"
-        if !directories.contains(defaultGitDirectory) { directories.append(defaultGitDirectory) }
-        self.metadataDirectories = directories
+        var layout = layout
+        layout.directories = layout.directories.map(Self.trimmed)
+        self.layout = layout
+    }
+
+    /// Служебные каталоги вне рабочего дерева: их нужно наблюдать отдельно.
+    public var directoriesOutsideRoot: [String] {
+        layout.directories.filter { Self.relative($0, to: root) == nil }
     }
 
     public func classify(_ events: [FileSystemEvent]) -> Result {
@@ -54,45 +53,25 @@ public struct FileEventClassifier: Sendable {
             if event.requiresRescan { result.requiresRescan = true }
             let path = Self.trimmed(event.path)
             if let relative = metadataRelativePath(path) {
-                if Self.isSignificantMetadata(relative) { result.gitMetadataChanged = true }
+                if layout.isSignificant(relative) { result.gitMetadataChanged = true }
                 continue
             }
-            guard let relative = Self.relative(path, to: root) else { continue }
-            if relative.isEmpty {
-                // Событие самого корня: без подробностей — только полное перечитывание.
-                if event.requiresRescan { result.requiresRescan = true }
+            guard let relative = Self.relative(path, to: root), !relative.isEmpty else { continue }
+            if let marker = layout.nestedMarker, relative.split(separator: "/").contains(Substring(marker)) {
                 continue
             }
-            // Служебные каталоги вложенных репозиториев (подмодули) — не рабочее дерево.
-            if relative.split(separator: "/").contains(".git") { continue }
             result.paths.insert(RepoPath(event.isDirectory ? relative + "/" : relative))
         }
         return result
     }
 
-    /// Путь относительно служебного каталога git, если событие внутри него.
+    /// Путь относительно служебного каталога, если событие внутри него (первый подходящий
+    /// по порядку `directories`: свой каталог worktree раньше общего).
     private func metadataRelativePath(_ path: String) -> String? {
-        for directory in metadataDirectories {
+        for directory in layout.directories {
             if let relative = Self.relative(path, to: directory) { return relative }
         }
         return nil
-    }
-
-    /// Значимые служебные файлы: всё, кроме того, что git пишет при чтении и обслуживании.
-    static func isSignificantMetadata(_ relative: String) -> Bool {
-        if relative.isEmpty { return true }
-        let first = relative.split(separator: "/", maxSplits: 1).first.map(String.init) ?? relative
-        if ["objects", "logs", "hooks", "lfs", "fsmonitor--daemon"].contains(first) { return false }
-        if relative.hasSuffix(".lock") { return false }
-        let name = relative.split(separator: "/").last.map(String.init) ?? relative
-        if ["FETCH_HEAD", "COMMIT_EDITMSG", "ORIG_HEAD", "gc.pid", "gc.log", "description"]
-            .contains(name), !relative.contains("/")
-        {
-            return false
-        }
-        // Временные файлы git при атомарной записи индекса/ссылок (tmp_*, *.tmp).
-        if name.hasPrefix("tmp_") || name.hasSuffix(".tmp") { return false }
-        return true
     }
 
     /// Путь `path` относительно `base` (без ведущего `/`), `""` для самого `base`;

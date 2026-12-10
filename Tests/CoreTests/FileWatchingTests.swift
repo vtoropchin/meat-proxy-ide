@@ -1,4 +1,4 @@
-import Core
+@testable import Core
 import Synchronization
 import Testing
 
@@ -28,9 +28,9 @@ private final class FakeWatching: FileSystemWatching, Sendable {
     }
 }
 
-private actor FakeIgnore: IgnoreChecking {
+private actor FakeIgnore: IgnoreChecking, MetadataLayoutReading {
     var ignored: Set<RepoPath> = []
-    var directories: [String] = []
+    var directories: [String] = ["/r/.git"]
     var calls: [[RepoPath]] = []
     var failing = false
 
@@ -46,7 +46,7 @@ private actor FakeIgnore: IgnoreChecking {
         })
     }
 
-    func metadataDirectories() async throws -> [String] { directories }
+    func metadataLayout() async throws -> MetadataLayout { testLayout(directories) }
 }
 
 private actor FakeDisk: FileContentReading {
@@ -59,6 +59,40 @@ private actor FakeDisk: FileContentReading {
     func contents(atPath path: String) async throws -> [UInt8]? {
         reads += 1
         return files[path]
+    }
+}
+
+/// Диск, чтение с которого тест может задержать.
+private actor GatedDisk: FileContentReading {
+    var files: [String: [UInt8]] = [:]
+    var held = false
+    var gate: CheckedContinuation<Void, Never>?
+    var readerWaiting: CheckedContinuation<Void, Never>?
+    var waiting = false
+
+    func set(_ path: String, _ text: String) { files[path] = Array(text.utf8) }
+    func hold() { held = true }
+
+    func contents(atPath path: String) async throws -> [UInt8]? {
+        let value = files[path]
+        if held {
+            waiting = true
+            readerWaiting?.resume()
+            readerWaiting = nil
+            await withCheckedContinuation { gate = $0 }
+        }
+        return value
+    }
+
+    func waitForReader() async {
+        if waiting { return }
+        await withCheckedContinuation { readerWaiting = $0 }
+    }
+
+    func release() {
+        held = false
+        gate?.resume()
+        gate = nil
     }
 }
 
@@ -96,6 +130,15 @@ private struct CountingGit: GitClient {
     func control(_ operation: InProgressOperation, _ action: OperationControl) async throws {}
 }
 
+/// Раскладка как у git (значения — из адаптера, здесь — фиксированные для тестов Core).
+private func testLayout(_ directories: [String]) -> MetadataLayout {
+    MetadataLayout(
+        directories: directories, nestedMarker: ".git",
+        noiseSubdirectories: ["objects", "logs", "hooks", "lfs", "modules", "worktrees"],
+        noiseRootFiles: ["FETCH_HEAD", "COMMIT_EDITMSG", "ORIG_HEAD"],
+        noiseNamePrefixes: ["tmp_"], noiseNameSuffixes: [".lock", ".tmp"])
+}
+
 private func event(_ path: String, directory: Bool = false, rescan: Bool = false) -> FileSystemEvent {
     FileSystemEvent(path: path, isDirectory: directory, requiresRescan: rescan)
 }
@@ -103,7 +146,7 @@ private func event(_ path: String, directory: Bool = false, rescan: Bool = false
 // MARK: - Классификатор
 
 @Suite struct FileEventClassifierTests {
-    let classifier = FileEventClassifier(root: "/r", metadataDirectories: ["/wt/.git/worktrees/r", "/wt/.git"])
+    let classifier = FileEventClassifier(root: "/r", layout: testLayout(["/r/.git", "/wt/.git/worktrees/r", "/wt/.git"]))
 
     @Test func workingTreePathsAreRelative() {
         let result = classifier.classify([event("/r/a.txt"), event("/r/src/b.swift"), event("/r/build", directory: true)])
@@ -151,8 +194,20 @@ private func event(_ path: String, directory: Bool = false, rescan: Bool = false
         #expect(result.requiresRescan)
     }
 
+    @Test func submoduleAndOtherWorktreeMetadataIsNoise() {
+        for path in ["/wt/.git/modules/sub/objects/aa", "/wt/.git/modules/sub/FETCH_HEAD", "/wt/.git/worktrees/other/HEAD"] {
+            #expect(!classifier.classify([event(path)]).gitMetadataChanged, "\(path)")
+        }
+        // Свой каталог связанного worktree стоит раньше общего — он значим.
+        #expect(classifier.classify([event("/wt/.git/worktrees/r/index")]).gitMetadataChanged)
+    }
+
+    @Test func outsideDirectoriesAreListed() {
+        #expect(classifier.directoriesOutsideRoot == ["/wt/.git/worktrees/r", "/wt/.git"])
+    }
+
     @Test func trailingSlashesAreNormalized() {
-        let classifier = FileEventClassifier(root: "/r/")
+        let classifier = FileEventClassifier(root: "/r/", layout: testLayout(["/r/.git/"]))
         #expect(classifier.classify([event("/r/a")]).paths == ["a"])
         #expect(classifier.classify([event("/r/.git/HEAD")]).gitMetadataChanged)
     }
@@ -164,23 +219,25 @@ private func event(_ path: String, directory: Bool = false, rescan: Bool = false
 @Suite struct WorkspaceWatcherTests {
     let root = RepositoryRoot(path: "/r")
 
-    @Test func startWatchesRootAndOutsideMetadataDirectories() async {
+    @Test func startWatchesRootAndOutsideMetadataDirectories() async throws {
         let watching = FakeWatching()
         let ignore = FakeIgnore()
         await ignore.set(directories: ["/r/.git", "/main/.git/worktrees/r", "/main/.git"])
-        let watcher = WorkspaceWatcher(root: root, watching: watching, ignore: ignore)
-        await watcher.start()
+        let watcher = WorkspaceWatcher(root: root, watching: watching, ignore: ignore, layout: ignore)
+        try await watcher.start()
+        #expect(watcher.isRunning)
         #expect(watching.watchedPaths == ["/r", "/main/.git/worktrees/r", "/main/.git"])
         watcher.stop()
     }
 
-    @Test func ignoredPathsAreFilteredAndRepositoryRefreshed() async {
+    @Test func ignoredPathsAreFilteredAndRepositoryRefreshed() async throws {
         let ignore = FakeIgnore()
         await ignore.set(ignored: ["build/"])
         let git = CountingGit()
         let repository = Repository(root: root, git: git)
-        let watcher = WorkspaceWatcher(root: root, watching: FakeWatching(), ignore: ignore, repository: repository)
+        let watcher = WorkspaceWatcher(root: root, watching: FakeWatching(), ignore: ignore, layout: ignore, repository: repository)
         let changes = watcher.changes()
+        try await watcher.start()
 
         watcher.enqueue([event("/r/a.txt"), event("/r/build/out.o"), event("/r/build", directory: true)])
         await watcher.idle()
@@ -192,12 +249,13 @@ private func event(_ path: String, directory: Bool = false, rescan: Bool = false
         #expect(repository.revision == 1)
     }
 
-    @Test func onlyIgnoredOrNoiseChangesDoNotRefresh() async {
+    @Test func onlyIgnoredOrNoiseChangesDoNotRefresh() async throws {
         let ignore = FakeIgnore()
         await ignore.set(ignored: [".build/"])
         let git = CountingGit()
         let repository = Repository(root: root, git: git)
-        let watcher = WorkspaceWatcher(root: root, watching: FakeWatching(), ignore: ignore, repository: repository)
+        let watcher = WorkspaceWatcher(root: root, watching: FakeWatching(), ignore: ignore, layout: ignore, repository: repository)
+        try await watcher.start()
 
         watcher.enqueue([event("/r/.build/x.o"), event("/r/.git/objects/aa/bb"), event("/r/.git/index.lock")])
         await watcher.idle()
@@ -205,11 +263,12 @@ private func event(_ path: String, directory: Bool = false, rescan: Bool = false
         #expect(await git.counter.calls == 0, "собственный шум git и игнорируемые файлы не обновляют статус")
     }
 
-    @Test func gitMetadataChangeRefreshesWithoutPaths() async {
+    @Test func gitMetadataChangeRefreshesWithoutPaths() async throws {
         let ignore = FakeIgnore()
         let git = CountingGit()
         let repository = Repository(root: root, git: git)
-        let watcher = WorkspaceWatcher(root: root, watching: FakeWatching(), ignore: ignore, repository: repository)
+        let watcher = WorkspaceWatcher(root: root, watching: FakeWatching(), ignore: ignore, layout: ignore, repository: repository)
+        try await watcher.start()
 
         watcher.enqueue([event("/r/.git/HEAD")])
         await watcher.idle()
@@ -218,11 +277,12 @@ private func event(_ path: String, directory: Bool = false, rescan: Bool = false
         #expect(await ignore.calls.isEmpty, "проверка .gitignore не нужна без путей рабочего дерева")
     }
 
-    @Test func burstOfEventsIsCoalesced() async {
+    @Test func burstOfEventsIsCoalesced() async throws {
         let ignore = FakeIgnore()
         let git = CountingGit()
         let repository = Repository(root: root, git: git)
-        let watcher = WorkspaceWatcher(root: root, watching: FakeWatching(), ignore: ignore, repository: repository)
+        let watcher = WorkspaceWatcher(root: root, watching: FakeWatching(), ignore: ignore, layout: ignore, repository: repository)
+        try await watcher.start()
 
         // 150 пачек подряд, пока обрабатывается первая: обработка не успевает начаться между ними.
         for index in 0 ..< 150 { watcher.enqueue([event("/r/file\(index).txt")]) }
@@ -233,12 +293,13 @@ private func event(_ path: String, directory: Bool = false, rescan: Bool = false
         #expect(await ignore.calls.first?.count == 150)
     }
 
-    @Test func ignoreFailureStillReportsChange() async {
+    @Test func ignoreFailureStillReportsChange() async throws {
         let ignore = FakeIgnore()
         await ignore.set(failing: true)
         let git = CountingGit()
         let repository = Repository(root: root, git: git)
-        let watcher = WorkspaceWatcher(root: root, watching: FakeWatching(), ignore: ignore, repository: repository)
+        let watcher = WorkspaceWatcher(root: root, watching: FakeWatching(), ignore: ignore, layout: ignore, repository: repository)
+        try await watcher.start()
 
         watcher.enqueue([event("/r/a.txt")])
         await watcher.idle()
@@ -246,12 +307,12 @@ private func event(_ path: String, directory: Bool = false, rescan: Bool = false
         #expect(await git.counter.calls == 1)
     }
 
-    @Test func streamEventsFlowThroughStart() async {
+    @Test func streamEventsFlowThroughStart() async throws {
         let watching = FakeWatching()
         let ignore = FakeIgnore()
-        let watcher = WorkspaceWatcher(root: root, watching: watching, ignore: ignore)
+        let watcher = WorkspaceWatcher(root: root, watching: watching, ignore: ignore, layout: ignore)
         let changes = watcher.changes()
-        await watcher.start()
+        try await watcher.start()
 
         watching.send([event("/r/a.txt")])
         var iterator = changes.makeAsyncIterator()
@@ -262,7 +323,7 @@ private func event(_ path: String, directory: Bool = false, rescan: Bool = false
         #expect(await iterator.next() == nil, "stop завершает потоки подписчиков")
     }
 
-    @Test func openFilesAreCheckedEvenWhenIgnored() async {
+    @Test func openFilesAreCheckedEvenWhenIgnored() async throws {
         let ignore = FakeIgnore()
         await ignore.set(ignored: [".env"])
         let disk = FakeDisk()
@@ -270,7 +331,8 @@ private func event(_ path: String, directory: Bool = false, rescan: Bool = false
         let openFiles = OpenFilesMonitor(root: root, reader: disk)
         openFiles.track(".env", diskContent: Array("A=0".utf8))
         let updates = openFiles.updates()
-        let watcher = WorkspaceWatcher(root: root, watching: FakeWatching(), ignore: ignore, openFiles: openFiles)
+        let watcher = WorkspaceWatcher(root: root, watching: FakeWatching(), ignore: ignore, layout: ignore, openFiles: openFiles)
+        try await watcher.start()
 
         watcher.enqueue([event("/r/.env")])
         await watcher.idle()
@@ -278,6 +340,42 @@ private func event(_ path: String, directory: Bool = false, rescan: Bool = false
         var iterator = updates.makeAsyncIterator()
         #expect(await iterator.next() == .reload(".env", Array("A=1".utf8)))
     }
+    @Test func startFailsWithoutLayoutAndCanRetry() async throws {
+        let layout = FailingLayout()
+        let watcher = WorkspaceWatcher(root: root, watching: FakeWatching(), ignore: FakeIgnore(), layout: layout)
+        await #expect(throws: GitError.self) { try await watcher.start() }
+        #expect(!watcher.isRunning)
+    }
+
+    @Test func changesArriveAfterRepositoryRefresh() async throws {
+        let ignore = FakeIgnore()
+        let repository = Repository(root: root, git: CountingGit())
+        let watcher = WorkspaceWatcher(root: root, watching: FakeWatching(), ignore: ignore, layout: ignore, repository: repository)
+        let changes = watcher.changes()
+        try await watcher.start()
+
+        watcher.enqueue([event("/r/a.txt")])
+        var iterator = changes.makeAsyncIterator()
+        _ = await iterator.next()
+        #expect(repository.revision == 1, "подписчик видит уже обновлённый статус")
+    }
+
+    @Test func eventsAfterStopAreDropped() async throws {
+        let ignore = FakeIgnore()
+        let git = CountingGit()
+        let repository = Repository(root: root, git: git)
+        let watcher = WorkspaceWatcher(root: root, watching: FakeWatching(), ignore: ignore, layout: ignore, repository: repository)
+        try await watcher.start()
+        watcher.stop()
+
+        watcher.enqueue([event("/r/a.txt")])
+        await watcher.idle()
+        #expect(await git.counter.calls == 0)
+    }
+}
+
+private struct FailingLayout: MetadataLayoutReading {
+    func metadataLayout() async throws -> MetadataLayout { throw GitError(kind: .notARepository) }
 }
 
 // MARK: - Открытые файлы
@@ -286,7 +384,7 @@ private func event(_ path: String, directory: Bool = false, rescan: Bool = false
 @Suite struct OpenFilesMonitorTests {
     let root = RepositoryRoot(path: "/r")
 
-    @Test func externalChangeOfCleanFileReloads() async {
+    @Test func externalChangeOfCleanFileReloads() async throws {
         let disk = FakeDisk()
         await disk.write("/r/a.txt", "new")
         let monitor = OpenFilesMonitor(root: root, reader: disk)
@@ -301,7 +399,7 @@ private func event(_ path: String, directory: Bool = false, rescan: Bool = false
         #expect(await disk.reads == 1, "читаются только открытые файлы")
     }
 
-    @Test func ownSaveIsNotAnExternalChange() async {
+    @Test func ownSaveIsNotAnExternalChange() async throws {
         let disk = FakeDisk()
         let monitor = OpenFilesMonitor(root: root, reader: disk)
         monitor.track("a.txt", diskContent: Array("old".utf8))
@@ -314,7 +412,7 @@ private func event(_ path: String, directory: Bool = false, rescan: Bool = false
         #expect(monitor.conflicts.isEmpty)
     }
 
-    @Test func externalChangeWithUnsavedEditsIsConflict() async {
+    @Test func externalChangeWithUnsavedEditsIsConflict() async throws {
         let disk = FakeDisk()
         await disk.write("/r/a.txt", "theirs")
         let monitor = OpenFilesMonitor(root: root, reader: disk)
@@ -326,7 +424,7 @@ private func event(_ path: String, directory: Bool = false, rescan: Bool = false
         #expect(monitor.conflicts == [OpenFileConflict(path: "a.txt", kind: .modified)])
     }
 
-    @Test func resolveReloadPublishesDiskVersion() async {
+    @Test func resolveReloadPublishesDiskVersion() async throws {
         let disk = FakeDisk()
         await disk.write("/r/a.txt", "theirs")
         let monitor = OpenFilesMonitor(root: root, reader: disk)
@@ -345,7 +443,7 @@ private func event(_ path: String, directory: Bool = false, rescan: Bool = false
         #expect(monitor.conflicts.isEmpty)
     }
 
-    @Test func resolveKeepMineDoesNotPromptAgainForSameDiskVersion() async {
+    @Test func resolveKeepMineDoesNotPromptAgainForSameDiskVersion() async throws {
         let disk = FakeDisk()
         await disk.write("/r/a.txt", "theirs")
         let monitor = OpenFilesMonitor(root: root, reader: disk)
@@ -364,7 +462,7 @@ private func event(_ path: String, directory: Bool = false, rescan: Bool = false
         #expect(monitor.conflicts.count == 1, "новое внешнее изменение — снова вопрос")
     }
 
-    @Test func deletionIsReported() async {
+    @Test func deletionIsReported() async throws {
         let disk = FakeDisk()
         let monitor = OpenFilesMonitor(root: root, reader: disk)
         monitor.track("clean.txt", diskContent: Array("x".utf8))
@@ -379,7 +477,7 @@ private func event(_ path: String, directory: Bool = false, rescan: Bool = false
         #expect(monitor.conflicts == [OpenFileConflict(path: "dirty.txt", kind: .deleted)])
     }
 
-    @Test func diskRevertingToKnownVersionClearsConflict() async {
+    @Test func diskRevertingToKnownVersionClearsConflict() async throws {
         let disk = FakeDisk()
         await disk.write("/r/a.txt", "theirs")
         let monitor = OpenFilesMonitor(root: root, reader: disk)
@@ -393,7 +491,7 @@ private func event(_ path: String, directory: Bool = false, rescan: Bool = false
         #expect(monitor.conflicts.isEmpty)
     }
 
-    @Test func untrackDropsConflict() async {
+    @Test func untrackDropsConflict() async throws {
         let disk = FakeDisk()
         await disk.write("/r/a.txt", "theirs")
         let monitor = OpenFilesMonitor(root: root, reader: disk)
@@ -404,6 +502,58 @@ private func event(_ path: String, directory: Bool = false, rescan: Bool = false
         monitor.untrack("a.txt")
         #expect(monitor.conflicts.isEmpty)
         #expect(monitor.trackedPaths.isEmpty)
+    }
+
+    @Test func staleReadAfterOwnSaveIsDiscarded() async throws {
+        let disk = GatedDisk()
+        await disk.set("/r/a.txt", "old")
+        let monitor = OpenFilesMonitor(root: root, reader: disk)
+        monitor.track("a.txt", diskContent: Array("v0".utf8))
+        let updates = monitor.updates()
+        await disk.hold()
+
+        // Чтение по раннему событию висит и вернёт «old»; тем временем редактор сохраняет.
+        let processing = Task { await monitor.process(changed: ["a.txt"], rescanAll: false) }
+        await disk.waitForReader()
+        monitor.didSave("a.txt", content: Array("saved".utf8))
+        await disk.release()
+        await processing.value
+
+        let collected = Task { @MainActor () -> OpenFileUpdate? in
+            var iterator = updates.makeAsyncIterator()
+            return await iterator.next()
+        }
+        try await Task.sleep(for: .milliseconds(50))
+        collected.cancel()
+        #expect(await collected.value == nil, "устаревшее чтение не откатывает буфер")
+        #expect(monitor.conflicts.isEmpty)
+    }
+
+    @Test func directoryChangeChecksOpenFilesInside() async {
+        let disk = FakeDisk()
+        let monitor = OpenFilesMonitor(root: root, reader: disk)
+        monitor.track("src/a.swift", diskContent: Array("a".utf8))
+        monitor.track("srcx/b.swift", diskContent: Array("b".utf8))
+        let updates = monitor.updates()
+
+        await monitor.process(changed: ["src/"], rescanAll: false)
+
+        var iterator = updates.makeAsyncIterator()
+        #expect(await iterator.next() == .deleted("src/a.swift"))
+        #expect(await disk.reads == 1, "файлы соседнего каталога с тем же префиксом не читаются")
+    }
+
+    @Test func retrackDropsStaleConflict() async {
+        let disk = FakeDisk()
+        await disk.write("/r/a.txt", "theirs")
+        let monitor = OpenFilesMonitor(root: root, reader: disk)
+        monitor.track("a.txt", diskContent: Array("old".utf8))
+        monitor.setUnsavedChanges(true, for: "a.txt")
+        await monitor.process(changed: ["a.txt"], rescanAll: false)
+        #expect(monitor.conflicts.count == 1)
+
+        monitor.track("a.txt", diskContent: Array("theirs".utf8))
+        #expect(monitor.conflicts.isEmpty)
     }
 
     @Test func fingerprintDistinguishesContent() {

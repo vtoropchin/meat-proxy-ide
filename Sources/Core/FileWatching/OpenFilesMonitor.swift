@@ -70,8 +70,12 @@ public final class OpenFilesMonitor {
     @ObservationIgnored private var files: [RepoPath: TrackedFile] = [:]
     @ObservationIgnored private var subscribers: [Int: AsyncStream<OpenFileUpdate>.Continuation] = [:]
     @ObservationIgnored private var nextSubscriber = 0
+    @ObservationIgnored private var nextVersion = 0
 
     private struct TrackedFile {
+        /// Меняется при каждом изменении согласованной версии (открытие, сохранение, решение,
+        /// применённое чтение): чтение с диска, начатое до изменения, устарело.
+        var version: Int
         /// Отпечаток версии на диске, с которой согласован буфер; `nil` — файла нет.
         var known: ContentFingerprint?
         var hasUnsavedChanges = false
@@ -88,7 +92,8 @@ public final class OpenFilesMonitor {
 
     /// Файл открыт; `diskContent` — прочитанная с диска версия (`nil` — нового файла ещё нет).
     public func track(_ path: RepoPath, diskContent: [UInt8]?) {
-        files[path] = TrackedFile(known: diskContent.map(ContentFingerprint.init))
+        files[path] = TrackedFile(version: bumpVersion(), known: diskContent.map(ContentFingerprint.init))
+        conflicts.removeAll { $0.path == path }
     }
 
     /// Файл закрыт.
@@ -105,6 +110,7 @@ public final class OpenFilesMonitor {
     /// файловой системы о ней придёт позже и совпадёт по отпечатку.
     public func didSave(_ path: RepoPath, content: [UInt8]) {
         guard files[path] != nil else { return }
+        files[path]?.version = bumpVersion()
         files[path]?.known = ContentFingerprint(content)
         files[path]?.hasUnsavedChanges = false
         files[path]?.pending = nil
@@ -129,6 +135,7 @@ public final class OpenFilesMonitor {
         let conflict = conflicts.remove(at: index)
         let disk = file.pending
         file.pending = nil
+        file.version = bumpVersion()
         file.known = disk.map(ContentFingerprint.init)
         switch resolution {
         case .reload:
@@ -143,23 +150,30 @@ public final class OpenFilesMonitor {
         files[path] = file
     }
 
-    /// Сверить с диском открытые файлы из `changed` (или все при `rescanAll`).
+    /// Сверить с диском открытые файлы из `changed` (или все при `rescanAll`). Путь с `/`
+    /// на конце — каталог: сверяются все открытые файлы внутри него (переименование или
+    /// удаление каталога сообщает только о нём).
     public func process(changed: Set<RepoPath>, rescanAll: Bool) async {
-        let candidates = rescanAll ? Array(files.keys) : changed.filter { files[$0] != nil }
+        let directories = changed.map(\.rawValue).filter { $0.hasSuffix("/") }
+        let candidates = files.keys.filter { path in
+            rescanAll || changed.contains(path) || directories.contains { path.rawValue.hasPrefix($0) }
+        }
         for path in candidates.sorted() {
+            guard let version = files[path]?.version else { continue }
             let disk: [UInt8]?
             do {
                 disk = try await reader.contents(atPath: absolutePath(path))
             } catch {
                 continue  // не прочитался (права, гонка с записью) — сверим при следующем событии
             }
-            apply(disk: disk, for: path)
+            apply(disk: disk, for: path, readAt: version)
         }
     }
 
-    private func apply(disk: [UInt8]?, for path: RepoPath) {
-        // Файл могли закрыть, пока шло чтение.
-        guard var file = files[path] else { return }
+    private func apply(disk: [UInt8]?, for path: RepoPath, readAt version: Int) {
+        // Файл могли закрыть, сохранить или сверить заново, пока шло чтение: прочитанное
+        // устарело, а о более поздней записи придёт своё событие.
+        guard var file = files[path], file.version == version else { return }
         let fingerprint = disk.map(ContentFingerprint.init)
         guard fingerprint != file.known else {
             // Своя запись или пустое касание; диск вернулся к согласованной версии — конфликта нет.
@@ -172,6 +186,7 @@ public final class OpenFilesMonitor {
         }
         if file.hasUnsavedChanges {
             file.pending = disk
+            file.version = bumpVersion()
             files[path] = file
             let conflict = OpenFileConflict(path: path, kind: disk == nil ? .deleted : .modified)
             if let index = conflicts.firstIndex(where: { $0.path == path }) {
@@ -182,12 +197,18 @@ public final class OpenFilesMonitor {
             return
         }
         file.known = fingerprint
+        file.version = bumpVersion()
         files[path] = file
         if let disk {
             publish(.reload(path, disk))
         } else {
             publish(.deleted(path))
         }
+    }
+
+    private func bumpVersion() -> Int {
+        nextVersion += 1
+        return nextVersion
     }
 
     private func publish(_ update: OpenFileUpdate) {

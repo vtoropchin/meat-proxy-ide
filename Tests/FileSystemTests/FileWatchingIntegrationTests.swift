@@ -1,4 +1,4 @@
-import Core
+@testable import Core
 import FileSystem
 import Foundation
 import Git
@@ -102,18 +102,43 @@ private func untracked(_ status: WorkingTreeStatus?) -> Set<String> {
         #expect(try await sandbox.client.ignoredPaths([]).isEmpty)
     }
 
+    @Test func pathspecMagicNamesAreCheckedLiterally() async throws {
+        let sandbox = try Sandbox()
+        defer { sandbox.remove() }
+        try sandbox.write(".gitignore", "*.log\n:!draft\n")
+        let ignored = try await sandbox.client.ignoredPaths([":!draft", ":/a.log", ":^x", "build.log", "b.txt"])
+        #expect(ignored == [":!draft", ":/a.log", "build.log"])
+    }
+
+    @Test func submodulePathsDoNotBreakTheBatch() async throws {
+        let sandbox = try Sandbox()
+        defer { sandbox.remove() }
+        let library = sandbox.base.appendingPathComponent("lib")
+        try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
+        try sandbox.git(["init", "-q"], in: library)
+        try Data("x".utf8).write(to: library.appendingPathComponent("f.txt"))
+        try sandbox.git(["add", "f.txt"], in: library)
+        try sandbox.git(["commit", "-qm", "lib"], in: library)
+        try sandbox.write(".gitignore", "build/\n")
+        try sandbox.git(["-c", "protocol.file.allow=always", "submodule", "add", "-q", library.path, "sub"])
+        try sandbox.git(["commit", "-qm", "sub"])
+
+        let ignored = try await sandbox.client.ignoredPaths(["sub/f.txt", "sub/new.txt", "build/out.o", "a.txt"])
+        #expect(ignored == ["build/out.o"])
+    }
+
     @Test func metadataDirectoriesOfLinkedWorktree() async throws {
         let sandbox = try Sandbox()
         defer { sandbox.remove() }
         try sandbox.write("a.txt", "a")
         try sandbox.git(["add", "a.txt"])
         try sandbox.git(["commit", "-qm", "init"])
-        #expect(try await sandbox.client.metadataDirectories() == [sandbox.url.path + "/.git"])
+        #expect(try await sandbox.client.metadataLayout().directories == [sandbox.url.path + "/.git"])
 
         let linked = sandbox.base.appendingPathComponent("linked")
         try sandbox.git(["worktree", "add", "-q", linked.path])
         let client = GitRepositoryClient(root: RepositoryRoot(path: linked.path), environment: sandbox.environment)
-        #expect(try await client.metadataDirectories() == [
+        #expect(try await client.metadataLayout().directories == [
             sandbox.url.path + "/.git/worktrees/linked", sandbox.url.path + "/.git",
         ])
     }
@@ -156,14 +181,14 @@ private func untracked(_ status: WorkingTreeStatus?) -> Set<String> {
         let repository = Repository(root: sandbox.root, git: client)
         await repository.refresh()
         let watcher = WorkspaceWatcher(
-            root: sandbox.root, watching: FSEventsWatcher(), ignore: client, repository: repository)
+            root: sandbox.root, watching: FSEventsWatcher(), ignore: client, layout: client, repository: repository)
         let changes = watcher.changes()
         let collected = Task { @MainActor () -> Set<RepoPath> in
             var paths: Set<RepoPath> = []
             for await change in changes { paths.formUnion(change.paths) }
             return paths
         }
-        await watcher.start()
+        try await watcher.start()
         try await Task.sleep(for: .milliseconds(200))
 
         let expected = Set((0 ..< 150).map { "src/file\($0).swift" })
@@ -207,8 +232,8 @@ private func untracked(_ status: WorkingTreeStatus?) -> Set<String> {
         let client = sandbox.client
         let repository = Repository(root: sandbox.root, git: client)
         let watcher = WorkspaceWatcher(
-            root: sandbox.root, watching: FSEventsWatcher(), ignore: client, repository: repository)
-        await watcher.start()
+            root: sandbox.root, watching: FSEventsWatcher(), ignore: client, layout: client, repository: repository)
+        try await watcher.start()
         try await Task.sleep(for: .milliseconds(200))
 
         try sandbox.write("a.txt", "b")
@@ -243,8 +268,8 @@ private func untracked(_ status: WorkingTreeStatus?) -> Set<String> {
             return all
         }
         let watcher = WorkspaceWatcher(
-            root: sandbox.root, watching: FSEventsWatcher(), ignore: sandbox.client, openFiles: openFiles)
-        await watcher.start()
+            root: sandbox.root, watching: FSEventsWatcher(), ignore: sandbox.client, layout: sandbox.client, openFiles: openFiles)
+        try await watcher.start()
         try await Task.sleep(for: .milliseconds(200))
 
         // Своя запись: отпечаток запомнен до записи — ни обновления, ни конфликта.
@@ -263,6 +288,34 @@ private func untracked(_ status: WorkingTreeStatus?) -> Set<String> {
         let all = await received.value
         timeout.cancel()
         #expect(all == [.reload("doc.txt", Array("theirs".utf8))], "своя запись не дала reload")
+        watcher.stop()
+    }
+
+    /// Переименование каталога сообщает только о каталоге: открытый файл внутри всё равно
+    /// получает указание (файла по старому пути больше нет).
+    @Test func renamedDirectoryReportsOpenFileDeleted() async throws {
+        let sandbox = try Sandbox()
+        defer { sandbox.remove() }
+        try sandbox.write("src/a.swift", "a")
+        let openFiles = OpenFilesMonitor(root: sandbox.root, reader: DiskFileReader())
+        openFiles.track("src/a.swift", diskContent: Array("a".utf8))
+        let updates = openFiles.updates()
+        let received = Task { @MainActor () -> OpenFileUpdate? in
+            var iterator = updates.makeAsyncIterator()
+            return await iterator.next()
+        }
+        let watcher = WorkspaceWatcher(
+            root: sandbox.root, watching: FSEventsWatcher(), ignore: sandbox.client, layout: sandbox.client,
+            openFiles: openFiles)
+        try await watcher.start()
+        try await Task.sleep(for: .milliseconds(200))
+
+        try FileManager.default.moveItem(at: sandbox.url.appendingPathComponent("src"), to: sandbox.url.appendingPathComponent("src2"))
+
+        let timeout = Task { try await Task.sleep(for: .seconds(5)); received.cancel() }
+        let update = await received.value
+        timeout.cancel()
+        #expect(update == .deleted("src/a.swift"))
         watcher.stop()
     }
 }

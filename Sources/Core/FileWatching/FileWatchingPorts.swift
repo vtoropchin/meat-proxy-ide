@@ -1,5 +1,6 @@
 // Порты Core для наблюдения за файловой системой. Реализации — модуль FileSystem (FSEvents,
-// чтение файлов) и модуль Git (правила .gitignore, каталоги git), подключаются в Main.
+// чтение файлов) и модуль Git (правила .gitignore, раскладка служебных каталогов),
+// подключаются в Main.
 
 /// Событие файловой системы под наблюдаемым корнем.
 public struct FileSystemEvent: Hashable, Sendable {
@@ -27,12 +28,59 @@ public protocol FileSystemWatching: Sendable {
 
 /// Правила игнорирования репозитория (.gitignore, info/exclude, глобальные исключения).
 public protocol IgnoreChecking: Sendable {
-    /// Подмножество `paths`, которое git игнорирует. Отслеживаемые файлы игнорируемыми не
-    /// считаются. Путь каталога передаётся с завершающим `/`.
+    /// Подмножество `paths`, которое система контроля версий игнорирует. Отслеживаемые файлы
+    /// игнорируемыми не считаются. Путь каталога передаётся с завершающим `/`.
     func ignoredPaths(_ paths: [RepoPath]) async throws -> Set<RepoPath>
-    /// Абсолютные пути служебных каталогов git этого рабочего дерева: свой git-dir и общий
-    /// (у связанного worktree они разные и лежат вне рабочего дерева).
-    func metadataDirectories() async throws -> [String]
+}
+
+/// Где лежат служебные файлы системы контроля версий и какие из них — шум.
+///
+/// Шум — то, что не меняет видимого состояния и что VCS пишет сама при чтении и
+/// обслуживании (объекты, журналы, блокировки). Без его отсева собственное чтение статуса
+/// порождало бы новые события — цикл обновлений.
+public struct MetadataLayout: Equatable, Sendable {
+    /// Абсолютные пути служебных каталогов: свой и общий (у связанного worktree они разные
+    /// и лежат вне рабочего дерева).
+    public var directories: [String]
+    /// Имя служебного каталога вложенных репозиториев в рабочем дереве (подмодули):
+    /// события внутри него — не рабочее дерево.
+    public var nestedMarker: String?
+    /// Шумовые подкаталоги служебного каталога (первый компонент относительного пути).
+    public var noiseSubdirectories: Set<String>
+    /// Шумовые файлы в корне служебного каталога.
+    public var noiseRootFiles: Set<String>
+    /// Шумовые имена файлов на любой глубине: по префиксу и суффиксу.
+    public var noiseNamePrefixes: [String]
+    public var noiseNameSuffixes: [String]
+
+    public init(
+        directories: [String], nestedMarker: String? = nil, noiseSubdirectories: Set<String> = [],
+        noiseRootFiles: Set<String> = [], noiseNamePrefixes: [String] = [], noiseNameSuffixes: [String] = []
+    ) {
+        self.directories = directories
+        self.nestedMarker = nestedMarker
+        self.noiseSubdirectories = noiseSubdirectories
+        self.noiseRootFiles = noiseRootFiles
+        self.noiseNamePrefixes = noiseNamePrefixes
+        self.noiseNameSuffixes = noiseNameSuffixes
+    }
+
+    /// Значим ли файл служебного каталога (`relative` — путь от этого каталога).
+    public func isSignificant(_ relative: String) -> Bool {
+        if relative.isEmpty { return true }
+        let components = relative.split(separator: "/")
+        if let first = components.first, noiseSubdirectories.contains(String(first)) { return false }
+        let name = components.last.map(String.init) ?? relative
+        if components.count == 1, noiseRootFiles.contains(name) { return false }
+        if noiseNamePrefixes.contains(where: name.hasPrefix) { return false }
+        if noiseNameSuffixes.contains(where: name.hasSuffix) { return false }
+        return true
+    }
+}
+
+/// Раскладка служебных каталогов репозитория.
+public protocol MetadataLayoutReading: Sendable {
+    func metadataLayout() async throws -> MetadataLayout
 }
 
 /// Чтение содержимого файлов на диске (сверка открытых файлов с внешними изменениями).

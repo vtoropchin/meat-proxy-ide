@@ -84,17 +84,21 @@ make clean      # удалить .build и build
 ## Наблюдение за файлами (FSEvents)
 
 Модель и порты — `Sources/Core/FileWatching`, адаптеры — `Sources/FileSystem` (FSEvents,
-чтение с диска) и `Sources/Git/GitIgnoreChecker.swift` (`git check-ignore`, каталоги git).
+чтение с диска) и `Sources/Git/GitIgnoreChecker.swift` (`IgnoreChecking` через
+`git check-ignore`, `MetadataLayoutReading`: каталоги git и правила шума).
 
 - `WorkspaceWatcher` (`@MainActor`) — одно на окно проекта: события → `Repository.refresh()`,
   `OpenFilesMonitor` и подписчики `changes()` (`WorkspaceChange`: пути без игнорируемых,
   `gitMetadataChanged`, `requiresRescan`). Дерево проекта и панели подписываются на `changes()`.
 - Склейка: FSEvents доставляет пачки с задержкой 100 мс; пока пачка обрабатывается, новые
-  события копятся в одну следующую. Шум git (objects, logs, `*.lock`, FETCH_HEAD…) отсеивает
-  `FileEventClassifier` — иначе собственное чтение статуса давало бы цикл обновлений.
+  события копятся в одну следующую. Шум git (objects, logs, `*.lock`, FETCH_HEAD…) задаёт
+  адаптер Git в `MetadataLayout`, применяет `FileEventClassifier` — иначе собственное чтение
+  статуса давало бы цикл обновлений. Знание о раскладке `.git` в Core не добавлять.
+- Подписчики `changes()` получают изменение после `Repository.refresh()`.
 - `OpenFilesMonitor` — редактор сообщает `track`/`setUnsavedChanges`/`didSave`/`untrack`;
   внешнее изменение без правок — `OpenFileUpdate.reload` в `updates()`, с правками —
   `conflicts` до `resolve(.reload | .keepMine)`; уведомление — `UI.ExternalChangeBanner`.
   Своя запись распознаётся по отпечатку содержимого: `didSave` вызывать до записи на диск.
 - Окно проекта получает порт `FileWatchingFactory` (реализация `LiveFileWatchingFactory`
-  в Main), вызывает `start()` при открытии и `stop()` при закрытии.
+  в Main), вызывает `try await start()` при открытии и `stop()` при закрытии; UI не создаёт
+  `WorkspaceWatcher` напрямую.

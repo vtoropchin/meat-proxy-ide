@@ -2,8 +2,9 @@ import Core
 import FileSystem
 import Git
 
-/// Наблюдение за файлами для окна проекта: FSEvents + правила .gitignore из git CLI +
-/// чтение с диска. Окно проекта получает его как порт `FileWatchingFactory`.
+/// Наблюдение за файлами для окна проекта: FSEvents + правила .gitignore и раскладка
+/// служебных каталогов из git CLI + чтение с диска. Окно проекта получает его как порт
+/// `FileWatchingFactory`.
 struct LiveFileWatchingFactory: FileWatchingFactory {
     let environment: GitEnvironment
 
@@ -14,9 +15,9 @@ struct LiveFileWatchingFactory: FileWatchingFactory {
 
     @MainActor
     func makeWatcher(repository: Repository, openFiles: OpenFilesMonitor?) -> WorkspaceWatcher {
-        WorkspaceWatcher(
-            root: repository.root, watching: FSEventsWatcher(),
-            ignore: GitRepositoryClient(root: repository.root, environment: environment),
+        let git = GitRepositoryClient(root: repository.root, environment: environment)
+        return WorkspaceWatcher(
+            root: repository.root, watching: FSEventsWatcher(), ignore: git, layout: git,
             repository: repository, openFiles: openFiles)
     }
 }

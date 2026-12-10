@@ -2,60 +2,69 @@
 /// `Repository`, открытых файлов и подписчиков (дерево проекта, панели).
 ///
 /// Склейка частых изменений в два слоя: реализация `FileSystemWatching` доставляет пачки
-/// с задержкой, а пока обрабатывается одна пачка (проверка .gitignore, чтение статуса),
+/// с задержкой, а пока обрабатывается одна пачка (проверка игнорирования, чтение статуса),
 /// новые события копятся и уходят следующей одной пачкой. Поэтому сотни изменённых файлов
 /// дают одно-два обновления, а не сотни.
 ///
-/// Циклов от собственных записей нет: чтение статуса не пишет в репозиторий
-/// (`--no-optional-locks`), служебный шум git отсеивает `FileEventClassifier`, а запись
-/// открытого файла самим приложением сверяется по содержимому в `OpenFilesMonitor`.
+/// Циклов от собственных записей нет: чтение статуса не пишет в репозиторий, служебный шум
+/// отсеивается по `MetadataLayout`, а запись открытого файла самим приложением сверяется
+/// по содержимому в `OpenFilesMonitor`.
 @MainActor
 public final class WorkspaceWatcher {
     public let root: RepositoryRoot
 
     private let watching: any FileSystemWatching
     private let ignore: any IgnoreChecking
+    private let layout: any MetadataLayoutReading
     private let repository: Repository?
     private let openFiles: OpenFilesMonitor?
 
     private var pending: [FileSystemEvent] = []
-    private var classifier: FileEventClassifier
+    private var classifier: FileEventClassifier?
     private var consumer: Task<Void, Never>?
     private var processor: Task<Void, Never>?
-    /// Поколение наблюдения/обработчика: `stop()` делает задачи прежнего поколения
-    /// безвредными, даже если они ещё не завершились.
+    /// Поколение наблюдения: `stop()` делает задачи прежнего поколения безвредными, даже
+    /// если они ещё не завершились.
     private var generation = 0
     private var subscribers: [Int: AsyncStream<WorkspaceChange>.Continuation] = [:]
     private var nextSubscriber = 0
 
-    /// Сколько пачек обработано (для диагностики и тестов).
-    public private(set) var processedBatches = 0
+    /// Сколько пачек обработано (диагностика).
+    private(set) var processedBatches = 0
 
     public init(
         root: RepositoryRoot, watching: any FileSystemWatching, ignore: any IgnoreChecking,
-        repository: Repository? = nil, openFiles: OpenFilesMonitor? = nil
+        layout: any MetadataLayoutReading, repository: Repository? = nil, openFiles: OpenFilesMonitor? = nil
     ) {
         self.root = root
         self.watching = watching
         self.ignore = ignore
+        self.layout = layout
         self.repository = repository
         self.openFiles = openFiles
-        self.classifier = FileEventClassifier(root: root.path)
     }
 
+    public var isRunning: Bool { consumer != nil }
+
     /// Начать наблюдение. Повторный вызов ничего не делает. Возвращает управление, когда
-    /// наблюдение запущено (служебные каталоги git определены).
-    public func start() async {
+    /// наблюдение запущено; не удалось прочитать раскладку репозитория — ошибка, наблюдение
+    /// не запущено (без неё не отличить служебный шум от изменений).
+    public func start() async throws {
         guard consumer == nil else { return }
         // Отметка до await: параллельный второй start не запустит второе наблюдение.
         consumer = Task {}
         let started = generation
-        let directories = (try? await ignore.metadataDirectories()) ?? []
+        let layout: MetadataLayout
+        do {
+            layout = try await self.layout.metadataLayout()
+        } catch {
+            if generation == started { consumer = nil }
+            throw error
+        }
         guard generation == started else { return }  // stop() во время подготовки
-        classifier = FileEventClassifier(root: root.path, metadataDirectories: directories)
-        // Служебные каталоги вне рабочего дерева (связанный worktree) наблюдаются отдельно.
-        let outside = classifier.metadataDirectories.filter { FileEventClassifier.relative($0, to: classifier.root) == nil }
-        let stream = watching.events(under: [classifier.root] + outside)
+        let classifier = FileEventClassifier(root: root.path, layout: layout)
+        self.classifier = classifier
+        let stream = watching.events(under: [classifier.root] + classifier.directoriesOutsideRoot)
         consumer = Task { [weak self] in
             for await batch in stream {
                 guard let self, self.generation == started else { return }
@@ -72,11 +81,13 @@ public final class WorkspaceWatcher {
         processor?.cancel()
         processor = nil
         pending.removeAll()
+        classifier = nil
         for continuation in subscribers.values { continuation.finish() }
         subscribers.removeAll()
     }
 
-    /// Изменения после проверки .gitignore. Поток живёт до `stop()` или отмены потребителя.
+    /// Изменения после проверки игнорирования; приходят после обновления `Repository`.
+    /// Поток живёт до `stop()` или отмены потребителя.
     public func changes() -> AsyncStream<WorkspaceChange> {
         let (stream, continuation) = AsyncStream.makeStream(of: WorkspaceChange.self, bufferingPolicy: .unbounded)
         let id = nextSubscriber
@@ -88,9 +99,9 @@ public final class WorkspaceWatcher {
         return stream
     }
 
-    /// Обработать события сразу (тесты, ручное обновление). Склеивается с текущей пачкой.
-    public func enqueue(_ events: [FileSystemEvent]) {
-        guard !events.isEmpty else { return }
+    /// Поставить события в обработку; склеиваются с ещё не обработанными.
+    func enqueue(_ events: [FileSystemEvent]) {
+        guard !events.isEmpty, classifier != nil else { return }
         pending.append(contentsOf: events)
         guard processor == nil else { return }
         let current = generation
@@ -99,8 +110,8 @@ public final class WorkspaceWatcher {
         }
     }
 
-    /// Дождаться обработки всего накопленного (тесты).
-    public func idle() async {
+    /// Дождаться обработки всего накопленного.
+    func idle() async {
         while let running = processor { await running.value }
     }
 
@@ -108,19 +119,20 @@ public final class WorkspaceWatcher {
         while !pending.isEmpty, !Task.isCancelled, generation == current {
             let batch = pending
             pending.removeAll()
-            await process(batch)
+            await process(batch, generation: current)
             processedBatches += 1
         }
         if generation == current { processor = nil }
     }
 
-    private func process(_ events: [FileSystemEvent]) async {
+    private func process(_ events: [FileSystemEvent], generation current: Int) async {
+        guard let classifier else { return }
         let classified = classifier.classify(events)
         // Открытые файлы сверяются и при игнорируемых путях: пользователь мог открыть,
-        // например, локальный конфиг из .gitignore.
+        // например, локальный конфиг из .gitignore. Каталоги — для переименования и
+        // удаления каталога целиком (событие только о нём, не о файлах внутри).
         if let openFiles {
-            let files = Set(classified.paths.filter { !$0.rawValue.hasSuffix("/") })
-            await openFiles.process(changed: files, rescanAll: classified.requiresRescan)
+            await openFiles.process(changed: classified.paths, rescanAll: classified.requiresRescan)
         }
         var visible = classified.paths
         if !visible.isEmpty {
@@ -133,8 +145,9 @@ public final class WorkspaceWatcher {
         let change = WorkspaceChange(
             paths: visible, gitMetadataChanged: classified.gitMetadataChanged,
             requiresRescan: classified.requiresRescan)
-        guard !change.isEmpty, !Task.isCancelled else { return }
-        for continuation in subscribers.values { continuation.yield(change) }
+        guard !change.isEmpty, generation == current else { return }
         await repository?.refresh()
+        guard generation == current else { return }
+        for continuation in subscribers.values { continuation.yield(change) }
     }
 }
