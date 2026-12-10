@@ -7,13 +7,19 @@ import UI
 /// пустыми строками, чтобы параллельные ветки не конфликтовали); новая панель — новый слот.
 @MainActor
 enum ProjectPanels {
-    static func registry() -> PanelRegistry {
+    /// Объекты композиции, которые нужны панелям. Задача добавляет своё поле в свой слот.
+    struct Dependencies {
+        // PR/MR:
+        var pullRequests: PullRequestComposition
+    }
+
+    static func registry(_ dependencies: Dependencies) -> PanelRegistry {
         var registry = PanelRegistry.standard
-        register(into: &registry)
+        register(into: &registry, dependencies)
         return registry
     }
 
-    private static func register(into registry: inout PanelRegistry) {
+    private static func register(into registry: inout PanelRegistry, _ dependencies: Dependencies) {
         // Дерево проекта (слева):
         registry.register(.projectTree(makeTree: ProjectTreeComposition.makeTree))
 
@@ -28,6 +34,9 @@ enum ProjectPanels {
 
         // Find in Files (снизу):
         // registry.register(.findPanel)
+
+        // PR/MR (слева):
+        registry.register(dependencies.pullRequests.listPanel)
 
         // Редактор (центр):
         registry.setEditorArea { context in EditorAreaView.make(context: context) }

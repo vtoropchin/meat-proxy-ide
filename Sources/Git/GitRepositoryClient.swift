@@ -63,6 +63,12 @@ public struct GitRepositoryClient: GitClient {
             output = try await executor.run(
                 ["diff-tree", "-p", "-r", "--root", "-M", "--no-commit-id", "--diff-merges=first-parent"]
                     + common + [id.hex] + pathspec)
+        case .range(let base, let head):
+            // Идентификаторы приходят от хостинга: в git попадают только полные hex.
+            guard ObjectID.fullHex(base.hex) != nil, ObjectID.fullHex(head.hex) != nil else {
+                throw GitError(kind: .commandFailed, arguments: ["diff"], message: "diff range needs full object ids")
+            }
+            output = try await executor.run(["diff", "-M"] + common + ["\(base.hex)...\(head.hex)"] + pathspec)
         }
         return try DiffParser.parse(output.stdout)
     }
@@ -153,7 +159,13 @@ public struct GitRepositoryClient: GitClient {
     public func fetch(_ options: FetchOptions) async throws {
         var arguments = ["fetch"]
         if options.prune { arguments.append("--prune") }
-        if let remote = options.remote { arguments += ["--", remote] } else { arguments.append("--all") }
+        if let remote = options.remote {
+            arguments += ["--", remote] + options.refspecs
+        } else if !options.refspecs.isEmpty {
+            throw GitError(kind: .commandFailed, arguments: arguments, message: "fetch: refspecs require remote")
+        } else {
+            arguments.append("--all")
+        }
         try await executor.run(arguments)
     }
 

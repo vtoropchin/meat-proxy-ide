@@ -10,6 +10,8 @@ public enum DiffTarget: Equatable, Sendable {
     case untracked(RepoPath)
     /// Коммит относительно первого родителя (для деталей коммита в логе).
     case commit(ObjectID)
+    /// Изменения `head` относительно общей базы с `base` (`git diff base...head`, как в PR/MR).
+    case range(base: ObjectID, head: ObjectID)
 }
 
 /// Изменения одного файла.

@@ -1,0 +1,394 @@
+import Observation
+
+/// Вариант использования «Список PR/MR» (панель Pull Requests, как в JetBrains).
+///
+/// `load()` выбирает remote (как создание PR/MR: remote upstream, иначе `origin`, иначе
+/// первый), подключение к хостингу, пользователя, открытые PR/MR и статус CI текущей ветки.
+/// `select(_:)` показывает CI и изменённые файлы PR/MR; дифф файла — `diffSource(for:)` для
+/// diff-вьюера (коммиты PR/MR при необходимости получаются `git fetch` без новых ссылок).
+/// `runAutoRefresh()` перечитывает список и CI, чаще — пока CI идёт.
+/// Только чтение: комментарии и approve — в браузере.
+@MainActor
+@Observable
+public final class PullRequestListModel {
+    public enum Phase: Equatable, Sendable {
+        /// `load()` ещё не вызывался.
+        case idle
+        case loading
+        /// Показать список нельзя: причина для пользователя (нет remote, нет токена).
+        case unavailable(String)
+        case ready
+    }
+
+    /// Файл PR/MR в списке изменений.
+    public struct ChangedFile: Equatable, Sendable, Identifiable {
+        public var path: RepoPath
+        /// Прежний путь у переименованного.
+        public var oldPath: RepoPath?
+        public var change: FileDiff.Change
+
+        public init(path: RepoPath, oldPath: RepoPath? = nil, change: FileDiff.Change) {
+            self.path = path
+            self.oldPath = oldPath
+            self.change = change
+        }
+
+        public var id: RepoPath { path }
+    }
+
+    /// Изменённые файлы выбранного PR/MR.
+    public enum FilesState: Equatable, Sendable {
+        case loading
+        case loaded([ChangedFile])
+        case failed(String)
+    }
+
+    public let repository: Repository
+
+    public private(set) var phase: Phase = .idle
+    /// Ошибка последнего обновления; прежний список остаётся на экране.
+    public private(set) var failure: String?
+    /// Идёт обновление (первая загрузка — `phase == .loading`).
+    public private(set) var isRefreshing = false
+    public private(set) var remote: Remote?
+    public private(set) var connection: HostingConnection?
+    /// Логин пользователя на хостинге; `nil` — не получен («Mine» и «Review Requested» пусты).
+    public private(set) var user: String?
+    /// Открытые PR/MR в порядке хостинга (новые первыми).
+    public private(set) var items: [PullRequestListItem] = []
+    public var filter: PullRequestFilter = .all
+
+    /// Текущая ветка; `nil` при detached HEAD.
+    public private(set) var currentBranch: String?
+    /// Коммит, CI которого показан для текущей ветки (PR/MR ветки, иначе upstream, иначе HEAD).
+    public private(set) var currentBranchCommit: ObjectID?
+    /// CI текущей ветки; `nil` — ещё не прочитан или не удалось прочитать.
+    public private(set) var currentBranchCI: CIStatus?
+
+    public private(set) var selectedNumber: Int?
+    public private(set) var selectedCI: CIStatus?
+    public private(set) var files: FilesState?
+    /// Коммиты, между которыми показывается дифф выбранного PR/MR.
+    public private(set) var diffRange: (base: ObjectID, head: ObjectID)?
+
+    @ObservationIgnored private let connect: @Sendable (Remote) async -> HostingConnection?
+    @ObservationIgnored private let listing: any PullRequestListing
+    @ObservationIgnored private let accounts: any HostingAccountReading
+    @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
+    /// Пользователь известен для этого сервера (хост и вид, без проекта).
+    @ObservationIgnored private var userServer: HostingTarget?
+    /// Номер выбора: устаревшие загрузки выбора не применяются.
+    @ObservationIgnored private var selectionGeneration = 0
+    @ObservationIgnored private var loadGeneration = 0
+
+    /// Интервал автообновления, пока CI идёт, и без идущего CI.
+    public static let activeRefreshInterval: Duration = .seconds(30)
+    public static let idleRefreshInterval: Duration = .seconds(120)
+
+    /// - Parameters:
+    ///   - connect: хостинг и токен remote (`HostingAccountsService.connection(for:)`).
+    ///   - sleep: пауза автообновления (в тестах — управляемая).
+    public init(
+        repository: Repository, connect: @escaping @Sendable (Remote) async -> HostingConnection?,
+        listing: any PullRequestListing, accounts: any HostingAccountReading,
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) {
+        self.repository = repository
+        self.connect = connect
+        self.listing = listing
+        self.accounts = accounts
+        self.sleep = sleep
+    }
+
+    /// «Pull Requests» или «Merge Requests».
+    public var kindName: String { (connection?.target.kind.pullRequestName ?? "Pull Request") + "s" }
+
+    /// PR/MR под текущим фильтром.
+    public var visibleItems: [PullRequestListItem] {
+        items.filter { filter.matches($0, user: user) }
+    }
+
+    public var selectedItem: PullRequestListItem? {
+        selectedNumber.flatMap { number in items.first { $0.pullRequest.number == number } }
+    }
+
+    /// Открытый PR/MR текущей ветки.
+    public var currentBranchItem: PullRequestListItem? {
+        guard let currentBranch else { return nil }
+        return items.first { $0.pullRequest.sourceBranch == currentBranch }
+    }
+
+    /// Пауза до следующего автообновления: короче, пока какой-то показанный CI идёт.
+    public var nextRefreshInterval: Duration {
+        let states = [currentBranchCI?.state, selectedCI?.state].compactMap { $0 }
+        return states.contains(where: \.isInProgress) ? Self.activeRefreshInterval : Self.idleRefreshInterval
+    }
+
+    // MARK: - Загрузка
+
+    /// Прочитать всё заново. Повторный вызов — обновление: список остаётся на экране.
+    public func load() async {
+        loadGeneration += 1
+        let generation = loadGeneration
+        if phase != .ready { phase = .loading }
+        isRefreshing = true
+        defer { if generation == loadGeneration { isRefreshing = false } }
+
+        await repository.refresh()
+        guard generation == loadGeneration else { return }
+        let branch = repository.status?.branch
+        currentBranch = branch?.name
+        let remotes: [Remote]
+        do {
+            remotes = try await repository.reader.remotes()
+        } catch {
+            return unavailable("Cannot read remotes: \(error)", generation)
+        }
+        guard let remote = Self.pullRequestRemote(upstream: branch?.upstream, among: remotes) else {
+            return unavailable("The repository has no remotes. Add one with git remote add.", generation)
+        }
+        guard let connection = await connect(remote) else {
+            return unavailable(
+                "Remote \(remote.name) is not connected to GitHub or GitLab. Check Git → Hosting Accounts…", generation)
+        }
+        guard generation == loadGeneration else { return }
+        if self.connection?.target != connection.target { resetForNewProject() }
+        self.remote = remote
+        self.connection = connection
+
+        await loadUser(connection)
+        let loaded: [PullRequestListItem]
+        do {
+            loaded = try await listing.openPullRequests(on: connection)
+        } catch is CancellationError {
+            return
+        } catch {
+            guard generation == loadGeneration else { return }
+            failure = Self.describe(error, what: "the \(connection.target.kind.pullRequestName.lowercased())s")
+            if phase != .ready { phase = .unavailable(failure ?? "") }
+            return
+        }
+        guard generation == loadGeneration else { return }
+        items = loaded
+        failure = nil
+        phase = .ready
+        await loadCurrentBranchCI(connection, branch: branch, generation: generation)
+        await refreshSelection(generation: generation)
+    }
+
+    /// Показать PR/MR (после создания): перечитать список и выбрать его.
+    public func show(_ pullRequest: PullRequest) async {
+        await load()
+        if !filter.matches(
+            items.first { $0.pullRequest.number == pullRequest.number }
+                ?? PullRequestListItem(pullRequest: pullRequest, author: ""), user: user)
+        {
+            filter = .all
+        }
+        await select(pullRequest.number)
+    }
+
+    /// Автообновление, пока задача не отменена (окно закрыто). Пока `isVisible` ложно
+    /// (панель скрыта), запросы не делаются.
+    public func runAutoRefresh(isVisible: @escaping @MainActor () -> Bool = { true }) async {
+        while !Task.isCancelled {
+            do {
+                try await sleep(nextRefreshInterval)
+            } catch {
+                return
+            }
+            guard !Task.isCancelled else { return }
+            if isVisible() { await load() }
+        }
+    }
+
+    // MARK: - Выбор
+
+    /// Выбрать PR/MR: прочитать его CI и изменённые файлы. `nil` — снять выбор.
+    public func select(_ number: Int?) async {
+        selectionGeneration += 1
+        let generation = selectionGeneration
+        selectedNumber = number
+        selectedCI = nil
+        diffRange = nil
+        guard let item = selectedItem, let connection, let remote else {
+            files = nil
+            return
+        }
+        files = .loading
+        async let ci = Self.readCI(item.headSHA, listing: listing, connection: connection)
+        let filesResult = await loadFiles(item, remote: remote, kind: connection.target.kind)
+        let ciResult = await ci
+        guard generation == selectionGeneration else { return }
+        selectedCI = ciResult
+        switch filesResult {
+        case .success(let (range, changed)):
+            diffRange = range
+            files = .loaded(changed)
+        case .failure(let message):
+            files = .failed(message.text)
+        }
+    }
+
+    /// Источник diff-вьюера для файла выбранного PR/MR.
+    public func diffSource(for file: ChangedFile) -> DiffSource? {
+        guard let diffRange else { return nil }
+        return .range(base: diffRange.base, head: diffRange.head, file.path)
+    }
+
+    // MARK: - Правила
+
+    /// Remote для PR/MR: remote upstream текущей ветки, иначе `origin`, иначе первый.
+    public nonisolated static func pullRequestRemote(upstream: String?, among remotes: [Remote]) -> Remote? {
+        let upstreamRemote = upstream.flatMap { BranchesModel.remote(of: $0, among: remotes) }
+        return remotes.first { $0.name == upstreamRemote } ?? remotes.first { $0.name == "origin" } ?? remotes.first
+    }
+
+    /// Коммит для CI текущей ветки: голова её PR/MR, иначе upstream (то, что видит CI), иначе HEAD.
+    public nonisolated static func ciCommit(
+        branch: BranchStatus?, pullRequest: PullRequestListItem?, refs: [Ref]
+    ) -> ObjectID? {
+        if let sha = pullRequest?.headSHA.flatMap(ObjectID.fullHex) { return sha }
+        if let upstream = branch?.upstream,
+            let ref = refs.first(where: { $0.kind == .remoteBranch && $0.fullName == "refs/remotes/\(upstream)" })
+        {
+            return ref.target
+        }
+        return branch?.head
+    }
+
+    nonisolated static func describe(_ error: any Error, what: String) -> String {
+        guard let error = error as? HostingError else { return "Cannot load \(what): \(error)" }
+        let details = error.message.isEmpty ? "" : " (\(error.message))"
+        switch error.kind {
+        case .unauthorized: return "The token is not allowed to read \(what)\(details)"
+        case .notFound: return "The project was not found on the server\(details)"
+        case .rateLimited: return "The API rate limit is exhausted; try again later\(details)"
+        case .networkUnavailable: return "The server is unreachable\(details)"
+        case .untrustedCertificate: return "The server certificate is not trusted. Pin it in Git → Hosting Accounts…"
+        case .rejected, .unexpectedResponse: return "Unexpected response from the server\(details)"
+        }
+    }
+
+    // MARK: - Внутреннее
+
+    private func unavailable(_ message: String, _ generation: Int) {
+        guard generation == loadGeneration else { return }
+        resetForNewProject()
+        remote = nil
+        connection = nil
+        phase = .unavailable(message)
+    }
+
+    private func resetForNewProject() {
+        items = []
+        user = nil
+        userServer = nil
+        currentBranchCI = nil
+        currentBranchCommit = nil
+        selectedNumber = nil
+        selectedCI = nil
+        files = nil
+        diffRange = nil
+        failure = nil
+    }
+
+    private func loadUser(_ connection: HostingConnection) async {
+        var server = connection.target
+        server.projectPath = ""
+        guard userServer != server || user == nil else { return }
+        if let account = try? await accounts.account(on: connection.target, token: connection.token) {
+            user = account.username
+            userServer = server
+        }
+    }
+
+    private func loadCurrentBranchCI(_ connection: HostingConnection, branch: BranchStatus?, generation: Int) async {
+        guard let commit = Self.ciCommit(branch: branch, pullRequest: currentBranchItem, refs: repository.refs) else {
+            currentBranchCommit = nil
+            currentBranchCI = nil
+            return
+        }
+        let status = await Self.readCI(commit.hex, listing: listing, connection: connection)
+        guard generation == loadGeneration else { return }
+        currentBranchCommit = commit
+        currentBranchCI = status
+    }
+
+    /// После обновления списка: выбранный PR/MR закрыт — выбор снимается; иначе CI
+    /// перечитывается, а файлы — если сменилась голова PR/MR.
+    private func refreshSelection(generation: Int) async {
+        guard let number = selectedNumber else { return }
+        guard let item = items.first(where: { $0.pullRequest.number == number }) else {
+            await select(nil)
+            return
+        }
+        guard let connection else { return }
+        if let head = item.headSHA.flatMap(ObjectID.fullHex), diffRange?.head != head {
+            await select(number)
+            return
+        }
+        let selection = selectionGeneration
+        let status = await Self.readCI(item.headSHA, listing: listing, connection: connection)
+        guard generation == loadGeneration, selection == selectionGeneration else { return }
+        selectedCI = status
+    }
+
+    /// CI коммита; ошибка чтения — `nil` (статус «неизвестен», список при этом работает).
+    private nonisolated static func readCI(
+        _ sha: String?, listing: any PullRequestListing, connection: HostingConnection
+    ) async -> CIStatus? {
+        guard let sha = sha.flatMap(ObjectID.fullHex) else { return nil }
+        return try? await listing.ciStatus(forCommit: sha.hex, on: connection)
+    }
+
+    private struct FilesFailure: Error {
+        var text: String
+    }
+
+    /// Файлы PR/MR — дифф `base...head` из локального репозитория. Нет коммитов локально —
+    /// `git fetch <remote> <ref PR/MR> refs/heads/<цель>` (без новых ссылок) и повтор.
+    private func loadFiles(_ item: PullRequestListItem, remote: Remote, kind: HostingKind) async
+        -> Result<((base: ObjectID, head: ObjectID), [ChangedFile]), FilesFailure>
+    {
+        guard let head = item.headSHA.flatMap(ObjectID.fullHex) else {
+            return .failure(FilesFailure(text: "The server did not report the commits of this \(kind.pullRequestAbbreviation)."))
+        }
+        let target = item.pullRequest.targetBranch
+        if let base = baseCommit(item, remote: remote), let changed = try? await changedFiles(base: base, head: head) {
+            return .success(((base, head), changed))
+        }
+        do {
+            try await repository.fetch(
+                FetchOptions(
+                    remote: remote.name, prune: false,
+                    refspecs: [kind.pullRequestHeadRef(item.pullRequest.number), "refs/heads/\(target)"]))
+        } catch {
+            let message = GitFailureMessage(operation: "Fetch", error: error)
+            return .failure(FilesFailure(text: "Cannot fetch the commits: \(message.title). \(message.explanation)"))
+        }
+        guard let base = baseCommit(item, remote: remote) else {
+            return .failure(FilesFailure(text: "The target branch \(target) is not on \(remote.name)."))
+        }
+        do {
+            return .success(((base, head), try await changedFiles(base: base, head: head)))
+        } catch {
+            return .failure(FilesFailure(text: "Cannot read the changes: \(error)"))
+        }
+    }
+
+    private func baseCommit(_ item: PullRequestListItem, remote: Remote) -> ObjectID? {
+        if let base = item.baseSHA.flatMap(ObjectID.fullHex) { return base }
+        let name = "refs/remotes/\(remote.name)/\(item.pullRequest.targetBranch)"
+        return repository.refs.first { $0.kind == .remoteBranch && $0.fullName == name }?.target
+    }
+
+    private func changedFiles(base: ObjectID, head: ObjectID) async throws -> [ChangedFile] {
+        let diffs = try await repository.reader.diff(.range(base: base, head: head), paths: [], contextLines: 0)
+        return diffs.map { diff in
+            ChangedFile(
+                path: diff.path, oldPath: diff.change == .renamed || diff.change == .copied ? diff.oldPath : nil,
+                change: diff.change)
+        }
+    }
+}

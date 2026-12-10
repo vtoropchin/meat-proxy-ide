@@ -7,10 +7,12 @@ public enum DiffSource: Equatable, Sendable {
     case untracked(RepoPath)
     /// Коммит ↔ первый родитель.
     case commit(ObjectID, RepoPath)
+    /// Файл PR/MR: `head` ↔ общая база с `base` (только просмотр).
+    case range(base: ObjectID, head: ObjectID, RepoPath)
 
     public var path: RepoPath {
         switch self {
-        case .workingTree(let path), .untracked(let path), .commit(_, let path): path
+        case .workingTree(let path), .untracked(let path), .commit(_, let path), .range(_, _, let path): path
         }
     }
 
@@ -18,7 +20,7 @@ public enum DiffSource: Equatable, Sendable {
     public var allowsSelection: Bool {
         switch self {
         case .workingTree, .untracked: true
-        case .commit: false
+        case .commit, .range: false
         }
     }
 
@@ -27,12 +29,13 @@ public enum DiffSource: Equatable, Sendable {
         case .workingTree: .workingTreeAgainstHead
         case .untracked(let path): .untracked(path)
         case .commit(let id, _): .commit(id)
+        case .range(let base, let head, _): .range(base: base, head: head)
         }
     }
 
     var pathspec: [RepoPath] {
         switch self {
-        case .workingTree(let path), .commit(_, let path): [path]
+        case .workingTree(let path), .commit(_, let path), .range(_, _, let path): [path]
         // Для --no-index путь передаёт сама цель.
         case .untracked: []
         }

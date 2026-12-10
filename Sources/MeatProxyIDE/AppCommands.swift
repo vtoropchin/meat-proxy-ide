@@ -29,6 +29,9 @@ enum AppCommands {
         // Синхронизация (push, update):
 
         // Поиск:
+
+        // PR/MR:
+        var pullRequests: PullRequestComposition
     }
 
     static func registry(_ dependencies: Dependencies) -> CommandRegistry {
@@ -66,7 +69,7 @@ enum AppCommands {
         // registry.register(...)
 
         // PR/MR (Git → Create Pull Request…):
-        registry.register(PullRequestComposition(hosting: dependencies.hosting).createCommand)
+        registry.register(dependencies.pullRequests.createCommand)
     }
 }
 

@@ -207,5 +207,24 @@ make clean      # удалить .build и build
   иначе первый; цель — ветка по умолчанию хостинга; заголовок/описание — из коммитов
   `<remote>/<target>..HEAD`; push ветки (с upstream, если её нет на remote) — перед созданием,
   через `Repository.push`. PR только внутри одного репозитория (не из форка).
-- После создания вызывается `ProjectContext.openPullRequest` (по умолчанию ничего не делает;
-  его ставит панель списка PR/MR). Команда «Create Pull Request…» — меню Git, `CommandID.createPullRequest`.
+- После создания вызывается `ProjectContext.openPullRequest` (по умолчанию запоминает PR/MR в
+  `pendingPullRequest` и открывает панель `.pullRequests`; панель списка ставит свой обработчик).
+  Команда «Create Pull Request…» — меню Git, `CommandID.createPullRequest`.
+
+## PR/MR: список и CI (модель Core, панель UI)
+
+Модель — `Sources/Core/PullRequests/PullRequestList*.swift`, адаптер — `Sources/Hosting/PullRequests/HostingPullRequestList.swift`,
+панель — `Sources/UI/PullRequests/PullRequestsPanel.swift` (`PanelDescriptor.pullRequestsPanel`, слева),
+сборка — `PullRequestComposition.listPanel` (Main, `ProjectPanels.Dependencies`).
+
+- Порт `PullRequestListing` (только чтение): открытые PR/MR (`PullRequestListItem`: автор,
+  ревьюеры, `headSHA`/`baseSHA`) и `ciStatus(forCommit:)` (`CIStatus`: GitHub check runs + commit
+  statuses, GitLab — jobs последнего пайплайна коммита). Общее состояние — `CIState.combined`.
+- `PullRequestListModel` (`@MainActor @Observable`): remote как у создания
+  (`PullRequestListModel.pullRequestRemote`), фильтры Mine / All / Review Requested по логину из
+  `HostingAccountReading`, CI текущей ветки (`ciCommit`: голова её PR/MR, иначе upstream, иначе HEAD),
+  автообновление `runAutoRefresh` (30 с, пока CI идёт, иначе 120 с; скрытая панель не опрашивает).
+- Дифф PR/MR — локальный git: `DiffTarget.range`/`DiffSource.range` (`git diff base...head`).
+  Нет коммитов локально — `git fetch <remote> refs/pull/N/head refs/heads/<цель>` (GitLab —
+  `refs/merge-requests/N/head`) через `FetchOptions.refspecs`, без новых ссылок. В git и URL
+  попадают только полные hex от хостинга (`ObjectID.fullHex`); ссылки браузера — только http(s).

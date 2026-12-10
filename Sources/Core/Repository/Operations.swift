@@ -18,10 +18,14 @@ public struct FetchOptions: Equatable, Sendable {
     /// Remote; `nil` — все remote (`--all`).
     public var remote: String?
     public var prune: Bool
+    /// Что получить (`refs/pull/7/head`); пусто — refspec из настроек remote. Только вместе
+    /// с `remote`. Без `:<dst>` ссылки репозитория не создаются, объекты — в FETCH_HEAD.
+    public var refspecs: [String]
 
-    public init(remote: String? = nil, prune: Bool = true) {
+    public init(remote: String? = nil, prune: Bool = true, refspecs: [String] = []) {
         self.remote = remote
         self.prune = prune
+        self.refspecs = refspecs
     }
 }
 

@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let environment = GitEnvironment.loginShell()
         return HostingComposition(git: GitCLI(environment: environment), environment: environment)
     }()
+    private lazy var pullRequests = PullRequestComposition(hosting: hosting)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let product = Self.productInfo(from: .main)
@@ -22,7 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let windows = WindowManager(
             product: product,
             projectEnvironment: ProjectWindowEnvironment(
-                panels: ProjectPanels.registry(),
+                panels: ProjectPanels.registry(ProjectPanels.Dependencies(pullRequests: pullRequests)),
                 layoutStore: UserDefaultsWindowLayoutStore(),
                 fileWatching: LiveFileWatchingFactory(environment: .app),
                 makeRepository: { project in
@@ -42,7 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         windows.attach(workspace)
         let commands = CommandController(
-            registry: AppCommands.registry(AppCommands.Dependencies(hosting: hosting)), keymap: .jetBrainsMacOS,
+            registry: AppCommands.registry(AppCommands.Dependencies(hosting: hosting, pullRequests: pullRequests)), keymap: .jetBrainsMacOS,
             context: { [weak windows] in CommandContext(windows: windows, projectWindow: windows?.keyProjectWindow) })
         commands.install(appName: product.name)
         self.commands = commands

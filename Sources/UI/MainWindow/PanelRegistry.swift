@@ -22,9 +22,12 @@ public final class ProjectContext {
     public private(set) lazy var branches = BranchesModel(repository: repository)
     /// Вкладки редактора: панели открывают файлы через `editor.open(path, at:)`.
     public let editor: EditorSession
-    /// Показать PR/MR в приложении (после создания); ставит панель списка PR/MR,
-    /// по умолчанию ничего не делает.
+    /// Показать PR/MR в приложении (после создания). По умолчанию — запомнить его в
+    /// `pendingPullRequest` и открыть панель `.pullRequests` (если она есть); панель при
+    /// создании забирает запомненный PR/MR и ставит свой обработчик.
     public var openPullRequest: @MainActor (PullRequest) -> Void = { _ in }
+    /// PR/MR, открытый до создания панели списка PR/MR.
+    public var pendingPullRequest: PullRequest?
 
     public init(
         project: ProjectLocation, repository: Repository, layout: ProjectLayout,
@@ -38,6 +41,10 @@ public final class ProjectContext {
         let editor = editor ?? EditorSession(files: UnavailableTextFiles(), baseline: repository.reader)
         self.editor = editor
         openFile = { path in Task { await editor.open(path) } }
+        openPullRequest = { [weak self] pullRequest in
+            self?.pendingPullRequest = pullRequest
+            self?.layout.showPanel(.pullRequests)
+        }
     }
 }
 

@@ -108,11 +108,7 @@ public final class CreatePullRequestModel {
             phase = .unavailable("Cannot read remotes: \(error)")
             return
         }
-        let upstreamRemote = branch.upstream.flatMap { BranchesModel.remote(of: $0, among: remotes) }
-        guard
-            let remote = remotes.first(where: { $0.name == upstreamRemote }) ?? remotes.first(where: { $0.name == "origin" })
-                ?? remotes.first
-        else {
+        guard let remote = PullRequestListModel.pullRequestRemote(upstream: branch.upstream, among: remotes) else {
             phase = .unavailable("The repository has no remotes. Add one with git remote add.")
             return
         }
