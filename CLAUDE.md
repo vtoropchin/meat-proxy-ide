@@ -19,19 +19,21 @@
 |---|---|---|---|
 | `Core` | `Sources/Core` | модель и правила, порты | только стандартную библиотеку Swift (Foundation — только типы данных при необходимости) |
 | `Git` | `Sources/Git` | адаптер git CLI, реализует порты `Core` | `Core`, Foundation |
+| `FileSystem` | `Sources/FileSystem` | адаптер FSEvents и чтения файлов, реализует порты `Core` | `Core`, Foundation, CoreServices |
 | `UI` | `Sources/UI` | окна, вью AppKit/SwiftUI | `Core`, AppKit, SwiftUI |
 | `MeatProxyIDE` | `Sources/MeatProxyIDE` | Main: composition root, точка входа | всё |
 
-Тесты: `Tests/CoreTests`, `Tests/GitTests`, `Tests/UITests`. Info.plist бандла — `Support/Info.plist`
+Тесты: `Tests/CoreTests`, `Tests/GitTests`, `Tests/UITests`, `Tests/FileSystemTests`. Info.plist бандла — `Support/Info.plist`
 (единственный источник имени и версии).
 
 ## Dependency Rule
 
-Зависимости только внутрь: `MeatProxyIDE → UI, Git → Core`.
+Зависимости только внутрь: `MeatProxyIDE → UI, Git, FileSystem → Core`.
 
 - `Core` не импортирует AppKit, SwiftUI, Cocoa, Combine, `Git`, `UI`.
 - `Git` не импортирует AppKit/SwiftUI и `UI`.
-- `UI` не импортирует `Git`: адаптеры передаются в UI через порты `Core` из Main.
+- `FileSystem` не импортирует AppKit/SwiftUI, `UI` и `Git`.
+- `UI` не импортирует `Git` и `FileSystem`: адаптеры передаются в UI через порты `Core` из Main.
 - Время, процессы, файловая система, сеть — через порты `Core`, реализации во внешних модулях.
 
 Граф целей в `Package.swift` запрещает лишние зависимости компилятором (Makefile передаёт
@@ -78,3 +80,21 @@ make clean      # удалить .build и build
   хуков, LFS, credential helper) и передаёт его в UI как `RepositoryLocating`.
 - Тесты адаптера — на временных репозиториях с изолированным конфигом
   (`Tests/GitTests/TestRepository.swift`); Core-тесты — с фейковым `GitClient`.
+
+## Наблюдение за файлами (FSEvents)
+
+Модель и порты — `Sources/Core/FileWatching`, адаптеры — `Sources/FileSystem` (FSEvents,
+чтение с диска) и `Sources/Git/GitIgnoreChecker.swift` (`git check-ignore`, каталоги git).
+
+- `WorkspaceWatcher` (`@MainActor`) — одно на окно проекта: события → `Repository.refresh()`,
+  `OpenFilesMonitor` и подписчики `changes()` (`WorkspaceChange`: пути без игнорируемых,
+  `gitMetadataChanged`, `requiresRescan`). Дерево проекта и панели подписываются на `changes()`.
+- Склейка: FSEvents доставляет пачки с задержкой 100 мс; пока пачка обрабатывается, новые
+  события копятся в одну следующую. Шум git (objects, logs, `*.lock`, FETCH_HEAD…) отсеивает
+  `FileEventClassifier` — иначе собственное чтение статуса давало бы цикл обновлений.
+- `OpenFilesMonitor` — редактор сообщает `track`/`setUnsavedChanges`/`didSave`/`untrack`;
+  внешнее изменение без правок — `OpenFileUpdate.reload` в `updates()`, с правками —
+  `conflicts` до `resolve(.reload | .keepMine)`; уведомление — `UI.ExternalChangeBanner`.
+  Своя запись распознаётся по отпечатку содержимого: `didSave` вызывать до записи на диск.
+- Окно проекта получает порт `FileWatchingFactory` (реализация `LiveFileWatchingFactory`
+  в Main), вызывает `start()` при открытии и `stop()` при закрытии.

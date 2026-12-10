@@ -1,6 +1,6 @@
 // swift-tools-version: 6.0
 // MeatProxyIDE — модули по Clean Architecture. Зависимости направлены только внутрь:
-//   MeatProxyIDE (Main, composition root) → UI, Git → Core
+//   MeatProxyIDE (Main, composition root) → UI, Git, FileSystem → Core
 // Core не зависит ни от чего (ни AppKit, ни SwiftUI, ни Foundation-процессов).
 import PackageDescription
 
@@ -15,12 +15,15 @@ let package = Package(
         .target(name: "Core"),
         // Адаптер git CLI: реализует порты Core.
         .target(name: "Git", dependencies: ["Core"]),
+        // Адаптер файловой системы (FSEvents, чтение файлов): реализует порты Core.
+        .target(name: "FileSystem", dependencies: ["Core"]),
         // Доставка: AppKit/SwiftUI, видит только Core.
         .target(name: "UI", dependencies: ["Core"]),
         // Main: сборка конкретных реализаций и точка входа приложения.
-        .executableTarget(name: "MeatProxyIDE", dependencies: ["Core", "Git", "UI"]),
+        .executableTarget(name: "MeatProxyIDE", dependencies: ["Core", "Git", "UI", "FileSystem"]),
         .testTarget(name: "CoreTests", dependencies: ["Core"]),
         .testTarget(name: "GitTests", dependencies: ["Git", "Core"]),
         .testTarget(name: "UITests", dependencies: ["UI", "Core"]),
+        .testTarget(name: "FileSystemTests", dependencies: ["FileSystem", "Git", "Core"]),
     ]
 )

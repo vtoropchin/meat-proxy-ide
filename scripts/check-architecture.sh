@@ -2,7 +2,8 @@
 # Архитектурный тест: Dependency Rule по импортам.
 #   Core — ни AppKit/SwiftUI/Cocoa/UIKit, ни внешних модулей проекта (Git, UI).
 #   Git  — без AppKit/SwiftUI/Cocoa и без UI.
-#   UI   — без Git (адаптеры подключает только Main).
+#   UI   — без Git и FileSystem (адаптеры подключает только Main).
+#   FileSystem — без AppKit/SwiftUI/Cocoa, без UI и Git.
 # Граф целей в Package.swift это тоже запрещает компилятором; скрипт ловит
 # импорт системных UI-фреймворков, которых граф не видит.
 set -eu
@@ -20,9 +21,11 @@ check() {
     fi
 }
 
-check Sources/Core 'AppKit|SwiftUI|Cocoa|UIKit|Combine|Git|UI' 'Core imports a framework or outer module'
+check Sources/Core 'AppKit|SwiftUI|Cocoa|UIKit|Combine|Git|UI|FileSystem' 'Core imports a framework or outer module'
 check Sources/Git  'AppKit|SwiftUI|Cocoa|UIKit|UI' 'Git imports UI'
 check Sources/UI   'Git' 'UI imports the Git adapter'
+check Sources/FileSystem 'AppKit|SwiftUI|Cocoa|UIKit|Git|UI' 'FileSystem imports UI or another adapter'
+check Sources/UI   'FileSystem' 'UI imports the FileSystem adapter'
 
 # Тема: в UI цвета берутся только из дизайн-токенов (NSColor.theme / Color.theme).
 # Литералы и системные цвета допустимы лишь в Sources/UI/Theme, который переводит палитру темы в цвета платформы.
