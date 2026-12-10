@@ -18,7 +18,13 @@ public final class CommandController: NSObject, NSMenuItemValidation {
         self.catalog = registry.catalog(keymap: keymap)
         self.context = context
         super.init()
-        assert(catalog.issues.isEmpty, "Command registration issues: \(catalog.issues)")
+        // Собранный в Main реестр не покрыт тестами: конфликт команд параллельных функций
+        // виден в журнале любой сборки и останавливает debug-сборку.
+        let issues = catalog.issues
+        if !issues.isEmpty {
+            NSLog("MeatProxyIDE command registration issues: %@", String(describing: issues))
+            assertionFailure("Command registration issues: \(issues)")
+        }
     }
 
     // MARK: Выполнение
@@ -131,11 +137,6 @@ public final class CommandController: NSObject, NSMenuItemValidation {
     }
 }
 
-extension CommandSpec {
-    /// Подстановка в названии команды: заменяется названием продукта («Quit {app}»).
-    public static let appNamePlaceholder = "{app}"
-}
-
 extension NSMenuItem {
     /// ID команды пункта меню, построенного `CommandController`.
     public var commandID: CommandID? {
@@ -144,13 +145,20 @@ extension NSMenuItem {
 }
 
 extension KeyModifiers {
+    private static let pairs: [(KeyModifiers, NSEvent.ModifierFlags)] = [
+        (.control, .control), (.option, .option), (.shift, .shift), (.command, .command),
+    ]
+
     init(_ flags: NSEvent.ModifierFlags) {
-        var modifiers: KeyModifiers = []
-        if flags.contains(.control) { modifiers.insert(.control) }
-        if flags.contains(.option) { modifiers.insert(.option) }
-        if flags.contains(.shift) { modifiers.insert(.shift) }
-        if flags.contains(.command) { modifiers.insert(.command) }
-        self = modifiers
+        self = Self.pairs.reduce(into: []) { result, pair in
+            if flags.contains(pair.1) { result.insert(pair.0) }
+        }
+    }
+
+    var eventFlags: NSEvent.ModifierFlags {
+        Self.pairs.reduce(into: []) { result, pair in
+            if contains(pair.0) { result.insert(pair.1) }
+        }
     }
 }
 
@@ -162,12 +170,7 @@ struct KeyEquivalent: Equatable {
     init?(_ stroke: KeyStroke) {
         guard stroke.key.isValid, let key = Self.key(for: stroke.key) else { return nil }
         self.key = key
-        var flags: NSEvent.ModifierFlags = []
-        if stroke.modifiers.contains(.control) { flags.insert(.control) }
-        if stroke.modifiers.contains(.option) { flags.insert(.option) }
-        if stroke.modifiers.contains(.shift) { flags.insert(.shift) }
-        if stroke.modifiers.contains(.command) { flags.insert(.command) }
-        modifiers = flags
+        modifiers = stroke.modifiers.eventFlags
     }
 
     private static func key(for key: Key) -> String? {

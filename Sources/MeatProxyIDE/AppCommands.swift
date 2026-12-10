@@ -3,33 +3,66 @@ import UI
 
 /// Команды приложения: главное меню и keymap строятся из этого реестра. Единственное место
 /// регистрации: стандартные команды и заглушки, поверх них — команды задач (регистрация
-/// с тем же `CommandID` заменяет заглушку). Каждая задача добавляет и правит только свой
-/// слот ниже (слоты разделены пустыми строками, чтобы параллельные ветки не конфликтовали).
+/// с тем же `CommandID` заменяет заглушку). Каждая задача правит только свой слот ниже и своё
+/// поле в `Dependencies` (слоты и поля разделены пустыми строками, чтобы параллельные ветки
+/// не конфликтовали). Конфликты сочетаний собранного реестра `CommandController` пишет в
+/// журнал при старте и останавливает на них debug-сборку.
 @MainActor
 enum AppCommands {
-    static func registry(hosting: HostingComposition) -> CommandRegistry {
+    /// Объекты композиции, которые нужны командам. Функция добавляет своё поле в свой слот.
+    struct Dependencies {
+        // Хостинги:
+        var hosting: HostingComposition
+
+        // Терминал:
+
+        // Редактор:
+
+        // Дерево проекта:
+
+        // Коммит:
+
+        // Git log:
+
+        // Diff:
+
+        // Синхронизация (push, update):
+
+        // Поиск:
+    }
+
+    static func registry(_ dependencies: Dependencies) -> CommandRegistry {
         var registry = CommandRegistry.standard
-        register(into: &registry, hosting: hosting)
+        register(into: &registry, dependencies)
         return registry
     }
 
-    private static func register(into registry: inout CommandRegistry, hosting: HostingComposition) {
+    private static func register(into registry: inout CommandRegistry, _ dependencies: Dependencies) {
         // Хостинги (Git → Hosting Accounts…):
-        registry.register(hosting.accountsCommand)
+        registry.register(dependencies.hosting.accountsCommand)
+
+        // Терминал (⌥F12 уже переключает панель Terminal):
+        // registry.register(...)
+
+        // Редактор (Recent Files ⌘E):
+        // registry.register(...)
+
+        // Дерево проекта (⌘1 уже переключает панель Project):
+        // registry.register(...)
 
         // Коммит (⌘K, Rollback ⌥⌘Z):
         // registry.register(...)
 
-        // Push, Update Project (⌘⇧K, ⌘T):
+        // Git log (⌘9 уже переключает панель Git):
         // registry.register(...)
 
         // Diff (⌘D):
         // registry.register(...)
 
-        // Search Everywhere, Recent Files (⇧⇧, ⌘E):
+        // Синхронизация (Push ⌘⇧K, Update Project ⌘T):
         // registry.register(...)
 
-        // Терминал:
+        // Поиск (Search Everywhere ⇧⇧, Find in Files ⌘⇧F):
         // registry.register(...)
     }
 }

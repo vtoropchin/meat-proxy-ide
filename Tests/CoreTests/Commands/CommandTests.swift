@@ -21,6 +21,11 @@ import Testing
         #expect(Key.function(12).isValid)
         #expect(Key.character("ab").isValid == false)
         #expect(Key.character("").isValid == false)
+        // Пробел, Tab и Return — отдельные клавиши, иначе одно сочетание имеет два значения.
+        #expect(Key.character(" ").isValid == false)
+        #expect(Key.character("\t").isValid == false)
+        #expect(Key.character("\r").isValid == false)
+        #expect(Key.space.isValid)
     }
 }
 
@@ -53,11 +58,6 @@ import Testing
         #expect(keymap.conflicts == [ShortcutConflict(shortcut: .stroke("k", [.command]), commands: ["a", "b"])])
     }
 
-    @Test func overridingReplacesOnlyGivenBindings() {
-        let keymap = Keymap.jetBrainsMacOS.overriding(["commit": .stroke("k", [.control])])
-        #expect(keymap.shortcut(for: .commit) == .stroke("k", [.control]))
-        #expect(keymap.shortcut(for: .push) == Keymap.jetBrainsMacOS.shortcut(for: .push))
-    }
 }
 
 @Suite struct CommandCatalogTests {
@@ -91,6 +91,8 @@ import Testing
             ],
             keymap: Keymap(bindings: [:]))
         #expect(catalog.menus.map(\.menu) == [.file, .git, MenuID("Tools")])
+        let withWindow = CommandCatalog(specs: [spec("min", .window), spec("custom", MenuID("Tools")), spec("help", .help)], keymap: Keymap(bindings: [:]))
+        #expect(withWindow.menus.map(\.menu) == [MenuID("Tools"), .window, .help])
         let git = catalog.menus[1]
         #expect(git.groups.map { $0.map(\.id) } == [["commit"], ["a", "b", "push"]])
     }

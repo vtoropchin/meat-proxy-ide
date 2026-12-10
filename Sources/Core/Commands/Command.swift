@@ -83,7 +83,8 @@ public struct MenuID: RawRepresentable, Hashable, Codable, Sendable, CustomStrin
 
     public static let standardOrder: [MenuID] = [.app, .file, .edit, .view, .navigate, .git, .window, .help]
 
-    /// Ключ сортировки: стандартные меню — по `standardOrder`, остальные — перед Window по имени.
+    /// Ключ сортировки: стандартные меню — по `standardOrder` (индекс × 10), остальные — по имени
+    /// с ключом на единицу меньше Window, то есть после Git и перед Window.
     var sortKey: (Int, String) {
         if let index = Self.standardOrder.firstIndex(of: self) {
             return (index * 10, "")
@@ -122,4 +123,7 @@ public struct CommandSpec: Hashable, Sendable {
         self.menu = menu
         self.defaultShortcut = defaultShortcut
     }
+
+    /// Подстановка в названии команды: заменяется названием продукта («Quit {app}»).
+    public static let appNamePlaceholder = "{app}"
 }

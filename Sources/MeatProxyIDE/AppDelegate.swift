@@ -38,7 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         windows.attach(workspace)
         let commands = CommandController(
-            registry: AppCommands.registry(hosting: hosting), keymap: .jetBrainsMacOS,
+            registry: AppCommands.registry(AppCommands.Dependencies(hosting: hosting)), keymap: .jetBrainsMacOS,
             context: { [weak windows] in CommandContext(windows: windows, projectWindow: windows?.keyProjectWindow) })
         commands.install(appName: product.name)
         self.commands = commands

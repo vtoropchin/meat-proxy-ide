@@ -63,10 +63,12 @@ public enum Key: Hashable, Codable, Sendable, ExpressibleByStringLiteral {
         self = .character(value.lowercased())
     }
 
-    /// Клавиша, которую можно назначить: один символ, F1…F20.
+    /// Клавиша, которую можно назначить: один видимый символ (пробел, Tab, Return — отдельные
+    /// случаи, иначе одно сочетание имело бы два значения), F1…F20.
     public var isValid: Bool {
         switch self {
-        case .character(let text): text.count == 1
+        case .character(let text):
+            text.count == 1 && text.unicodeScalars.allSatisfy { !$0.properties.isWhitespace && $0.properties.generalCategory != .control }
         case .function(let number): (1...20).contains(number)
         default: true
         }

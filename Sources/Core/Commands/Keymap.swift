@@ -23,11 +23,6 @@ public struct Keymap: Hashable, Sendable {
         bindings[command]
     }
 
-    /// Копия с заменёнными привязками (пользовательская раскладка поверх пресета).
-    public func overriding(_ changes: [CommandID: Shortcut]) -> Keymap {
-        Keymap(bindings: bindings.merging(changes) { _, new in new })
-    }
-
     /// Сочетания, назначенные нескольким командам; по возрастанию первой команды.
     public var conflicts: [ShortcutConflict] {
         Self.conflicts(in: bindings)
