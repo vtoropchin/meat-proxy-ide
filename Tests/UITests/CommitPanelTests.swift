@@ -161,15 +161,6 @@ private final class NoLayoutStore: WindowLayoutStore {
         controller.close()
     }
 
-    @Test func menuItemsUseJetBrainsShortcuts() {
-        let menu = NSMenu()
-        CommitCommands.installMenuItems(in: menu)
-        let git = menu.item(withTitle: "Git")?.submenu
-        let commit = git?.item(withTitle: "Commit…")
-        let push = git?.item(withTitle: "Commit and Push…")
-        #expect(commit?.keyEquivalent == "k" && commit?.keyEquivalentModifierMask == .command)
-        #expect(push?.keyEquivalent == "k" && push?.keyEquivalentModifierMask == [.command, .option])
-    }
 }
 
 extension NSView {

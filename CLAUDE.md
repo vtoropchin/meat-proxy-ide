@@ -21,21 +21,29 @@
 | `Git` | `Sources/Git` | адаптер git CLI, реализует порты `Core` | `Core`, Foundation |
 | `Hosting` | `Sources/Hosting` | адаптер хостингов: токены gh/glab и Keychain, HTTP API GitHub/GitLab | `Core`, Foundation, Security, CryptoKit |
 | `FileSystem` | `Sources/FileSystem` | адаптер FSEvents и чтения файлов, реализует порты `Core` | `Core`, Foundation, CoreServices |
-| `UI` | `Sources/UI` | окна, вью AppKit/SwiftUI | `Core`, AppKit, SwiftUI |
+| `Syntax` | `Sources/Syntax` | адаптер подсветки tree-sitter, реализует порт `Core` `SyntaxHighlighting` | `Core`, Foundation, SwiftTreeSitter и грамматики tree-sitter |
+| `UI` | `Sources/UI` | окна, вью AppKit/SwiftUI, терминал | `Core`, AppKit, SwiftUI, SwiftTerm |
 | `MeatProxyIDE` | `Sources/MeatProxyIDE` | Main: composition root, точка входа | всё |
 
-Тесты: `Tests/CoreTests`, `Tests/GitTests`, `Tests/HostingTests`, `Tests/UITests`, `Tests/FileSystemTests`. Info.plist бандла — `Support/Info.plist`
+Тесты: `Tests/CoreTests`, `Tests/GitTests`, `Tests/HostingTests`, `Tests/UITests`, `Tests/FileSystemTests`,
+`Tests/SyntaxTests`. Info.plist бандла — `Support/Info.plist`
 (единственный источник имени и версии).
+
+Как добавить панель, зоны и раскладку окна — `docs/panels.md`; команды, меню и keymap —
+`docs/commands.md` (все сочетания регистрируются в реестре команд, а не отдельными пунктами меню);
+бюджет ресурсов и его замер — `docs/budget.md`.
 
 ## Dependency Rule
 
-Зависимости только внутрь: `MeatProxyIDE → UI, Git, Hosting, FileSystem → Core`.
+Зависимости только внутрь: `MeatProxyIDE → UI, Git, Hosting, FileSystem, Syntax → Core`.
 
 - `Core` не импортирует AppKit, SwiftUI, Cocoa, Combine, `Git`, `UI`.
 - `Git` не импортирует AppKit/SwiftUI и `UI`.
 - `Hosting` не импортирует AppKit/SwiftUI, `UI` и `Git`.
 - `FileSystem` не импортирует AppKit/SwiftUI, `UI` и `Git`.
-- `UI` не импортирует `Git`, `Hosting` и `FileSystem`: адаптеры передаются в UI через порты `Core` из Main.
+- `Syntax` не импортирует AppKit/SwiftUI и другие адаптеры; tree-sitter не выходит за его пределы
+  (`Core` и `UI` не импортируют `Syntax` и модули tree-sitter).
+- `UI` не импортирует `Git`, `Hosting`, `FileSystem` и `Syntax`: адаптеры передаются в UI через порты `Core` из Main.
 - Время, процессы, файловая система, сеть — через порты `Core`, реализации во внешних модулях.
 
 Граф целей в `Package.swift` запрещает лишние зависимости компилятором (Makefile передаёт
@@ -55,7 +63,7 @@ make run        # открыть установленное приложение
 make clean      # удалить .build и build
 ```
 
-Отдельный модуль: `swift build --target Core` (`Git`, `UI`). Проверку импортов делает только полная
+Отдельный модуль: `swift build --target Core` (`Git`, `UI`, `Syntax`). Проверку импортов делает только полная
 сборка (`make build`/`make test`), сборка одной цели её не выполняет.
 
 ## Ядро git (порты Core, адаптер Git)
@@ -173,7 +181,8 @@ make clean      # удалить .build и build
   revert: коммит через настоящий индекс, только целые файлы; при конфликтах коммит запрещён.
 - Флажки строк — из diff-вьюера (`applyDiffSelection`); перед коммитом частичный выбор
   перечитывается по текущему файлу.
-- Команды ⌘K / ⌥⌘K — меню Git (`CommitCommands`), по цепочке ответчиков к `MainWindowController`.
+- Команды ⌘K / ⌥⌘K — слот «Коммит» в `AppCommands` (реестр команд, меню Git), выполняются в окне
+  проекта (`MainWindowController.showCommitPanel` / `commitAndPush`).
 
 ## Ветки и синхронизация (модель Core, попап UI)
 
@@ -249,3 +258,17 @@ make clean      # удалить .build и build
   Нет коммитов локально — `git fetch <remote> refs/pull/N/head refs/heads/<цель>` (GitLab —
   `refs/merge-requests/N/head`) через `FetchOptions.refspecs`, без новых ссылок. В git и URL
   попадают только полные hex от хостинга (`ObjectID.fullHex`); ссылки браузера — только http(s).
+
+## Подсветка синтаксиса (порт Core, адаптер Syntax)
+
+Порт — `Sources/Core/Editor/SyntaxHighlighting.swift`, адаптер — `Sources/Syntax`
+(`TreeSitterHighlighter`), подключение — `AppDelegate` (Main).
+
+- Зависимости tree-sitter (`swift-tree-sitter`, `tree-sitter` и грамматики PHP, TS/JS, HTML, CSS,
+  Rust, Go, Python, Swift, SQL, YAML, Markdown) — осознанное решение задачи подсветки; версии
+  закреплены в `Package.swift`, используются только в `Syntax`.
+- Main создаёт два экземпляра со своими очередями: для редактора (`EditorSession(files:baseline:highlighter:)`,
+  кэш деревьев в пределах `syntaxCacheBudget`) и для диффа (`DiffViewerController.defaultHighlighter`,
+  без кэша — `cacheLimit: 0`). Без подсветчика текст показывается одним цветом.
+- Новый язык: грамматика в `Package.swift`, случай в `SyntaxLanguage`, запросы —
+  `scripts/generate-syntax-queries.sh`. Подробнее — `docs/panels.md`.

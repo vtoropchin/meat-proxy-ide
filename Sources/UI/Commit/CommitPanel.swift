@@ -34,35 +34,6 @@ enum CommitPanels {
     }
 }
 
-/// Команды коммита в меню Git: ⌘K — Commit (открыть панель, фокус в сообщение),
-/// ⌥⌘K — Commit and Push. Действия идут по цепочке ответчиков к окну проекта.
-@MainActor
-public enum CommitCommands {
-    /// Добавить пункты в меню Git главного меню (создаётся, если его нет).
-    public static func installMenuItems(in mainMenu: NSMenu) {
-        let gitMenu: NSMenu
-        if let existing = mainMenu.item(withTitle: "Git")?.submenu {
-            gitMenu = existing
-        } else {
-            gitMenu = NSMenu(title: "Git")
-            let host = NSMenuItem(title: "Git", action: nil, keyEquivalent: "")
-            host.submenu = gitMenu
-            // Перед меню Window, если оно есть.
-            let windowIndex = mainMenu.items.firstIndex { $0.submenu === NSApp.windowsMenu }
-            mainMenu.insertItem(host, at: windowIndex ?? mainMenu.items.count)
-        }
-        let commit = NSMenuItem(
-            title: "Commit…", action: #selector(MainWindowController.showCommitPanel(_:)), keyEquivalent: "k")
-        commit.keyEquivalentModifierMask = .command
-        let commitAndPush = NSMenuItem(
-            title: "Commit and Push…", action: #selector(MainWindowController.commitAndPush(_:)), keyEquivalent: "k")
-        commitAndPush.keyEquivalentModifierMask = [.command, .option]
-        gitMenu.insertItem(commit, at: 0)
-        gitMenu.insertItem(commitAndPush, at: 1)
-        if gitMenu.items.count > 2 { gitMenu.insertItem(.separator(), at: 2) }
-    }
-}
-
 extension MainWindowController {
     /// ⌘K: открыть панель коммита и перевести фокус в сообщение.
     @objc public func showCommitPanel(_ sender: Any?) {

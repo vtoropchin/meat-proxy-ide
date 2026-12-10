@@ -140,36 +140,3 @@ import Testing
     }
 }
 
-@MainActor
-@Suite struct TerminalCommandsTests {
-    @Test func installsOptionF12UnderViewToolWindowsAfterEdit() throws {
-        let menu = NSMenu()
-        for title in ["App", "File", "Edit", "Window"] {
-            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-            item.submenu = NSMenu(title: title)
-            menu.addItem(item)
-        }
-        TerminalCommands.install(in: menu, target: nil)
-        TerminalCommands.install(in: menu, target: nil)
-
-        #expect(menu.items.map(\.title) == ["App", "File", "Edit", "View", "Window"])
-        let toolWindows = try #require(menu.item(withTitle: "View")?.submenu?.item(withTitle: "Tool Windows")?.submenu)
-        #expect(toolWindows.items.map(\.title) == ["Terminal"], "installed once")
-        let item = try #require(toolWindows.item(withTitle: "Terminal"))
-        #expect(item.keyEquivalent == String(Character(UnicodeScalar(UInt16(NSF12FunctionKey))!)))
-        #expect(item.keyEquivalentModifierMask == [.option])
-        #expect(item.action == #selector(WindowManager.toggleTerminal(_:)))
-    }
-
-    @Test func reusesExistingViewMenu() {
-        let menu = NSMenu()
-        let view = NSMenuItem(title: "View", action: nil, keyEquivalent: "")
-        view.submenu = NSMenu(title: "View")
-        view.submenu?.addItem(withTitle: "Appearance", action: nil, keyEquivalent: "")
-        menu.addItem(view)
-        TerminalCommands.install(in: menu, target: nil)
-        #expect(menu.items.map(\.title) == ["View"])
-        #expect(view.submenu?.items.map(\.title) == ["Appearance", "Tool Windows"])
-    }
-}
-
