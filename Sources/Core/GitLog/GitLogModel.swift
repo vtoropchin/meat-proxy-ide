@@ -47,7 +47,9 @@ public enum LogAction: Equatable, Sendable {
 @Observable
 public final class GitLogModel {
     /// Предел чтения истории: дальше лог обрезается (линии к непрочитанным родителям уходят вниз).
-    public static let commitLimit = 100_000
+    /// Бюджет памяти (docs/budget.md): коммит с текстом сообщения занимает ~1 КБ; на git/git
+    /// (86 000 коммитов) лог целиком выводил окно за 150 МБ.
+    public static let commitLimit = 50_000
 
     /// Прочитанная история в порядке `git log --topo-order`.
     public private(set) var commits: [Commit] = []

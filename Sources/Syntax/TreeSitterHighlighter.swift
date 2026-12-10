@@ -11,7 +11,8 @@ import TreeSitter
 /// где изменилась структура дерева. Грамматики и запросы загружаются лениво, по первому файлу
 /// языка.
 public actor TreeSitterHighlighter: SyntaxHighlighting {
-    /// Сколько файлов держат дерево разбора (вкладки редактора, стороны диффа).
+    /// Сколько файлов держат дерево разбора (вкладки редактора, стороны диффа); 0 — деревья не
+    /// хранятся, каждый вызов разбирает текст с нуля (просмотр без правки: диффы).
     private let cacheLimit: Int
     /// Суммарная длина (UTF-16) текстов в кэше: дерево разбора в разы больше текста, поэтому
     /// память ограничивается объёмом, а не только числом файлов.
@@ -28,7 +29,7 @@ public actor TreeSitterHighlighter: SyntaxHighlighting {
     /// Экземпляр держит свой кэш и свою очередь: редактору и диффу нужны разные, чтобы
     /// стороны диффа не вытесняли деревья вкладок и не задерживали подсветку правки.
     public init(cacheLimit: Int = 6, cacheBudget: Int = 1_000_000, maxLength: Int = 1_000_000) {
-        self.cacheLimit = max(cacheLimit, 1)
+        self.cacheLimit = max(cacheLimit, 0)
         self.cacheBudget = cacheBudget
         self.maxLength = maxLength
     }
@@ -92,7 +93,11 @@ public actor TreeSitterHighlighter: SyntaxHighlighting {
         return resolver
     }
 
+    /// Сколько файлов сейчас держат дерево (для тестов бюджета памяти).
+    var cachedFileCount: Int { cache.count }
+
     private func remember(_ parsed: ParsedText, for path: RepoPath) {
+        guard cacheLimit > 0 else { return }
         cache[path] = parsed
         recent.removeAll { $0 == path }
         recent.append(path)

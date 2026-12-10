@@ -33,6 +33,8 @@ final class EditorPane: NSView, NSTextViewDelegate {
         scrollView = NSTextView.scrollableTextView()
         // swiftlint:disable:next force_cast
         textView = scrollView.documentView as! NSTextView
+        scrollView.contentView = EditorClipView()
+        scrollView.documentView = textView
         gutter = EditorGutterView(scrollView: scrollView, textView: textView)
         super.init(frame: .zero)
         configureTextView()
@@ -48,6 +50,23 @@ final class EditorPane: NSView, NSTextViewDelegate {
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) is not supported")
+    }
+
+    override func layout() {
+        super.layout()
+        updateTextWidth()
+    }
+
+    /// Ширина текста: не уже видимой области и не уже самой длинной строки (перенос выключен).
+    func updateTextWidth() {
+        guard let font = textView.font else { return }
+        let columns = CGFloat(currentLineIndex().widestLineColumns + 2)
+        let advance = ("0" as NSString).size(withAttributes: [.font: font]).width
+        let padding = (textView.textContainer?.lineFragmentPadding ?? 0) * 2 + textView.textContainerInset.width * 2
+        let width = ceil(max(scrollView.contentSize.width, columns * advance + padding))
+        if abs(textView.frame.width - width) > 0.5 {
+            textView.setFrameSize(NSSize(width: width, height: textView.frame.height))
+        }
     }
 
     /// Фокус в текст при показе вкладки.
@@ -89,11 +108,14 @@ final class EditorPane: NSView, NSTextViewDelegate {
         textView.selectedTextAttributes = [.backgroundColor: NSColor.theme(.editorSelection)]
         textView.textContainerInset = NSSize(width: 4, height: 4)
 
-        // Без переноса строк, как в IDE: горизонтальная прокрутка.
-        textView.isHorizontallyResizable = true
+        // Без переноса строк, как в IDE: горизонтальная прокрутка. Ширину текста задаёт
+        // `updateTextWidth()` по самой длинной строке, контейнер следует за ней. Контейнер
+        // фиксированной огромной ширины (или isHorizontallyResizable) заставляет TextKit 2
+        // разметить весь файл сразу: ~10 МБ на 1000 подсвеченных строк, а не только видимое.
+        textView.isHorizontallyResizable = false
+        textView.autoresizingMask = []
         textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
-        textView.textContainer?.widthTracksTextView = false
-        textView.textContainer?.containerSize = NSSize(width: 1_000_000, height: CGFloat.greatestFiniteMagnitude)
+        textView.textContainer?.widthTracksTextView = true
 
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = true
@@ -188,6 +210,7 @@ final class EditorPane: NSView, NSTextViewDelegate {
         lineIndexIsStale = true
         gutter.updateThickness()
         gutter.needsDisplay = true
+        updateTextWidth()
     }
 
     private func currentLineIndex() -> LineIndex {
@@ -330,5 +353,15 @@ struct UnsupportedFileView: View {
         case .tooLarge(let size):
             "Файл слишком большой: \(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))"
         }
+    }
+}
+
+/// Клип-вью редактора: программная прокрутка (`scroll(to:)`) не уходит за границы документа.
+/// Высоту неразложенной части TextKit 2 оценивает, и точка, посчитанная по прежней оценке,
+/// может оказаться за концом текста; видимая область за концом заставляет TextKit 2 разложить
+/// весь документ (10 000 строк за один кадр, память на всю раскладку).
+final class EditorClipView: NSClipView {
+    override func scroll(to newOrigin: NSPoint) {
+        super.scroll(to: constrainBoundsRect(NSRect(origin: newOrigin, size: bounds.size)).origin)
     }
 }

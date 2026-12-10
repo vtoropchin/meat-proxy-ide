@@ -60,11 +60,13 @@ enum LineStreamProcess {
             }
             done.enter()
             DispatchQueue.global(qos: .utility).async {
-                while true {
+                // Свой autorelease-пул на порцию: см. `ProcessRunner.drain`.
+                while autoreleasepool(invoking: {
                     let chunk = errPipe.fileHandleForReading.availableData
-                    if chunk.isEmpty { break }
+                    if chunk.isEmpty { return false }
                     stderr.append(chunk, limit: stderrLimit)
-                }
+                    return true
+                }) {}
                 done.leave()
             }
             done.notify(queue: .global()) {
@@ -77,14 +79,15 @@ enum LineStreamProcess {
     /// Читать до EOF, отдавая каждую порцию целых строк; хвост без `\n` — в конце.
     private static func drainLines(_ handle: FileHandle, _ emit: ([[UInt8]]) -> Void) {
         var pending: [UInt8] = []
-        while true {
+        // Свой autorelease-пул на порцию: см. `ProcessRunner.drain`.
+        while autoreleasepool(invoking: { () -> Bool in
             let chunk = handle.availableData
-            if chunk.isEmpty { break }
+            if chunk.isEmpty { return false }
             // Перевод строки ищется только в новом куске: длинная строка без `\n` (минифицированный
             // файл) не пересматривается целиком на каждом чтении.
             let offset = pending.count
             pending.append(contentsOf: chunk)
-            guard let newlineInChunk = chunk.lastIndex(of: 0x0A) else { continue }
+            guard let newlineInChunk = chunk.lastIndex(of: 0x0A) else { return true }
             let lastNewline = offset + (newlineInChunk - chunk.startIndex)
             let lines = pending[..<lastNewline].split(separator: 0x0A, omittingEmptySubsequences: false)
             pending.removeSubrange(...lastNewline)
@@ -93,7 +96,8 @@ enum LineStreamProcess {
             for start in stride(from: 0, to: lines.count, by: batchLimit) {
                 emit(lines[start..<min(start + batchLimit, lines.count)].map(Array.init))
             }
-        }
+            return true
+        }) {}
         if !pending.isEmpty { emit([pending]) }
     }
 

@@ -11,7 +11,10 @@ public final class WindowManager: NSObject, WorkspacePresenter {
     private var workspace: Workspace?
     private var projectWindows: [ProjectLocation: MainWindowController] = [:]
     private let welcomeModel = WelcomeModel()
-    private lazy var welcomeWindow: NSWindow = makeWelcomeWindow()
+    /// Welcome создаётся при первом показе: запуск с восстановленным проектом его не строит.
+    private var welcomeWindow: NSWindow?
+    /// Окно проекта показано (для смоук-замера бюджета в Main).
+    public var onProjectWindowShown: ((MainWindowController) -> Void)?
 
     public init(product: ProductInfo, projectEnvironment: ProjectWindowEnvironment) {
         self.product = product
@@ -57,6 +60,7 @@ public final class WindowManager: NSObject, WorkspacePresenter {
         }
         projectWindows[project] = controller
         controller.showWindow(nil)
+        onProjectWindowShown?(controller)
     }
 
     /// Окно открытого проекта (для команд меню и keymap, действующих на окно).
@@ -97,12 +101,17 @@ public final class WindowManager: NSObject, WorkspacePresenter {
 
     public func showWelcome(recent: [ProjectLocation]) {
         welcomeModel.recent = recent
-        welcomeWindow.makeKeyAndOrderFront(nil)
+        let window = welcomeWindow ?? makeWelcomeWindow()
+        welcomeWindow = window
+        window.makeKeyAndOrderFront(nil)
     }
 
     public func hideWelcome() {
-        welcomeWindow.orderOut(nil)
+        welcomeWindow?.orderOut(nil)
     }
+
+    /// Построено ли окно Welcome (для тестов бюджета).
+    var isWelcomeWindowLoaded: Bool { welcomeWindow != nil }
 
     public func showCloneProgress(_ inProgress: Bool) {
         welcomeModel.isCloning = inProgress

@@ -16,15 +16,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return HostingComposition(git: GitCLI(environment: environment), environment: environment)
     }()
     private lazy var pullRequests = PullRequestComposition(hosting: hosting)
+    /// Смоук-замер бюджета (только при `MEATPROXY_SMOKE_PROJECT`, см. `BudgetSmoke`).
+    private let smoke: BudgetSmoke? = BudgetSmoke.Configuration(environment: ProcessInfo.processInfo.environment)
+        .map { BudgetSmoke(configuration: $0) }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        smoke?.didFinishLaunching()
         let product = Self.productInfo(from: .main)
         // Окружение login-оболочки: PATH для хуков, LFS и credential helper при запуске из Dock.
         let git = GitCLI(environment: .app)
         // Подсветка синтаксиса: у редактора и diff-вьюеров свои экземпляры (свой кэш деревьев и
         // своя очередь), чтобы разбор сторон большого диффа не задерживал подсветку правки.
-        let syntax = TreeSitterHighlighter()
-        DiffViewerController.defaultHighlighter = TreeSitterHighlighter(cacheLimit: 2)
+        // Бюджет памяти (docs/budget.md): дерево tree-sitter занимает до ~50 байт на знак плотного
+        // кода. Кэш деревьев редактора ограничен объёмом текста; диффы только смотрят (правки
+        // нет, инкрементальный разбор не нужен) и деревьев не хранят.
+        let syntax = TreeSitterHighlighter(cacheBudget: Self.syntaxCacheBudget)
+        DiffViewerController.defaultHighlighter = TreeSitterHighlighter(cacheLimit: 0)
         let windows = WindowManager(
             product: product,
             projectEnvironment: ProjectWindowEnvironment(
@@ -48,6 +55,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             presenter: windows
         )
         windows.attach(workspace)
+        if let smoke {
+            windows.onProjectWindowShown = { smoke.projectWindowShown($0) }
+        }
         let commands = CommandController(
             registry: AppCommands.registry(
                 AppCommands.Dependencies(
@@ -74,6 +84,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         workspace?.prepareForTermination()
     }
+
+    /// Суммарная длина (UTF-16) текстов, чьи деревья разбора держит подсветка редактора
+    /// (≈ 12 МБ на плотном коде; самый свежий файл держится всегда).
+    static let syntaxCacheBudget = 250_000
 
     /// Имя и версия берутся из Info.plist бандла — единственного источника версии.
     static func productInfo(from bundle: Bundle) -> ProductInfo {

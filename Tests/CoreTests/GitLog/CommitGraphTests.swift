@@ -81,6 +81,22 @@ private func lower(_ from: Int, _ to: Int, _ color: Int) -> GraphEdge { GraphEdg
         #expect(graph.rows[0].edges == [lower(0, 0, 0)])
     }
 
+    @Test func rowsComputedOnDemandMatchSequentialLayout() {
+        // Строки вычисляются повтором раскладки от точки сохранения: результат не зависит
+        // от интервала точек и от порядка обращения к строкам.
+        let commits = SyntheticHistory.make(count: 1500, seed: 23)
+        let sequential = CommitGraph.layout(commits, checkpointInterval: 1)
+        let stored = CommitGraph(rows: Array(sequential.rows))
+        for interval in [7, 64, 5000] {
+            let graph = CommitGraph.layout(commits, checkpointInterval: interval)
+            #expect(graph == stored, "интервал \(interval)")
+            #expect(graph.maxWidth == stored.maxWidth)
+            for i in stride(from: commits.count - 1, through: 0, by: -97) {
+                #expect(graph.rows[i] == stored.rows[i], "интервал \(interval), строка \(i)")
+            }
+        }
+    }
+
     @Test func everyLineIsContinuousAcrossRows() {
         // Свойство корректности: что уходит вниз из строки i, приходит сверху в строку i+1,
         // и наоборот — на большой истории со слияниями.
