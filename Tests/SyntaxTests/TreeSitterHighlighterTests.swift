@@ -210,6 +210,20 @@ import Testing
         #expect(await highlighter.highlight(a, path: "a.swift") == expectedA)
     }
 
+    /// Бюджет памяти: без кэша (диффы) деревья не хранятся, подсветка та же.
+    @Test func zeroCacheLimitKeepsNoTrees() async {
+        let highlighter = TreeSitterHighlighter(cacheLimit: 0)
+        let text = "let first = 1\n"
+        let expected = await TreeSitterHighlighter().highlight(text, path: "a.swift")
+        #expect(await highlighter.highlight(text, path: "a.swift") == expected)
+        #expect(await highlighter.highlight(text + "let second = 2\n", path: "a.swift").count > expected.count)
+        #expect(await highlighter.cachedFileCount == 0)
+        let cached = TreeSitterHighlighter(cacheLimit: 1)
+        _ = await cached.highlight(text, path: "a.swift")
+        _ = await cached.highlight(text, path: "b.swift")
+        #expect(await cached.cachedFileCount == 1)
+    }
+
     /// Смена языка у того же пути (переименование) не переиспользует чужое дерево.
     @Test func cacheIsPerLanguage() async {
         let highlighter = TreeSitterHighlighter()
