@@ -107,7 +107,8 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
         commitAndPushButton.isEnabled = workflow.canCommit
         amendCheckbox.isEnabled = !busy
         historyButton.isEnabled = !workflow.history.messages.isEmpty
-        summaryLabel.stringValue = Self.summary(workflow.includedCount, amend: workflow.amend)
+        summaryLabel.stringValue = Self.summary(
+            workflow.includedCount, amend: workflow.amend, operation: workflow.repository.operation)
         renderOutcome()
         if let reason = workflow.blockedReason, workflow.outcome == nil {
             statusLabel.stringValue = reason
@@ -130,8 +131,15 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
         statusLabel.isHidden = text.isEmpty
     }
 
-    private static func summary(_ count: Int, amend: Bool) -> String {
+    private static func summary(_ count: Int, amend: Bool, operation: InProgressOperation) -> String {
         let files = count == 1 ? "1 file" : "\(count) files"
+        switch operation {
+        // Коммит идёт через индекс: результат операции войдёт и без флажков.
+        case .merge: return "\(files) + merge result"
+        case .cherryPick: return "\(files) + cherry-pick result"
+        case .revert: return "\(files) + revert result"
+        case .none, .rebase: break
+        }
         return amend ? "\(files) selected, amending last commit" : "\(files) selected"
     }
 
