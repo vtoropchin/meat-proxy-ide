@@ -26,12 +26,18 @@ extension Command {
     }
 }
 
-/// Дифф файла рабочего дерева в отдельном окне — для дерева проекта и редактора (у панели
-/// коммита своё окно с флажками строк). Одно окно на окно проекта; вьюер — общий
-/// `DiffViewerController`.
+/// Дифф файла в отдельном окне. Окна двух видов (`DiffWindowKind`), по одному каждого на окно
+/// проекта: изменения рабочего дерева — для дерева проекта и редактора (у панели коммита своё
+/// окно с флажками строк), файл коммита — для лога. Вьюер — общий `DiffViewerController`;
+/// окно закрывается вместе с окном проекта.
 @MainActor
 public enum ChangeDiffWindows {
-    private static var windows: [ObjectIdentifier: ChangeDiffWindowController] = [:]
+    private struct Key: Hashable {
+        let context: ObjectIdentifier
+        let kind: DiffWindowKind
+    }
+
+    private static var windows: [Key: ChangeDiffWindowController] = [:]
 
     /// Источник диффа файла по статусу репозитория; `nil` — у файла нет локальных изменений.
     public static func source(for path: RepoPath, in status: WorkingTreeStatus?) -> DiffSource? {
@@ -45,43 +51,71 @@ public enum ChangeDiffWindows {
     @discardableResult
     public static func show(_ path: RepoPath, in context: ProjectContext, projectWindow: NSWindow?) -> Bool {
         guard let source = source(for: path, in: context.repository.status) else { return false }
+        show(source, kind: .changes, in: context, projectWindow: projectWindow)
+        return true
+    }
+
+    /// Показать дифф файла `path` в коммите `commit` (только просмотр). Окно при открытии
+    /// занимает видимую область экрана окна проекта; повторный вызов меняет файл и выводит
+    /// окно вперёд.
+    public static func showCommitFile(
+        _ commit: ObjectID, _ path: RepoPath, in context: ProjectContext, projectWindow: NSWindow?
+    ) {
+        show(.commit(commit, path), kind: .commit, in: context, projectWindow: projectWindow)
+    }
+
+    private static func show(
+        _ source: DiffSource, kind: DiffWindowKind, in context: ProjectContext, projectWindow: NSWindow?
+    ) {
         // Окна ушедших проектов: их контекст освобождён, а адрес мог достаться новому.
         for (key, controller) in windows where controller.context == nil {
             windows[key] = nil
             controller.close()
         }
-        let key = ObjectIdentifier(context)
+        let key = Key(context: ObjectIdentifier(context), kind: kind)
         let controller: ChangeDiffWindowController
         if let existing = windows[key], existing.context === context {
             controller = existing
         } else {
-            controller = ChangeDiffWindowController(context: context, projectWindow: projectWindow) { [weak context] in
-                guard let context, windows[ObjectIdentifier(context)]?.context === context else { return }
-                windows[ObjectIdentifier(context)] = nil
+            controller = ChangeDiffWindowController(context: context, kind: kind, projectWindow: projectWindow) {
+                [weak context] in
+                guard let context else { return }
+                let key = Key(context: ObjectIdentifier(context), kind: kind)
+                guard windows[key]?.context === context else { return }
+                windows[key] = nil
             }
             windows[key] = controller
         }
         controller.show(source)
-        return true
     }
 
     /// Окно диффа окна проекта, если открыто (для тестов и обновления).
-    static func controller(for context: ProjectContext) -> ChangeDiffWindowController? {
-        windows[ObjectIdentifier(context)]
+    static func controller(for context: ProjectContext, kind: DiffWindowKind = .changes) -> ChangeDiffWindowController? {
+        windows[Key(context: ObjectIdentifier(context), kind: kind)]
     }
+}
+
+/// Вид окна диффа: от него зависят начальная рамка и сохранение рамки.
+enum DiffWindowKind: Hashable {
+    /// Изменения рабочего дерева: рамка пользователя сохраняется между запусками.
+    case changes
+    /// Файл коммита из лога: при открытии — на всю видимую область экрана окна проекта.
+    case commit
 }
 
 @MainActor
 final class ChangeDiffWindowController: NSWindowController, NSWindowDelegate {
     let viewer: DiffViewerController
+    let kind: DiffWindowKind
     private(set) weak var context: ProjectContext?
     private let onClose: () -> Void
     private var projectWindowObserver: (any NSObjectProtocol)?
     /// Сохранённой рамки нет: первый показ — по центру, дальше рамка пользователя.
     private var needsCentering: Bool
 
-    init(context: ProjectContext, projectWindow: NSWindow?, onClose: @escaping () -> Void) {
+    init(context: ProjectContext, kind: DiffWindowKind, projectWindow: NSWindow?, onClose: @escaping () -> Void) {
         viewer = DiffViewerController(reader: context.repository.reader)
+        self.kind = kind
         self.context = context
         self.onClose = onClose
         let window = NSWindow(
@@ -92,9 +126,17 @@ final class ChangeDiffWindowController: NSWindowController, NSWindowDelegate {
         window.tabbingMode = .disallowed
         window.backgroundColor = .theme(.windowBackground)
         window.contentView = viewer.view
-        let frameName = "changeDiff:\(context.project.path)"
-        needsCentering = !window.setFrameUsingName(frameName)
-        window.setFrameAutosaveName(frameName)
+        switch kind {
+        case .changes:
+            let frameName = "changeDiff:\(context.project.path)"
+            needsCentering = !window.setFrameUsingName(frameName)
+            window.setFrameAutosaveName(frameName)
+        case .commit:
+            needsCentering = false
+            if let screen = projectWindow?.screen ?? NSScreen.main {
+                window.setFrame(screen.visibleFrame, display: false)
+            }
+        }
         super.init(window: window)
         window.delegate = self
         if let projectWindow {
@@ -112,7 +154,7 @@ final class ChangeDiffWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func show(_ source: DiffSource) {
-        window?.title = "Diff: \(source.path.rawValue)"
+        window?.title = Self.title(for: source)
         viewer.show(source)
         if needsCentering {
             window?.center()
@@ -120,6 +162,11 @@ final class ChangeDiffWindowController: NSWindowController, NSWindowDelegate {
         }
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
+    }
+
+    static func title(for source: DiffSource) -> String {
+        if case .commit(let id, let path) = source { return "\(path.rawValue) — \(id.short())" }
+        return "Diff: \(source.path.rawValue)"
     }
 
     func windowWillClose(_ notification: Notification) {
