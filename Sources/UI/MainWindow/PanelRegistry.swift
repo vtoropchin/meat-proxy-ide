@@ -20,6 +20,9 @@ public final class ProjectContext {
     public var openFile: @MainActor (RepoPath) -> Void = { _ in }
     /// Ветки и синхронизация с remote: попап статус-бара и команды Push/Update Project.
     public private(set) lazy var branches = BranchesModel(repository: repository)
+    /// Показать PR/MR в приложении (после создания); ставит панель списка PR/MR,
+    /// по умолчанию ничего не делает.
+    public var openPullRequest: @MainActor (PullRequest) -> Void = { _ in }
 
     public init(
         project: ProjectLocation, repository: Repository, layout: ProjectLayout,
