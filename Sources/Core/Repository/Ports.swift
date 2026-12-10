@@ -88,12 +88,23 @@ public protocol BranchOperating: Sendable {
     func control(_ operation: InProgressOperation, _ action: OperationControl) async throws
 }
 
+/// Перенос изменений коммита на текущую ветку (действия лога).
+public protocol CommitApplying: Sendable {
+    /// `git cherry-pick`; `mainline` — номер родителя для merge-коммита (`-m`).
+    /// Конфликты — `GitError.Kind.conflicts`, операция остаётся незавершённой.
+    func cherryPick(_ commit: ObjectID, mainline: Int?) async throws
+    /// `git revert` без редактора; `mainline` — номер родителя для merge-коммита (`-m`).
+    /// Конфликты — `GitError.Kind.conflicts`, операция остаётся незавершённой.
+    func revert(_ commit: ObjectID, mainline: Int?) async throws
+}
+
 /// Чтение без изменения репозитория — то, что панели берут у `Repository.reader`.
 public typealias RepositoryReading = RepositoryStatusReading & DiffReading & HistoryReading & RefReading
     & RemoteReading
 
 /// Полный клиент git одного репозитория.
 public typealias GitClient = RepositoryReading & IndexWriting & CommitWriting & RemoteSyncing & BranchOperating
+    & CommitApplying
 
 /// Поиск репозитория и создание клиента для него.
 public protocol RepositoryLocating: Sendable {

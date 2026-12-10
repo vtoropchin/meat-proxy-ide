@@ -105,6 +105,19 @@ make clean      # удалить .build и build
   (`NSView`), для SwiftUI — `DiffViewer`. Выбор отдаётся через `onCommitScopeChange`.
   Команды для меню и keymap: `selectNextChange(_:)` / `selectPreviousChange(_:)`.
 
+## Git log (модель Core, панель UI)
+
+Модель — `Sources/Core/GitLog`, панель — `Sources/UI/GitLog` (`PanelDescriptor.gitLogPanel`).
+
+- `CommitGraph.layout(commits)` раскладывает граф по строкам (`GraphRow`: дорожка узла и отрезки
+  `GraphEdge` верхней/нижней половины строки); вход — `--topo-order`, дорожки не сдвигаются.
+- `GitLogModel` (`@MainActor @Observable`): читает историю через `repository.reader` (до
+  `commitLimit` коммитов), фильтр `LogFilter` — ветка перечитывает лог, автор и текст отбирают
+  из прочитанного (граф тогда не рисуется). Детали коммита — файлы из `DiffTarget.commit`,
+  дифф файла — встроенный `DiffViewerController` (`DiffSource.commit`).
+- Действия: checkout (detached), cherry-pick, revert — методы `Repository` (порт
+  `CommitApplying`, у merge-коммита `-m 1`); лог перечитывается при изменении `repository.refs`.
+
 ## Хостинги (порты Core, адаптер Hosting)
 
 Модель, правила и порты — `Sources/Core/Hosting`, адаптер — `Sources/Hosting`, окно аккаунтов —

@@ -1,0 +1,268 @@
+import Core
+import Testing
+
+/// Фейковый git для лога: история по ревизиям, файлы коммитов, запись действий.
+private actor LogGitState {
+    var history: [String: [Commit]] = [:]
+    var refs: [Ref] = []
+    var files: [ObjectID: [FileDiff]] = [:]
+    var queries: [LogQuery] = []
+    var actions: [String] = []
+    var actionError: GitError?
+
+    func set(history: [String: [Commit]]) { self.history = history }
+    func set(refs: [Ref]) { self.refs = refs }
+    func set(files: [ObjectID: [FileDiff]]) { self.files = files }
+    func set(actionError: GitError?) { self.actionError = actionError }
+
+    func log(_ query: LogQuery) -> [Commit] {
+        queries.append(query)
+        let key: String
+        switch query.revisions {
+        case .all: key = "--all"
+        case .head: key = "HEAD"
+        case .revisions(let list): key = list.joined(separator: " ")
+        }
+        let commits = history[key] ?? []
+        return query.maxCount.map { Array(commits.prefix($0)) } ?? commits
+    }
+
+    func record(_ action: String) throws {
+        actions.append(action)
+        if let actionError { throw actionError }
+    }
+}
+
+private struct LogGit: GitClient {
+    let state = LogGitState()
+
+    func status() async throws -> WorkingTreeStatus { WorkingTreeStatus(branch: BranchStatus(name: "main"), entries: []) }
+    func inProgressOperation() async throws -> InProgressOperation { .none }
+    func diff(_ target: DiffTarget, paths: [RepoPath], contextLines: Int) async throws -> [FileDiff] {
+        guard case .commit(let id) = target else { return [] }
+        return await state.files[id] ?? []
+    }
+    func content(of path: RepoPath, at version: FileVersion) async throws -> [UInt8] { [] }
+    func log(_ query: LogQuery) async throws -> [Commit] { await state.log(query) }
+    func refs() async throws -> [Ref] { await state.refs }
+    func remotes() async throws -> [Remote] { [] }
+    func stage(_ paths: [RepoPath]) async throws {}
+    func unstage(_ paths: [RepoPath]) async throws {}
+    func applyToIndex(_ patch: IndexPatch) async throws {}
+    func discardWorkingTreeChanges(_ paths: [RepoPath]) async throws {}
+    func commit(message: String, options: CommitOptions) async throws -> ObjectID { ObjectID("0") }
+    func fetch(_ options: FetchOptions) async throws {}
+    func pull(_ options: PullOptions) async throws {}
+    func push(_ options: PushOptions) async throws {}
+    func checkout(_ target: CheckoutTarget) async throws {
+        guard case .detached(let revision) = target else { return }
+        try await state.record("checkout \(revision)")
+    }
+    func createBranch(_ name: String, startPoint: String?) async throws {}
+    func deleteBranch(_ name: String, force: Bool) async throws {}
+    func merge(_ revision: String, options: MergeOptions) async throws {}
+    func rebase(onto revision: String) async throws {}
+    func control(_ operation: InProgressOperation, _ action: OperationControl) async throws {}
+    func cherryPick(_ commit: ObjectID, mainline: Int?) async throws {
+        try await state.record("cherry-pick \(commit) \(mainline.map(String.init) ?? "-")")
+    }
+    func revert(_ commit: ObjectID, mainline: Int?) async throws {
+        try await state.record("revert \(commit) \(mainline.map(String.init) ?? "-")")
+    }
+}
+
+@MainActor
+@Suite struct GitLogModelTests {
+    private let history = [
+        c("m", ["b", "f"], subject: "Merge feature", author: "Alice"),
+        c("b", ["a"], subject: "Fix parser", author: "Bob"),
+        c("f", ["a"], subject: "Add feature", author: "Alice"),
+        c("a", subject: "Initial", author: "Bob"),
+    ]
+
+    private func makeModel(limit: Int = 100) async -> (GitLogModel, LogGit) {
+        let (model, git, _) = await makeModelWithRepository(limit: limit)
+        return (model, git)
+    }
+
+    private func makeModelWithRepository(limit: Int = 100) async -> (GitLogModel, LogGit, Repository) {
+        let git = LogGit()
+        await git.state.set(history: ["--all": history, "refs/heads/feature": [history[2], history[3]]])
+        await git.state.set(refs: [
+            Ref(fullName: "refs/heads/main", kind: .localBranch, target: ObjectID("m"), isHead: true),
+            Ref(fullName: "refs/heads/feature", kind: .localBranch, target: ObjectID("f")),
+            Ref(fullName: "refs/remotes/origin/main", kind: .remoteBranch, target: ObjectID("b")),
+        ])
+        let repository = Repository(root: RepositoryRoot(path: "/r"), git: git)
+        await repository.refresh()
+        return (GitLogModel(repository: repository, limit: limit), git, repository)
+    }
+
+    @Test func reloadReadsAllRefsInTopoOrderWithGraph() async {
+        let (model, git) = await makeModel()
+        await model.reload()
+
+        #expect(model.commits.map(\.id.hex) == ["m", "b", "f", "a"])
+        #expect(model.visible == [0, 1, 2, 3])
+        #expect(model.graph.rows.count == 4)
+        #expect(model.graph.maxWidth == 2)
+        #expect(model.showsGraph)
+        #expect(!model.isTruncated && !model.isLoading && model.loadError == nil)
+        let query = await git.state.queries.last
+        #expect(query?.revisions == .all && query?.topoOrder == true)
+        #expect(model.refsByCommit[ObjectID("m")]?.map(\.shortName) == ["main"])
+        #expect(model.branches.map(\.shortName) == ["main", "feature", "origin/main"])
+    }
+
+    @Test func limitTruncatesHistory() async {
+        let (model, _) = await makeModel(limit: 2)
+        await model.reload()
+        #expect(model.commits.count == 2)
+        #expect(model.isTruncated)
+    }
+
+    @Test func authorAndTextFilterWithoutRereading() async {
+        let (model, git) = await makeModel()
+        await model.reload()
+        let reads = await git.state.queries.count
+
+        model.filter.author = "alice"
+        #expect(model.visible == [0, 2])
+        #expect(!model.showsGraph, "в отобранных строках нет промежуточных коммитов — граф не рисуется")
+        #expect(model.commit(atRow: 1).id.hex == "f")
+        #expect(model.row(of: ObjectID("f")) == 1)
+        #expect(model.row(of: ObjectID("b")) == nil)
+
+        model.filter.text = "FEATURE"
+        #expect(model.visible == [0, 2])
+        model.filter.text = "merge"
+        #expect(model.visible == [0])
+        model.filter = LogFilter()
+        #expect(model.visible == [0, 1, 2, 3])
+        #expect(await git.state.queries.count == reads)
+    }
+
+    @Test func textFilterMatchesHashPrefix() {
+        let commit = c("abc123", subject: "x")
+        #expect(LogFilter(text: "ABC").predicate()(commit))
+        #expect(!LogFilter(text: "123").predicate()(commit))
+        #expect(LogFilter(author: "  dev ").predicate()(commit), "пробелы по краям не мешают")
+        #expect(!LogFilter(author: "   ").narrowsCommits)
+    }
+
+    @Test func branchFilterRereadsHistory() async {
+        let (model, git) = await makeModel()
+        await model.reload()
+        model.filter.branch = "refs/heads/feature"
+        await model.waitUntilLoaded()
+        #expect(model.commits.map(\.id.hex) == ["f", "a"])
+        #expect(await git.state.queries.last?.revisions == .revisions(["refs/heads/feature"]))
+    }
+
+    @Test func selectionLoadsCommitFiles() async {
+        let (model, git) = await makeModel()
+        await git.state.set(files: [
+            ObjectID("b"): [
+                FileDiff(oldPath: "src/a.swift", newPath: "src/a.swift", change: .modified),
+                FileDiff(oldPath: "old.txt", newPath: "new.txt", change: .renamed),
+                FileDiff(oldPath: "gone.txt", newPath: nil, change: .deleted),
+            ]
+        ])
+        await model.reload()
+
+        model.select(ObjectID("b"))
+        #expect(model.details?.commit.subject == "Fix parser")
+        await model.waitForDetails()
+        #expect(model.details?.files == [
+            CommitFile(path: "src/a.swift", change: .modified),
+            CommitFile(path: "new.txt", oldPath: "old.txt", change: .renamed),
+            CommitFile(path: "gone.txt", change: .deleted),
+        ])
+    }
+
+    @Test func selectionIsClearedWhenCommitLeavesHistory() async {
+        let (model, _) = await makeModel()
+        await model.reload()
+        model.select(ObjectID("m"))
+        model.filter.branch = "refs/heads/feature"
+        await model.waitUntilLoaded()
+        #expect(model.selection == nil && model.details == nil)
+    }
+
+    @Test func actionsGoThroughRepositoryWithMainlineForMerges() async {
+        let (model, git) = await makeModel()
+        await model.reload()
+
+        await model.perform(.cherryPick, on: model.commits[0])
+        await model.perform(.revert, on: model.commits[1])
+        await model.perform(.checkout, on: model.commits[2])
+
+        #expect(await git.state.actions == ["cherry-pick m 1", "revert b -", "checkout f"])
+        #expect(model.actionError == nil)
+    }
+
+    @Test func actionErrorIsKept() async {
+        let (model, git) = await makeModel()
+        await model.reload()
+        await git.state.set(actionError: GitError(kind: .conflicts, message: "could not apply"))
+
+        await model.perform(.cherryPick, on: model.commits[1])
+        #expect(model.actionError?.kind == .conflicts)
+        #expect(!model.isPerformingAction)
+    }
+
+    @Test func refsChangeTriggersReloadOnlyWhenRefsDiffer() async {
+        let (model, git, repository) = await makeModelWithRepository()
+        await model.reload()
+        let reads = await git.state.queries.count
+
+        await model.refsChanged()
+        #expect(await git.state.queries.count == reads, "ссылки те же — лог не перечитывается")
+
+        await git.state.set(refs: [Ref(fullName: "refs/heads/main", kind: .localBranch, target: ObjectID("b"), isHead: true)])
+        await repository.refresh()
+        await model.refsChanged()
+        #expect(await git.state.queries.count == reads + 1)
+        #expect(model.refsByCommit[ObjectID("m")] == nil)
+    }
+
+    @Test func observedRefsChangeReloadsByItself() async {
+        let (model, git, repository) = await makeModelWithRepository()
+        await model.reload()
+        model.startObservingRefs()
+        let reads = await git.state.queries.count
+
+        await git.state.set(refs: [Ref(fullName: "refs/heads/main", kind: .localBranch, target: ObjectID("b"), isHead: true)])
+        await repository.refresh()
+        for _ in 0..<50 where await git.state.queries.count == reads { await Task.yield() }
+        await model.waitUntilLoaded()
+        #expect(await git.state.queries.count == reads + 1)
+        #expect(model.refsByCommit[ObjectID("b")]?.first?.shortName == "main")
+    }
+
+    @Test func deletedFilterBranchFallsBackToAllBranches() async {
+        let (model, git, repository) = await makeModelWithRepository()
+        model.filter.branch = "refs/heads/feature"
+        await model.waitUntilLoaded()
+
+        await git.state.set(refs: [Ref(fullName: "refs/heads/main", kind: .localBranch, target: ObjectID("m"), isHead: true)])
+        await repository.refresh()
+        await model.refsChanged()
+        #expect(model.filter.branch == nil)
+        #expect(await git.state.queries.last?.revisions == .all)
+        #expect(model.commits.count == 4)
+    }
+
+    @Test func supersededReloadDoesNotClearHistoryOrSelection() async {
+        let (model, _) = await makeModel()
+        await model.reload()
+        model.select(ObjectID("b"))
+        let first = model.startReload()
+        let second = model.startReload()
+        await first.value
+        #expect(model.commits.count == 4, "результат отменённой загрузки не применяется")
+        #expect(model.selection == ObjectID("b"))
+        await second.value
+        #expect(model.loadError == nil && model.selection == ObjectID("b"))
+    }
+}

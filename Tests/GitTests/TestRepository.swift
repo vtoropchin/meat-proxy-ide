@@ -46,7 +46,7 @@ struct TestRepository {
 
     /// Синхронный git для подготовки сценария (не через тестируемый код).
     @discardableResult
-    func git(_ arguments: [String], in directory: URL? = nil) throws -> String {
+    func git(_ arguments: [String], in directory: URL? = nil, stdinFile: URL? = nil) throws -> String {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
         process.arguments = arguments
@@ -58,6 +58,7 @@ struct TestRepository {
         env["GIT_EDITOR"] = "true"
         process.environment = env
         let out = Pipe()
+        if let stdinFile { process.standardInput = try FileHandle(forReadingFrom: stdinFile) }
         process.standardOutput = out
         process.standardError = out
         try process.run()
