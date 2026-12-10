@@ -1,10 +1,12 @@
 import Core
 import SwiftUI
 
-/// Детали выбранного коммита: сообщение, автор, хэши, файлы. Выбор файла показывает его дифф.
+/// Детали выбранного коммита: сообщение, автор, хэши, файлы. Выбор файла показывает его дифф,
+/// двойной щелчок — открывает дифф файла в отдельном окне.
 struct CommitDetailsView: View {
     let model: GitLogModel
     let onSelectFile: (ObjectID, RepoPath?) -> Void
+    let onOpenFile: (ObjectID, RepoPath) -> Void
 
     @State private var selectedPath: RepoPath?
 
@@ -80,6 +82,13 @@ struct CommitDetailsView: View {
                 )) { file in
                     FileRow(file: file).tag(file.path)
                 }
+                .contextMenu(forSelectionType: RepoPath.self) { _ in
+                    EmptyView()
+                } primaryAction: { paths in
+                    // Двойной щелчок: одна строка (выбор одиночный).
+                    guard let path = paths.first else { return }
+                    onOpenFile(details.commit.id, path)
+                }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
             }
@@ -96,7 +105,9 @@ struct CommitDetailsView: View {
     }
 }
 
-private struct FileRow: View {
+/// Строка файла коммита — всегда одна строка: буква статуса, имя (обрезка хвоста),
+/// каталог серым (обрезка начала). Полный путь — в подсказке.
+struct FileRow: View {
     let file: CommitFile
 
     var body: some View {
@@ -108,17 +119,27 @@ private struct FileRow: View {
             Text(file.path.fileName)
                 .font(.system(size: 12))
                 .foregroundStyle(Color.theme(token))
-            Text(directory)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .layoutPriority(1)
+            Text(Self.directory(of: file.path))
                 .font(.system(size: 11))
                 .foregroundStyle(Color.theme(.textSecondary))
                 .lineLimit(1)
                 .truncationMode(.head)
         }
-        .help(file.oldPath.map { "\($0) → \(file.path)" } ?? file.path.rawValue)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .help(Self.tooltip(for: file))
     }
 
-    private var directory: String {
-        let parts = file.path.rawValue.split(separator: "/")
+    /// Подсказка: полный путь, у переименования и копии — «старый → новый».
+    static func tooltip(for file: CommitFile) -> String {
+        file.oldPath.map { "\($0.rawValue) → \(file.path.rawValue)" } ?? file.path.rawValue
+    }
+
+    /// Каталог файла; пусто для файла в корне.
+    static func directory(of path: RepoPath) -> String {
+        let parts = path.rawValue.split(separator: "/")
         return parts.count > 1 ? parts.dropLast().joined(separator: "/") : ""
     }
 

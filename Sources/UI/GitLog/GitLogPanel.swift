@@ -8,7 +8,7 @@ extension PanelDescriptor {
         PanelDescriptor(
             id: .gitLog, title: "Git", zone: .bottom, order: 200, symbol: "point.3.connected.trianglepath.dotted"
         ) { context in
-            GitLogViewController(repository: context.repository).view
+            GitLogViewController(repository: context.repository, context: context).view
         }
     }
 }
@@ -56,7 +56,12 @@ private final class GitLogContainerView: NSView {
         super.layout()
         if bounds.width > 0, let action = onFirstLayout {
             onFirstLayout = nil
-            action(bounds.width)
+            // После прохода раскладки: действие само раскладывает сплиты, а внутри layout()
+            // предка вложенная раскладка — рекурсия.
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                action(bounds.width)
+            }
         }
     }
 }
@@ -76,6 +81,20 @@ public final class GitLogViewController: NSObject {
     let authorField = NSSearchField()
     let statusLabel = NSTextField(labelWithString: "")
     private let diffController: DiffViewerController
+    /// Сплит «таблица | детали и дифф».
+    let splitView = NSSplitView()
+    /// Вложенный сплит «список файлов | дифф»: его разделитель задаёт ширину списка.
+    let detailsSplit = NSSplitView()
+    /// Окно проекта: для окна диффа файла коммита (одно на проект). `nil` — окна нет.
+    private weak var context: ProjectContext?
+    private let defaults: UserDefaults
+    /// Начальные доли уже заданы: дальше ширину списка файлов задаёт пользователь.
+    private var didApplyInitialLayout = false
+
+    /// Ширина списка файлов (детали коммита), заданная пользователем разделителем.
+    static let filesWidthKey = "gitLog.filesListWidth"
+    static let minFilesWidth: CGFloat = 200
+    static let minDiffWidth: CGFloat = 200
 
     private enum Column {
         static let subject = NSUserInterfaceItemIdentifier("subject")
@@ -86,9 +105,11 @@ public final class GitLogViewController: NSObject {
 
     static let rowHeight: CGFloat = 22
 
-    public init(repository: Repository) {
+    public init(repository: Repository, context: ProjectContext? = nil, defaults: UserDefaults = .standard) {
         model = GitLogModel(repository: repository)
         diffController = DiffViewerController(reader: repository.reader)
+        self.context = context
+        self.defaults = defaults
         let container = GitLogContainerView()
         self.container = container
         super.init()
@@ -149,29 +170,47 @@ public final class GitLogViewController: NSObject {
         filterBar.widthAnchor.constraint(equalTo: left.widthAnchor).isActive = true
         scroll.widthAnchor.constraint(equalTo: left.widthAnchor).isActive = true
 
-        let details = NSHostingView(rootView: CommitDetailsView(model: model) { [weak self] id, path in
-            self?.showDiff(commit: id, path: path)
-        })
+        let details = NSHostingView(rootView: CommitDetailsView(
+            model: model,
+            onSelectFile: { [weak self] id, path in self?.showDiff(commit: id, path: path) },
+            onOpenFile: { [weak self] id, path in self?.openDiffWindow(commit: id, path: path) }))
+        // Без ограничений от содержимого SwiftUI: идеальная ширина длинных путей не должна
+        // задавать ширину списка — её задаёт разделитель. Минимум — своё ограничение ниже.
+        details.sizingOptions = []
         diffController.view.showMessage("Select a file to view its changes")
 
-        let split = NSSplitView()
+        // Таблица | (список файлов | дифф). Разделитель вложенного сплита меняет ширину только
+        // двух соседей: в одном сплите из трёх вью NSSplitView при любом сдвиге держит вью
+        // с наибольшим holding priority (список файлов), и сдвигалась таблица.
+        let inner = detailsSplit
+        inner.isVertical = true
+        inner.dividerStyle = .thin
+        inner.addArrangedSubview(details)
+        inner.addArrangedSubview(diffController.view)
+        // При изменении ширины ужимается дифф, ширина списка файлов сохраняется.
+        inner.setHoldingPriority(.defaultLow + 20, forSubviewAt: 0)
+        inner.setHoldingPriority(.defaultLow + 10, forSubviewAt: 1)
+        details.widthAnchor.constraint(greaterThanOrEqualToConstant: Self.minFilesWidth).isActive = true
+        // Дифф не схлопывается: сохранённая ширина списка не может отнять у него всё место.
+        diffController.view.widthAnchor.constraint(greaterThanOrEqualToConstant: Self.minDiffWidth).isActive = true
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(splitViewDidResize(_:)), name: NSSplitView.didResizeSubviewsNotification,
+            object: inner)
+
+        let split = splitView
         split.isVertical = true
         split.dividerStyle = .thin
         split.addArrangedSubview(left)
-        split.addArrangedSubview(details)
-        split.addArrangedSubview(diffController.view)
+        split.addArrangedSubview(inner)
         // При изменении ширины растёт и ужимается в первую очередь таблица.
         split.setHoldingPriority(.defaultLow, forSubviewAt: 0)
         split.setHoldingPriority(.defaultLow + 20, forSubviewAt: 1)
-        split.setHoldingPriority(.defaultLow + 10, forSubviewAt: 2)
         left.widthAnchor.constraint(greaterThanOrEqualToConstant: 320).isActive = true
-        details.widthAnchor.constraint(greaterThanOrEqualToConstant: 200).isActive = true
 
         split.translatesAutoresizingMaskIntoConstraints = false
         guard let view = container else { return }
-        view.onFirstLayout = { [weak split] width in
-            split?.setPosition((width * 0.5).rounded(), ofDividerAt: 0)
-            split?.setPosition((width * 0.7).rounded(), ofDividerAt: 1)
+        view.onFirstLayout = { [weak self] width in
+            self?.applyInitialLayout(width: width)
         }
         view.addSubview(split)
         NSLayoutConstraint.activate([
@@ -180,6 +219,32 @@ public final class GitLogViewController: NSObject {
             split.topAnchor.constraint(equalTo: view.topAnchor),
             split.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
+    }
+
+    /// Начальные доли: таблица — половина, список файлов — сохранённая ширина (иначе 20 %),
+    /// остальное — дифф.
+    private func applyInitialLayout(width: CGFloat) {
+        let tableWidth = (width * 0.5).rounded()
+        let saved = defaults.double(forKey: Self.filesWidthKey)
+        let filesWidth = max(Self.minFilesWidth, saved > 0 ? CGFloat(saved) : (width * 0.2).rounded())
+        splitView.setPosition(tableWidth, ofDividerAt: 0)
+        splitView.layoutSubtreeIfNeeded()
+        detailsSplit.setPosition(filesWidth, ofDividerAt: 0)
+        // Раскладка сейчас: её уведомления о размерах приходят до того, как ширина начнёт
+        // сохраняться.
+        detailsSplit.layoutSubtreeIfNeeded()
+        didApplyInitialLayout = true
+    }
+
+    /// Ширина списка файлов запоминается, только когда пользователь тянет разделитель
+    /// (в userInfo есть номер разделителя); изменение ширины окна её не меняет.
+    @objc private func splitViewDidResize(_ notification: Notification) {
+        guard didApplyInitialLayout, notification.userInfo?["NSSplitViewDividerIndex"] != nil,
+              let files = detailsSplit.arrangedSubviews.first
+        else { return }
+        let width = files.frame.width
+        guard width >= Self.minFilesWidth, defaults.double(forKey: Self.filesWidthKey) != Double(width) else { return }
+        defaults.set(Double(width), forKey: Self.filesWidthKey)
     }
 
     private func configureTable() {
@@ -307,6 +372,12 @@ public final class GitLogViewController: NSObject {
             return
         }
         diffController.show(.commit(commit, path))
+    }
+
+    /// Двойной щелчок по файлу коммита: дифф в отдельном окне (одно на проект).
+    func openDiffWindow(commit: ObjectID, path: RepoPath) {
+        guard let context else { return }
+        ChangeDiffWindows.showCommitFile(commit, path, in: context, projectWindow: view.window)
     }
 
     private func makeMenu() -> NSMenu {

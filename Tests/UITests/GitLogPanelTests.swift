@@ -1,6 +1,7 @@
 import AppKit
 import Core
 import Foundation
+import SwiftUI
 import Testing
 @testable import UI
 
@@ -8,6 +9,8 @@ import Testing
 private struct HistoryGit: GitClient {
     let commits: [Commit]
     let refList: [Ref]
+    /// Файл, изменённый каждым коммитом.
+    var filePath: RepoPath = "a.txt"
 
     init(count: Int, mergeEvery: Int = 7) {
         var made: [Commit] = []
@@ -40,7 +43,7 @@ private struct HistoryGit: GitClient {
     func status() async throws -> WorkingTreeStatus { WorkingTreeStatus(branch: BranchStatus(name: "main"), entries: []) }
     func inProgressOperation() async throws -> InProgressOperation { .none }
     func diff(_ target: DiffTarget, paths: [RepoPath], contextLines: Int) async throws -> [FileDiff] {
-        [FileDiff(oldPath: "a.txt", newPath: "a.txt", change: .modified)]
+        [FileDiff(oldPath: filePath, newPath: filePath, change: .modified)]
     }
     func content(of path: RepoPath, at version: FileVersion) async throws -> [UInt8] { [] }
     func log(_ query: LogQuery) async throws -> [Commit] {
@@ -67,11 +70,22 @@ private struct HistoryGit: GitClient {
 }
 
 @MainActor
-@Suite struct GitLogPanelTests {
-    private func makePanel(count: Int) async -> (NSWindow, GitLogViewController) {
-        let repository = Repository(root: RepositoryRoot(path: "/r"), git: HistoryGit(count: count))
+private final class NoLayoutStore: WindowLayoutStore {
+    func loadLayout(for project: ProjectLocation) -> WindowLayout? { nil }
+    func saveLayout(_ layout: WindowLayout, for project: ProjectLocation) {}
+}
+
+@MainActor
+@Suite(.serialized) struct GitLogPanelTests {
+    private func makePanel(
+        count: Int, filePath: RepoPath = "a.txt", context: ProjectContext? = nil,
+        defaults: UserDefaults = GitLogPanelTests.freshDefaults()
+    ) async -> (NSWindow, GitLogViewController) {
+        var git = HistoryGit(count: count)
+        git.filePath = filePath
+        let repository = context?.repository ?? Repository(root: RepositoryRoot(path: "/r"), git: git)
         await repository.refresh()
-        let controller = GitLogViewController(repository: repository)
+        let controller = GitLogViewController(repository: repository, context: context, defaults: defaults)
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1400, height: 400), styleMask: [.titled, .resizable],
             backing: .buffered, defer: false)
@@ -80,7 +94,16 @@ private struct HistoryGit: GitClient {
         await controller.model.waitUntilLoaded()
         await settle()
         window.contentView?.layoutSubtreeIfNeeded()
+        await settle()  // начальные доли сплитов задаются после первой раскладки
         return (window, controller)
+    }
+
+    /// Пустые настройки для теста: ширина списка файлов не берётся из настоящих.
+    static func freshDefaults() -> UserDefaults {
+        let name = "GitLogPanelTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        return defaults
     }
 
     /// Дать отработать задачам главного актора (наблюдение модели → таблица).
@@ -212,5 +235,101 @@ private struct HistoryGit: GitClient {
         print("log 50k scroll: worst step \(worst), visible rows \(visible)")
         #expect(worst < .milliseconds(50), "шаг прокрутки (отрисовка видимых строк)")
     }
-}
 
+    // MARK: - Список файлов коммита
+
+    @Test func fileRowIsOneLineWithFullPathTooltip() {
+        let long = RepoPath((0..<12).map { "very-long-directory-name-\($0)" }.joined(separator: "/")
+            + "/AnExtremelyLongFileNameThatDoesNotFitIntoTheListColumn.swift")
+        let file = CommitFile(path: long, change: .modified)
+        let renamed = CommitFile(path: "src/new.swift", oldPath: "lib/old.swift", change: .renamed)
+
+        #expect(FileRow.tooltip(for: file) == long.rawValue)
+        #expect(FileRow.tooltip(for: renamed) == "lib/old.swift → src/new.swift")
+        #expect(FileRow.directory(of: "src/new.swift") == "src")
+        #expect(FileRow.directory(of: "root.txt") == "")
+
+        let host = NSHostingController(rootView: FileRow(file: file))
+        let fitted = host.sizeThatFits(in: CGSize(width: 180, height: 1000))
+        let oneLine = host.sizeThatFits(in: CGSize(width: 1000, height: 1000))
+        #expect(fitted.width <= 180, "длинный путь обрезается, а не расширяет строку")
+        #expect(fitted.height == oneLine.height, "узкая строка не переносится на вторую строку")
+        #expect(fitted.height < 20)
+    }
+
+    /// Тянуть разделитель между списком файлов и диффом, как пользователь.
+    private func drag(_ panel: GitLogViewController, filesWidth: CGFloat) {
+        let split = panel.detailsSplit
+        split.setPosition(filesWidth, ofDividerAt: 0)
+        split.layoutSubtreeIfNeeded()
+        NotificationCenter.default.post(
+            name: NSSplitView.didResizeSubviewsNotification, object: split,
+            userInfo: ["NSSplitViewDividerIndex": 0])
+    }
+
+    @Test func filesListWidthFollowsDividerWithLongPathsAndIsRemembered() async {
+        let defaults = Self.freshDefaults()
+        let long = RepoPath((0..<20).map { "directory-\($0)" }.joined(separator: "/") + "/File.swift")
+        let (window, panel) = await makePanel(count: 10, filePath: long, defaults: defaults)
+        panel.tableView.selectRowIndexes([0], byExtendingSelection: false)
+        await panel.model.waitForDetails()
+        await settle()
+        window.contentView?.layoutSubtreeIfNeeded()
+        let details = panel.detailsSplit.arrangedSubviews[0]
+        let tableWidth = panel.splitView.arrangedSubviews[0].frame.width
+        #expect((details as? NSHostingView<CommitDetailsView>)?.sizingOptions == [])
+        #expect(defaults.object(forKey: GitLogViewController.filesWidthKey) == nil, "начальная раскладка не сохраняется")
+
+        drag(panel, filesWidth: 420)
+        #expect(abs(details.frame.width - 420) <= 1, "разделитель расширяет список")
+        drag(panel, filesWidth: 250)
+        #expect(abs(details.frame.width - 250) <= 1, "и сужает его при длинных путях")
+        #expect(defaults.double(forKey: GitLogViewController.filesWidthKey) == 250)
+
+        #expect(panel.splitView.arrangedSubviews[0].frame.width == tableWidth, "таблица не сдвигается")
+
+        drag(panel, filesWidth: 50)
+        #expect(details.frame.width >= GitLogViewController.minFilesWidth - 0.5, "минимум 200 pt")
+        #expect(defaults.double(forKey: GitLogViewController.filesWidthKey) >= GitLogViewController.minFilesWidth)
+        window.close()
+
+        // Новая панель (следующий запуск) берёт сохранённую ширину.
+        defaults.set(333.0, forKey: GitLogViewController.filesWidthKey)
+        let (again, reopened) = await makePanel(count: 10, defaults: defaults)
+        defer { again.close() }
+        #expect(abs(reopened.detailsSplit.arrangedSubviews[0].frame.width - 333) <= 1)
+    }
+
+    private func makeContext() -> ProjectContext {
+        let project = ProjectLocation(path: "/r")
+        return ProjectContext(
+            project: project, repository: Repository(root: RepositoryRoot(path: "/r"), git: HistoryGit(count: 5)),
+            layout: ProjectLayout(project: project, panels: PanelRegistry.standard.panelIDsByZone, store: NoLayoutStore()))
+    }
+
+    @Test func doubleClickOpensOneCommitDiffWindowOnVisibleFrameClosedWithProject() async {
+        let context = makeContext()
+        let (projectWindow, panel) = await makePanel(count: 5, context: context)
+        let commit = panel.model.commit(atRow: 1).id
+
+        panel.openDiffWindow(commit: commit, path: "a.txt")
+        let diff = ChangeDiffWindows.controller(for: context, kind: .commit)
+        #expect(diff?.viewer.source == .commit(commit, "a.txt"))
+        #expect(diff?.window?.isVisible == true)
+        let screen = projectWindow.screen ?? NSScreen.main
+        #expect(diff?.window?.frame == screen?.visibleFrame, "окно на всю видимую область экрана окна проекта")
+        #expect(diff?.window?.styleMask.contains(.fullScreen) == false, "не системный полноэкранный режим")
+        #expect(ChangeDiffWindows.controller(for: context) == nil, "окно диффа изменений не затронуто")
+
+        // Повторный двойной щелчок: то же окно, другой файл.
+        let other = panel.model.commit(atRow: 2).id
+        panel.openDiffWindow(commit: other, path: "b.txt")
+        #expect(ChangeDiffWindows.controller(for: context, kind: .commit) === diff)
+        #expect(diff?.viewer.source == .commit(other, "b.txt"))
+        #expect(diff?.window?.title == "b.txt — \(other.short())")
+
+        projectWindow.close()
+        #expect(diff?.window?.isVisible == false, "окно диффа закрывается с окном проекта")
+        #expect(ChangeDiffWindows.controller(for: context, kind: .commit) == nil)
+    }
+}
