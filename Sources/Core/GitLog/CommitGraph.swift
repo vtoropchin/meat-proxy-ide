@@ -44,28 +44,91 @@ public struct GraphRow: Hashable, Sendable {
 /// Вход — коммиты детей раньше родителей (`git log --topo-order`). Родитель, которого нет в
 /// списке (обрезан лимитом), — линия уходит вниз за последнюю строку. Дорожки не сдвигаются:
 /// линия коммита идёт по одной колонке, освободившиеся колонки занимают новые линии.
+///
+/// Строки `layout` вычисляются по запросу: в строке по отрезку на каждую дорожку, и в широкой
+/// истории (git/git: ~100 дорожек на 86 000 коммитов) хранение всех строк стоило ~145 МБ.
+/// Хранится состояние раскладки каждые `checkpointInterval` строк; строка — повтор раскладки
+/// от ближайшей точки (бюджет памяти, docs/budget.md).
 public struct CommitGraph: Equatable, Sendable {
-    public let rows: [GraphRow]
+    public let rows: Rows
     /// Наибольшая ширина строки — ширина колонки графа.
     public let maxWidth: Int
 
     public init(rows: [GraphRow]) {
-        self.rows = rows
+        self.rows = Rows(storage: .stored(rows))
         self.maxWidth = rows.reduce(0) { max($0, $1.width) }
     }
 
     public static func layout(_ commits: [Commit]) -> CommitGraph {
+        layout(commits, checkpointInterval: 64)
+    }
+
+    /// `checkpointInterval` — через сколько строк хранить состояние раскладки (для тестов).
+    public static func layout(_ commits: [Commit], checkpointInterval: Int) -> CommitGraph {
+        let interval = max(checkpointInterval, 1)
         var builder = Builder()
-        var rows: [GraphRow] = []
-        rows.reserveCapacity(commits.count)
-        for commit in commits {
-            rows.append(builder.add(commit))
+        var checkpoints: [Builder] = []
+        checkpoints.reserveCapacity(commits.count / interval + 1)
+        var maxWidth = 0
+        for (index, commit) in commits.enumerated() {
+            if index % interval == 0 { checkpoints.append(builder) }
+            maxWidth = max(maxWidth, builder.add(commit).width)
         }
-        return CommitGraph(rows: rows)
+        let replay = Replay(commits: commits, checkpoints: checkpoints, interval: interval)
+        return CommitGraph(rows: Rows(storage: .replayed(replay)), maxWidth: maxWidth)
+    }
+
+    private init(rows: Rows, maxWidth: Int) {
+        self.rows = rows
+        self.maxWidth = maxWidth
+    }
+
+    public static func == (lhs: CommitGraph, rhs: CommitGraph) -> Bool {
+        lhs.maxWidth == rhs.maxWidth && lhs.rows.elementsEqual(rhs.rows)
+    }
+
+    /// Строки графа; у `layout` — вычисляемые по запросу.
+    public struct Rows: RandomAccessCollection, Sendable {
+        enum Storage: Sendable {
+            case stored([GraphRow])
+            case replayed(Replay)
+        }
+
+        let storage: Storage
+
+        public var startIndex: Int { 0 }
+        public var endIndex: Int {
+            switch storage {
+            case .stored(let rows): rows.count
+            case .replayed(let replay): replay.commits.count
+            }
+        }
+
+        public subscript(position: Int) -> GraphRow {
+            switch storage {
+            case .stored(let rows): rows[position]
+            case .replayed(let replay): replay.row(at: position)
+            }
+        }
+    }
+
+    /// Коммиты (общий буфер с моделью лога) и состояния раскладки через `interval` строк.
+    struct Replay: Sendable {
+        let commits: [Commit]
+        let checkpoints: [Builder]
+        let interval: Int
+
+        func row(at index: Int) -> GraphRow {
+            precondition(commits.indices.contains(index), "row index out of range")
+            let first = index / interval * interval
+            var builder = checkpoints[index / interval]
+            for skipped in first..<index { _ = builder.add(commits[skipped]) }
+            return builder.add(commits[index])
+        }
     }
 
     /// Состояние раскладки между строками: какой коммит ждёт каждая дорожка.
-    private struct Builder {
+    struct Builder: Sendable {
         var lanes: [ObjectID?] = []
         var colors: [Int] = []
         var nextColor = 0
