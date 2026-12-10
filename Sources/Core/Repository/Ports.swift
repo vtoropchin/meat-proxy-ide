@@ -64,6 +64,11 @@ public protocol IndexWriting: Sendable {
 public protocol CommitWriting: Sendable {
     /// Коммит текущего индекса; хуки работают, если не `skipHooks`. Возвращает новый HEAD.
     func commit(message: String, options: CommitOptions) async throws -> ObjectID
+    /// Коммит выбранных изменений (панель коммита) мимо индекса пользователя: дерево
+    /// собирается во временном индексе от HEAD; в настоящем индексе после успеха меняются
+    /// только записи `changes.paths` (= новый HEAD), при ошибке индекс не меняется.
+    /// Возвращает новый HEAD. См. `CommitChangeSet`.
+    func commit(_ changes: CommitChangeSet, message: String, options: CommitOptions) async throws -> ObjectID
 }
 
 /// Обмен с remote. Аутентификация — окружением пользователя (credential helper, ssh-agent);
