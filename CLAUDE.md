@@ -22,7 +22,7 @@
 | `UI` | `Sources/UI` | окна, вью AppKit/SwiftUI | `Core`, AppKit, SwiftUI |
 | `MeatProxyIDE` | `Sources/MeatProxyIDE` | Main: composition root, точка входа | всё |
 
-Тесты: `Tests/CoreTests`, `Tests/GitTests`. Info.plist бандла — `Support/Info.plist`
+Тесты: `Tests/CoreTests`, `Tests/GitTests`, `Tests/UITests`. Info.plist бандла — `Support/Info.plist`
 (единственный источник имени и версии).
 
 ## Dependency Rule

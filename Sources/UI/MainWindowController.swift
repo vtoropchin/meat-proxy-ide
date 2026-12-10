@@ -15,6 +15,7 @@ public final class MainWindowController: NSWindowController {
         // Окно живёт столько же, сколько контроллер: ARC, а не AppKit release-on-close.
         window.isReleasedWhenClosed = false
         window.title = product.displayTitle
+        window.backgroundColor = .theme(.windowBackground)
         window.contentView = NSHostingView(rootView: EmptyRootView())
         window.center()
         super.init(window: window)
@@ -28,6 +29,6 @@ public final class MainWindowController: NSWindowController {
 
 struct EmptyRootView: View {
     var body: some View {
-        Color.clear.frame(minWidth: 600, minHeight: 400)
+        Color.theme(.panelBackground).frame(minWidth: 600, minHeight: 400)
     }
 }

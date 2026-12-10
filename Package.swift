@@ -21,5 +21,6 @@ let package = Package(
         .executableTarget(name: "MeatProxyIDE", dependencies: ["Core", "Git", "UI"]),
         .testTarget(name: "CoreTests", dependencies: ["Core"]),
         .testTarget(name: "GitTests", dependencies: ["Git", "Core"]),
+        .testTarget(name: "UITests", dependencies: ["UI", "Core"]),
     ]
 )
