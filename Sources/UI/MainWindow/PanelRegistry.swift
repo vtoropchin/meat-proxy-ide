@@ -10,11 +10,24 @@ public final class ProjectContext {
     public let repository: Repository
     /// Раскладка окна: панель может открыть другую панель (`layout.showPanel(.commit)`).
     public let layout: ProjectLayout
+    /// Наблюдатель файлов окна (FSEvents): обновляет `repository` и сообщает изменённые пути
+    /// (`watcher.changes()`); `nil`, если наблюдение не подключено.
+    public let watcher: WorkspaceWatcher?
+    /// Открытые в редакторе файлы и их сверка с диском; `nil` без наблюдения.
+    public let openFiles: OpenFilesMonitor?
+    /// Открыть файл в редакторе окна (дерево проекта, поиск, лог). Ставит редактор при
+    /// создании центральной области; по умолчанию ничего не делает.
+    public var openFile: @MainActor (RepoPath) -> Void = { _ in }
 
-    public init(project: ProjectLocation, repository: Repository, layout: ProjectLayout) {
+    public init(
+        project: ProjectLocation, repository: Repository, layout: ProjectLayout,
+        watcher: WorkspaceWatcher? = nil, openFiles: OpenFilesMonitor? = nil
+    ) {
         self.project = project
         self.repository = repository
         self.layout = layout
+        self.watcher = watcher
+        self.openFiles = openFiles
     }
 }
 

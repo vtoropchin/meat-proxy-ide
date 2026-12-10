@@ -2,19 +2,23 @@ import AppKit
 import Core
 import SwiftUI
 
-/// Зависимости окон проектов, собранные в Main: реестр панелей, хранилище раскладки
-/// и фабрика модели репозитория (git-адаптер в UI не виден).
+/// Зависимости окон проектов, собранные в Main: реестр панелей, хранилище раскладки,
+/// фабрика модели репозитория (git-адаптер в UI не виден) и наблюдение за файлами.
 public struct ProjectWindowEnvironment {
     public var panels: PanelRegistry
     public var layoutStore: any WindowLayoutStore
+    /// Наблюдение за файлами окна (FSEvents); `nil` — без автообновления.
+    public var fileWatching: (any FileWatchingFactory)?
     public var makeRepository: @MainActor (ProjectLocation) -> Repository
 
     public init(
         panels: PanelRegistry, layoutStore: any WindowLayoutStore,
+        fileWatching: (any FileWatchingFactory)? = nil,
         makeRepository: @escaping @MainActor (ProjectLocation) -> Repository
     ) {
         self.panels = panels
         self.layoutStore = layoutStore
+        self.fileWatching = fileWatching
         self.makeRepository = makeRepository
     }
 }
@@ -33,7 +37,11 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         self.project = project
         let registry = environment.panels
         let layout = ProjectLayout(project: project, panels: registry.panelIDsByZone, store: environment.layoutStore)
-        context = ProjectContext(project: project, repository: environment.makeRepository(project), layout: layout)
+        let repository = environment.makeRepository(project)
+        let openFiles = environment.fileWatching?.makeOpenFilesMonitor(root: repository.root)
+        let watcher = environment.fileWatching?.makeWatcher(repository: repository, openFiles: openFiles)
+        context = ProjectContext(
+            project: project, repository: repository, layout: layout, watcher: watcher, openFiles: openFiles)
 
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
@@ -58,6 +66,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         super.init(window: window)
         window.delegate = self
         refreshRepository()
+        startWatching()
     }
 
     @available(*, unavailable)
@@ -85,7 +94,8 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     // MARK: NSWindowDelegate
 
     public func windowDidBecomeKey(_ notification: Notification) {
-        // Пока нет наблюдателя FSEvents, состояние перечитывается при возврате к окну.
+        // Страховка к наблюдателю FSEvents: при возврате к окну состояние перечитывается
+        // (наблюдение могло не запуститься, а изменения игнорируемых путей не приходят).
         refreshRepository()
     }
 
@@ -105,7 +115,16 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     public func windowWillClose(_ notification: Notification) {
+        context.watcher?.stop()
         onClose()
+    }
+
+    /// Запуск наблюдения FSEvents: изменения на диске обновляют модель репозитория и панели.
+    /// Не запустилось (не прочиталась раскладка репозитория) — остаётся обновление при
+    /// возврате к окну.
+    private func startWatching() {
+        guard let watcher = context.watcher else { return }
+        Task { try? await watcher.start() }
     }
 
     private func refreshRepository() {
