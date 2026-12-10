@@ -1,18 +1,36 @@
 import AppKit
 import Core
+import Git
 import UI
 
-/// Main: composition root. Единственное место, где встречаются конкретные модули
-/// (UI и адаптеры вроде Git подключаются здесь, когда появятся их порты в Core).
+/// Main: composition root. Единственное место, где встречаются конкретные модули:
+/// git-адаптеры и хранилище подключаются к варианту использования `Workspace`, окна — из UI.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var mainWindowController: MainWindowController?
+    private var windowManager: WindowManager?
+    private var workspace: Workspace?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let controller = MainWindowController(product: Self.productInfo(from: .main))
-        controller.showWindow(nil)
-        mainWindowController = controller
+        let product = Self.productInfo(from: .main)
+        let windows = WindowManager(product: product)
+        // Окружение login-оболочки: PATH для хуков, LFS и credential helper при запуске из Dock.
+        let git = GitCLI(environment: .loginShell())
+        let workspace = Workspace(
+            locator: GitRepositoryLocator(cli: git),
+            cloner: GitRepositoryCloner(cli: git),
+            store: UserDefaultsWorkspaceStore(),
+            presenter: windows
+        )
+        windows.attach(workspace)
+        NSApp.mainMenu = MainMenu.make(product: product, windows: windows)
+        windowManager = windows
+        self.workspace = workspace
         NSApp.activate()
+        Task { await workspace.start() }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        workspace?.prepareForTermination()
     }
 
     /// Имя и версия берутся из Info.plist бандла — единственного источника версии.
@@ -21,6 +39,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let name = info["CFBundleName"] as? String ?? "MeatProxyIDE"
         let version = info["CFBundleShortVersionString"] as? String ?? "dev"
         return ProductInfo(name: name, version: version)
+    }
+
+    /// Щелчок по иконке в Dock без видимых окон возвращает Welcome.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag {
+            workspace?.showWelcome()
+        }
+        return true
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
