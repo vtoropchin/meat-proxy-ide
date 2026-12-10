@@ -64,6 +64,9 @@ enum AppCommands {
 
         // Поиск (Search Everywhere ⇧⇧, Find in Files ⌘⇧F):
         // registry.register(...)
+
+        // PR/MR (Git → Create Pull Request…):
+        registry.register(PullRequestComposition(hosting: dependencies.hosting).createCommand)
     }
 }
 

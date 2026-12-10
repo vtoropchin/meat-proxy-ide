@@ -22,6 +22,9 @@ public final class ProjectContext {
     public private(set) lazy var branches = BranchesModel(repository: repository)
     /// Вкладки редактора: панели открывают файлы через `editor.open(path, at:)`.
     public let editor: EditorSession
+    /// Показать PR/MR в приложении (после создания); ставит панель списка PR/MR,
+    /// по умолчанию ничего не делает.
+    public var openPullRequest: @MainActor (PullRequest) -> Void = { _ in }
 
     public init(
         project: ProjectLocation, repository: Repository, layout: ProjectLayout,

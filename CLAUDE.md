@@ -191,3 +191,21 @@ make clean      # удалить .build и build
   в слоте синхронизации `AppCommands`.
 - Тесты fetch/pull/push — только с локальным bare-remote во временной папке
   (`Tests/GitTests/BranchesIntegrationTests.swift`).
+
+## PR/MR: создание (модель Core, лист UI)
+
+Модель и порты — `Sources/Core/PullRequests`, клиенты API — `Sources/Hosting/PullRequests`,
+лист — `Sources/UI/PullRequests`, сборка и команда — `Sources/MeatProxyIDE/PullRequestComposition.swift`.
+
+- Модель Core `PullRequest` (номер, ветки, draft, состояние, `webURL`) общая для создания и списка.
+  Порты `HostedRepositoryReading` (ветка по умолчанию) и `PullRequestCreating` принимают
+  `HostingConnection`; реализация обоих — `HostingPullRequests` (GitHub REST `pulls`, GitLab
+  `merge_requests`; черновик GitLab — префикс `Draft:` в заголовке). Список PR/MR берёт
+  `PullRequestComposition.pullRequests` и разбор ответов `HostingPullRequests.gitHubPullRequest` /
+  `gitLabMergeRequest`.
+- `CreatePullRequestModel` (`@MainActor @Observable`): remote — remote upstream, иначе `origin`,
+  иначе первый; цель — ветка по умолчанию хостинга; заголовок/описание — из коммитов
+  `<remote>/<target>..HEAD`; push ветки (с upstream, если её нет на remote) — перед созданием,
+  через `Repository.push`. PR только внутри одного репозитория (не из форка).
+- После создания вызывается `ProjectContext.openPullRequest` (по умолчанию ничего не делает;
+  его ставит панель списка PR/MR). Команда «Create Pull Request…» — меню Git, `CommandID.createPullRequest`.
