@@ -1,0 +1,109 @@
+# Панели главного окна: API регистрации
+
+Окно проекта (`MainWindowController`) состоит из фиксированных зон вокруг редактора:
+
+```
+┌──┬────────┬───────────────┬────────┬──┐
+│ s│  left  │    editor     │  right │ s│   s — полосы инструментов (кнопки панелей)
+│ t│        ├───────────────┤        │ t│
+│ r│        │    bottom     │        │ r│
+├──┴────────┴───────────────┴────────┴──┤
+│ status bar: ветка, ↑ahead ↓behind     │
+└───────────────────────────────────────┘
+```
+
+Без docking/undock: зону панели задаёт регистрация. Видимость зон, их размеры и открытая панель
+каждой зоны сохраняются по проекту (`UserDefaults`, ключ `windowLayout:<путь>`) и
+восстанавливаются после перезапуска. Размер зоны записывается, когда пользователь отпускает
+разделитель; изменение размера окна раскладку не меняет: зоны временно ужимаются под окно
+(не ниже минимума, минимум окна считается по видимым зонам) и возвращаются к сохранённому размеру.
+
+## Где что лежит
+
+| Что | Где |
+|---|---|
+| Модель раскладки (`PanelZone`, `PanelID`, `WindowLayout`, `ProjectLayout`, порт `WindowLayoutStore`) | `Sources/Core/Layout` |
+| Реестр панелей, `PanelDescriptor`, `ProjectContext`, заглушки | `Sources/UI/MainWindow/PanelRegistry.swift` |
+| Раскладка окна (split view, полосы, статус-бар) | `Sources/UI/MainWindow` |
+| **Регистрация панелей приложения** | `Sources/MeatProxyIDE/ProjectPanels.swift` |
+| Хранилище раскладки | `Sources/MeatProxyIDE/UserDefaultsWindowLayoutStore.swift` |
+
+## Добавить или заменить панель
+
+1. Напишите вью панели в `Sources/UI/<Функция>/` и рядом — дескриптор:
+
+   ```swift
+   import Core
+   import SwiftUI
+
+   extension PanelDescriptor {
+       // Вычисляемое свойство: хранимое `static let` с замыканием Swift 6 не примет.
+       public static var terminalPanel: PanelDescriptor {
+           PanelDescriptor(
+               id: .terminal, title: "Terminal", zone: .bottom, order: 100, symbol: "apple.terminal"
+           ) { context in
+               TerminalView(project: context.project)   // SwiftUI-вью; для AppKit — init(..., makeView:)
+           }
+       }
+   }
+   ```
+
+2. В `Sources/MeatProxyIDE/ProjectPanels.swift` раскомментируйте **свой слот** (или добавьте
+   новый слот через пустую строку от соседних — так параллельные ветки не конфликтуют):
+
+   ```swift
+   // Терминал (снизу):
+   registry.register(.terminalPanel)
+   ```
+
+   Регистрация с ID стандартной панели (`.project`, `.commit`, `.terminal`, `.gitLog`, `.find`)
+   **заменяет заглушку**; новый ID добавляет панель. Чужие слоты не трогайте.
+
+Поля `PanelDescriptor`:
+
+- `id: PanelID` — устойчивый ключ; от него зависит сохранённая раскладка. Новая панель объявляет
+  свой ID рядом с кодом: `extension PanelID { static let problems: PanelID = "problems" }`.
+- `zone: PanelZone` — `.left`, `.bottom`, `.right`. Правая полоса появляется, только если в правой
+  зоне есть панели.
+- `order: Int` — порядок кнопок в зоне; стандартные панели идут шагом 100 (100, 200, 300).
+- `symbol` — имя SF Symbol для кнопки, `title` — заголовок зоны и подсказка кнопки.
+- `makeView(ProjectContext) -> NSView` — вызывается один раз на окно, при первом показе панели;
+  вью живёт до закрытия окна и сохраняет состояние при переключении панелей.
+
+`ProjectContext`, общий для всех панелей окна:
+
+- `project: ProjectLocation` — корень репозитория;
+- `repository: Repository` — модель репозитория окна (`@Observable`: status, refs, операции,
+  `reader` для диффа/лога/содержимого). Окно вызывает `refresh()` при открытии и при
+  возврате фокуса; наблюдатель FSEvents дополняет это своей задачей;
+- `layout: ProjectLayout` — раскладка; панель может открыть другую: `context.layout.showPanel(.commit)`.
+
+## Центральная область (редактор)
+
+Слот «Редактор» в `ProjectPanels.swift`:
+
+```swift
+registry.setEditorArea { context in NSHostingView(rootView: EditorAreaView(context: context)) }
+```
+
+Для цепочек есть немутирующие `registering([...])` и `withEditorArea { ... }`.
+
+## Команды окна (меню, keymap)
+
+`MainWindowController` (окно проекта): ключевое — `WindowManager.keyProjectWindow`,
+по проекту — `WindowManager.projectWindow(for:)`.
+
+| Метод | Поведение |
+|---|---|
+| `togglePanel(_ id: PanelID)` | как кнопка на полосе: открыть панель; если она уже открыта — спрятать зону |
+| `showPanel(_ id: PanelID)` | открыть панель и показать её зону (Alt+F12 и подобные «перейти к») |
+| `toggleZone(_ zone: PanelZone)` | показать/скрыть зону целиком |
+
+Неизвестный ID игнорируется. Те же методы есть у `ProjectLayout`.
+
+## Правила
+
+- Цвета — только токены темы (`Color.theme`, `NSColor.theme`); проверяет `scripts/check-architecture.sh`.
+- UI не импортирует `Git`: всё git-специфичное панель получает через `ProjectContext.repository`
+  (порты `Core`), а новые адаптеры подключаются в Main.
+- Состояние раскладки меняется только через `ProjectLayout`, не прямыми правками split view.

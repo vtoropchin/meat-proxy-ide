@@ -12,9 +12,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let product = Self.productInfo(from: .main)
-        let windows = WindowManager(product: product)
         // Окружение login-оболочки: PATH для хуков, LFS и credential helper при запуске из Dock.
         let git = GitCLI(environment: .loginShell())
+        let windows = WindowManager(
+            product: product,
+            projectEnvironment: ProjectWindowEnvironment(
+                panels: ProjectPanels.registry(),
+                layoutStore: UserDefaultsWindowLayoutStore(),
+                makeRepository: { project in
+                    let root = RepositoryRoot(path: project.path)
+                    return Repository(root: root, git: git.client(for: root))
+                }
+            )
+        )
         let workspace = Workspace(
             locator: GitRepositoryLocator(cli: git),
             cloner: GitRepositoryCloner(cli: git),

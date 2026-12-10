@@ -1,0 +1,154 @@
+import AppKit
+import Core
+import SwiftUI
+
+/// Всё, что панель окна проекта получает при создании своего вью.
+@MainActor
+public final class ProjectContext {
+    public let project: ProjectLocation
+    /// Модель репозитория окна: status, ссылки, операции. Общая для всех панелей окна.
+    public let repository: Repository
+    /// Раскладка окна: панель может открыть другую панель (`layout.showPanel(.commit)`).
+    public let layout: ProjectLayout
+
+    public init(project: ProjectLocation, repository: Repository, layout: ProjectLayout) {
+        self.project = project
+        self.repository = repository
+        self.layout = layout
+    }
+}
+
+/// Регистрация панели (tool window) в фиксированной зоне окна проекта.
+public struct PanelDescriptor: Identifiable {
+    public let id: PanelID
+    /// Заголовок в шапке зоны и подсказка кнопки на полосе инструментов.
+    public let title: String
+    public let zone: PanelZone
+    /// Порядок кнопок в зоне: меньше — выше (левее). Стандартные панели — шагом 100.
+    public let order: Int
+    /// Имя SF Symbol для кнопки на полосе инструментов.
+    public let symbol: String
+    /// Создаёт вью панели. Вызывается один раз на окно, при первом показе панели;
+    /// вью живёт, пока открыто окно, и сохраняет своё состояние при переключении панелей.
+    public let makeView: @MainActor (ProjectContext) -> NSView
+
+    public init(
+        id: PanelID, title: String, zone: PanelZone, order: Int, symbol: String,
+        makeView: @escaping @MainActor (ProjectContext) -> NSView
+    ) {
+        self.id = id
+        self.title = title
+        self.zone = zone
+        self.order = order
+        self.symbol = symbol
+        self.makeView = makeView
+    }
+
+    /// Панель на SwiftUI: вью оборачивается в `NSHostingView`.
+    public init<Content: View>(
+        id: PanelID, title: String, zone: PanelZone, order: Int, symbol: String,
+        content: @escaping @MainActor (ProjectContext) -> Content
+    ) {
+        self.init(id: id, title: title, zone: zone, order: order, symbol: symbol) { context in
+            NSHostingView(rootView: content(context))
+        }
+    }
+}
+
+/// Реестр панелей окна проекта и содержимого центральной области (редактора).
+///
+/// Собирается в Main и передаётся окнам. Расширение аддитивное: каждая функция регистрирует
+/// свою панель вызовом `register(_:)`; регистрация с уже занятым ID заменяет прежнюю — так
+/// настоящая панель вытесняет заглушку из `standard`, не трогая чужие регистрации.
+public struct PanelRegistry {
+    private var descriptors: [PanelID: PanelDescriptor] = [:]
+    /// Содержимое центра окна; по умолчанию — заглушка редактора.
+    public private(set) var makeEditorArea: @MainActor (ProjectContext) -> NSView = { _ in
+        NSHostingView(rootView: PlaceholderPanelView(title: "Editor", symbol: "doc.text"))
+    }
+
+    public init() {}
+
+    public mutating func register(_ descriptor: PanelDescriptor) {
+        descriptors[descriptor.id] = descriptor
+    }
+
+    /// Копия реестра с добавленными (или заменёнными по ID) панелями.
+    public func registering(_ panels: [PanelDescriptor]) -> PanelRegistry {
+        var copy = self
+        panels.forEach { copy.register($0) }
+        return copy
+    }
+
+    /// Заменить содержимое центральной области (задача редактора).
+    public mutating func setEditorArea(_ makeView: @escaping @MainActor (ProjectContext) -> NSView) {
+        makeEditorArea = makeView
+    }
+
+    /// Копия реестра с другим содержимым центральной области.
+    public func withEditorArea(_ makeView: @escaping @MainActor (ProjectContext) -> NSView) -> PanelRegistry {
+        var copy = self
+        copy.setEditorArea(makeView)
+        return copy
+    }
+
+    public func descriptor(for id: PanelID) -> PanelDescriptor? {
+        descriptors[id]
+    }
+
+    /// Панели зоны в порядке показа: по `order`, при равенстве — по ID.
+    public func panels(in zone: PanelZone) -> [PanelDescriptor] {
+        descriptors.values
+            .filter { $0.zone == zone }
+            .sorted { ($0.order, $0.id.rawValue) < ($1.order, $1.id.rawValue) }
+    }
+
+    /// ID панелей каждой зоны — вход модели раскладки `ProjectLayout`.
+    public var panelIDsByZone: [PanelZone: [PanelID]] {
+        Dictionary(uniqueKeysWithValues: PanelZone.allCases.map { zone in (zone, panels(in: zone).map(\.id)) })
+    }
+
+    /// Стандартный набор MVP: заглушки Project и Commit слева, Terminal, Git и Find снизу.
+    /// Задача каждой панели регистрирует настоящую панель с тем же ID.
+    public static var standard: PanelRegistry {
+        var registry = PanelRegistry()
+        registry.register(.placeholder(.project, "Project", .left, order: 100, symbol: "folder"))
+        registry.register(.placeholder(.commit, "Commit", .left, order: 200, symbol: "checkmark.circle"))
+        registry.register(.placeholder(.terminal, "Terminal", .bottom, order: 100, symbol: "apple.terminal"))
+        registry.register(.placeholder(.gitLog, "Git", .bottom, order: 200, symbol: "point.3.connected.trianglepath.dotted"))
+        registry.register(.placeholder(.find, "Find", .bottom, order: 300, symbol: "magnifyingglass"))
+        return registry
+    }
+}
+
+extension PanelDescriptor {
+    /// Заглушка панели, которая ещё не реализована.
+    public static func placeholder(
+        _ id: PanelID, _ title: String, _ zone: PanelZone, order: Int, symbol: String
+    ) -> PanelDescriptor {
+        PanelDescriptor(id: id, title: title, zone: zone, order: order, symbol: symbol) { _ in
+            PlaceholderPanelView(title: title, symbol: symbol)
+        }
+    }
+}
+
+/// Пустая панель: значок и название по центру.
+public struct PlaceholderPanelView: View {
+    let title: String
+    let symbol: String
+
+    public init(title: String, symbol: String) {
+        self.title = title
+        self.symbol = symbol
+    }
+
+    public var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: symbol).font(.system(size: 28, weight: .light))
+            Text(title).font(.system(size: 13))
+        }
+        .foregroundStyle(Color.theme(.textDisabled))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.theme(.panelBackground))
+    }
+}
