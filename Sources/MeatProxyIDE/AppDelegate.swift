@@ -9,6 +9,10 @@ import UI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var windowManager: WindowManager?
     private var workspace: Workspace?
+    private let hosting: HostingComposition = {
+        let environment = GitEnvironment.loginShell()
+        return HostingComposition(git: GitCLI(environment: environment), environment: environment)
+    }()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let product = Self.productInfo(from: .main)
@@ -23,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         windows.attach(workspace)
         NSApp.mainMenu = MainMenu.make(product: product, windows: windows)
+        hosting.installMenuItem()
         windowManager = windows
         self.workspace = workspace
         NSApp.activate()

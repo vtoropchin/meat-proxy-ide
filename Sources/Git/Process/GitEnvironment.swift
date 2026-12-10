@@ -27,6 +27,13 @@ public struct GitEnvironment: Sendable {
         return GitEnvironment(overrides: overrides) { await cache.environment() }
     }
 
+    /// Базовое окружение с `overrides`, без переменных git — для других CLI (gh, glab).
+    public func baseEnvironment() async -> [String: String] {
+        var environment = await base()
+        environment.merge(overrides) { _, new in new }
+        return environment
+    }
+
     /// Итоговое окружение команды git: базовое, затем переменные, делающие git
     /// неинтерактивным и предсказуемым для разбора, затем `overrides`.
     func resolved() async -> [String: String] {
