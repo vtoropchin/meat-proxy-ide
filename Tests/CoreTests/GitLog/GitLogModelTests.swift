@@ -81,6 +81,11 @@ private struct LogGit: GitClient {
     ]
 
     private func makeModel(limit: Int = 100) async -> (GitLogModel, LogGit) {
+        let (model, git, _) = await makeModelWithRepository(limit: limit)
+        return (model, git)
+    }
+
+    private func makeModelWithRepository(limit: Int = 100) async -> (GitLogModel, LogGit, Repository) {
         let git = LogGit()
         await git.state.set(history: ["--all": history, "refs/heads/feature": [history[2], history[3]]])
         await git.state.set(refs: [
@@ -90,7 +95,7 @@ private struct LogGit: GitClient {
         ])
         let repository = Repository(root: RepositoryRoot(path: "/r"), git: git)
         await repository.refresh()
-        return (GitLogModel(repository: repository, limit: limit), git)
+        return (GitLogModel(repository: repository, limit: limit), git, repository)
     }
 
     @Test func reloadReadsAllRefsInTopoOrderWithGraph() async {
@@ -207,7 +212,7 @@ private struct LogGit: GitClient {
     }
 
     @Test func refsChangeTriggersReloadOnlyWhenRefsDiffer() async {
-        let (model, git) = await makeModel()
+        let (model, git, repository) = await makeModelWithRepository()
         await model.reload()
         let reads = await git.state.queries.count
 
@@ -215,9 +220,49 @@ private struct LogGit: GitClient {
         #expect(await git.state.queries.count == reads, "ссылки те же — лог не перечитывается")
 
         await git.state.set(refs: [Ref(fullName: "refs/heads/main", kind: .localBranch, target: ObjectID("b"), isHead: true)])
-        await model.repository.refresh()
+        await repository.refresh()
         await model.refsChanged()
         #expect(await git.state.queries.count == reads + 1)
         #expect(model.refsByCommit[ObjectID("m")] == nil)
+    }
+
+    @Test func observedRefsChangeReloadsByItself() async {
+        let (model, git, repository) = await makeModelWithRepository()
+        await model.reload()
+        model.startObservingRefs()
+        let reads = await git.state.queries.count
+
+        await git.state.set(refs: [Ref(fullName: "refs/heads/main", kind: .localBranch, target: ObjectID("b"), isHead: true)])
+        await repository.refresh()
+        for _ in 0..<50 where await git.state.queries.count == reads { await Task.yield() }
+        await model.waitUntilLoaded()
+        #expect(await git.state.queries.count == reads + 1)
+        #expect(model.refsByCommit[ObjectID("b")]?.first?.shortName == "main")
+    }
+
+    @Test func deletedFilterBranchFallsBackToAllBranches() async {
+        let (model, git, repository) = await makeModelWithRepository()
+        model.filter.branch = "refs/heads/feature"
+        await model.waitUntilLoaded()
+
+        await git.state.set(refs: [Ref(fullName: "refs/heads/main", kind: .localBranch, target: ObjectID("m"), isHead: true)])
+        await repository.refresh()
+        await model.refsChanged()
+        #expect(model.filter.branch == nil)
+        #expect(await git.state.queries.last?.revisions == .all)
+        #expect(model.commits.count == 4)
+    }
+
+    @Test func supersededReloadDoesNotClearHistoryOrSelection() async {
+        let (model, _) = await makeModel()
+        await model.reload()
+        model.select(ObjectID("b"))
+        let first = model.startReload()
+        let second = model.startReload()
+        await first.value
+        #expect(model.commits.count == 4, "результат отменённой загрузки не применяется")
+        #expect(model.selection == ObjectID("b"))
+        await second.value
+        #expect(model.loadError == nil && model.selection == ObjectID("b"))
     }
 }

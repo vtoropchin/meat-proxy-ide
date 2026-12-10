@@ -76,7 +76,6 @@ public final class GitLogViewController: NSObject {
     let authorField = NSSearchField()
     let statusLabel = NSTextField(labelWithString: "")
     private let diffController: DiffViewerController
-    private var shownRefs: [Ref] = []
 
     private enum Column {
         static let subject = NSUserInterfaceItemIdentifier("subject")
@@ -95,12 +94,12 @@ public final class GitLogViewController: NSObject {
         super.init()
         container.wantsLayer = true
         container.controller = self
-        shownRefs = repository.refs
         buildViews()
         model.startReload()
+        model.startObservingRefs()
         trackHistory()
         trackStatus()
-        trackRefs()
+        trackBranches()
     }
 
     // MARK: - Вью
@@ -229,8 +228,12 @@ public final class GitLogViewController: NSObject {
 
     private func reloadTable() {
         tableView.reloadData()
+        // reloadData сохраняет номер выбранной строки, а не коммит: выбор ставится заново.
+        // Отфильтрованный коммит остаётся в деталях, но чужая строка не подсвечивается.
         if let selection = model.selection, let row = model.row(of: selection) {
             tableView.selectRowIndexes([row], byExtendingSelection: false)
+        } else {
+            tableView.deselectAll(nil)
         }
     }
 
@@ -257,18 +260,15 @@ public final class GitLogViewController: NSObject {
         return text
     }
 
-    /// Ссылки репозитория: меню веток и перечитывание лога после коммитов, checkout, fetch.
-    private func trackRefs() {
-        let refs = withObservationTracking {
-            model.repository.refs
+    /// Меню веток следует за ссылками репозитория и фильтром (лог перечитывает сама модель).
+    private func trackBranches() {
+        withObservationTracking {
+            _ = model.branches
+            _ = model.filter.branch
         } onChange: { [weak self] in
-            Task { @MainActor [weak self] in self?.trackRefs() }
+            Task { @MainActor [weak self] in self?.trackBranches() }
         }
-        if refs != shownRefs {
-            shownRefs = refs
-            rebuildBranchMenu()
-            Task { await model.refsChanged() }
-        }
+        rebuildBranchMenu()
     }
 
     private func rebuildBranchMenu() {
@@ -295,8 +295,10 @@ public final class GitLogViewController: NSObject {
     }
 
     @objc private func filterChanged(_ sender: NSSearchField) {
-        model.filter.text = textField.stringValue
-        model.filter.author = authorField.stringValue
+        var filter = model.filter
+        filter.text = textField.stringValue
+        filter.author = authorField.stringValue
+        model.filter = filter
     }
 
     private func showDiff(commit: ObjectID, path: RepoPath?) {
@@ -370,6 +372,8 @@ extension GitLogViewController: NSTableViewDataSource, NSTableViewDelegate, NSMe
 
     public func tableViewSelectionDidChange(_ notification: Notification) {
         let row = tableView.selectedRow
+        // Снятие подсветки при перестройке таблицы — не выбор пользователя.
+        if row < 0, let selection = model.selection, model.row(of: selection) == nil { return }
         let id = row >= 0 && row < model.visible.count ? model.commit(atRow: row).id : nil
         guard id != model.selection else { return }
         model.select(id)

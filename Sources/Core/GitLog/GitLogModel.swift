@@ -88,12 +88,18 @@ public final class GitLogModel {
         repository.refs.filter { $0.kind == .localBranch } + repository.refs.filter { $0.kind == .remoteBranch }
     }
 
-    @ObservationIgnored public let repository: Repository
+    /// Чтение диффа и содержимого для вьюера деталей.
+    public var reader: any RepositoryReading { repository.reader }
+
+    @ObservationIgnored private let repository: Repository
     @ObservationIgnored private let limit: Int
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var loading: Task<Void, Never>?
     @ObservationIgnored private var detailsGeneration = 0
-    @ObservationIgnored private var loadedRefs: [Ref]?
+    /// Ссылки, с которыми запрошена последняя загрузка (идущая или завершённая).
+    @ObservationIgnored private var requestedRefs: [Ref]?
+    @ObservationIgnored private var detailsTask: Task<Void, Never>?
+    @ObservationIgnored private var isObservingRefs = false
     @ObservationIgnored private var indexByID: [ObjectID: Int] = [:]
 
     public init(repository: Repository, limit: Int = GitLogModel.commitLimit) {
@@ -126,23 +132,24 @@ public final class GitLogModel {
     /// Начать перечитывание, не дожидаясь его (вью при создании); ждать — `waitUntilLoaded()`.
     @discardableResult
     public func startReload() -> Task<Void, Never> {
-        // Прежняя загрузка больше не нужна: отмена останавливает её git.
+        // Прежняя загрузка больше не нужна: отмена останавливает её git, а номер поколения,
+        // увеличенный здесь же, не даёт её результату (в том числе отмене) попасть в модель.
         loading?.cancel()
-        let task = Task { await load() }
+        generation += 1
+        let current = generation
+        let refs = repository.refs
+        requestedRefs = refs
+        let query = LogQuery(revisions: filter.revisions, maxCount: limit + 1, topoOrder: true)
+        isLoading = true
+        let task = Task { await load(query, refs: refs, generation: current) }
         loading = task
         return task
     }
 
-    private func load() async {
-        generation += 1
-        let current = generation
-        let refs = repository.refs
-        let query = LogQuery(revisions: filter.revisions, maxCount: limit + 1, topoOrder: true)
-        isLoading = true
+    private func load(_ query: LogQuery, refs: [Ref], generation current: Int) async {
         let result = await Self.load(query, limit: limit, reader: repository.reader)
-        guard current == generation else { return }
+        guard current == generation, let result else { return }
         isLoading = false
-        loadedRefs = refs
         switch result {
         case .success(let loaded):
             commits = loaded.commits
@@ -165,10 +172,36 @@ public final class GitLogModel {
         }
     }
 
+    /// Следить за ссылками репозитория: после коммита, checkout, fetch лог перечитывается сам.
+    public func startObservingRefs() {
+        guard !isObservingRefs else { return }
+        isObservingRefs = true
+        observeRefs()
+    }
+
+    private func observeRefs() {
+        withObservationTracking {
+            _ = repository.refs
+        } onChange: { [weak self] in
+            // onChange приходит до записи нового значения: читаем на следующем ходу.
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.observeRefs()
+                await self.refsChanged()
+            }
+        }
+    }
+
     /// Ссылки репозитория изменились (новый коммит, checkout, fetch): перечитать, если они
     /// отличаются от тех, с которыми лог читался.
     public func refsChanged() async {
-        guard loadedRefs != repository.refs else { return }
+        guard requestedRefs != repository.refs else { return }
+        // Ветки фильтра больше нет (удалена, prune): показывается вся история.
+        if let branch = filter.branch, !repository.refs.contains(where: { $0.fullName == branch }) {
+            filter.branch = nil
+            await waitUntilLoaded()
+            return
+        }
         await reload()
     }
 
@@ -176,6 +209,9 @@ public final class GitLogModel {
     public func select(_ id: ObjectID?) {
         detailsGeneration += 1
         let current = detailsGeneration
+        // Файлы прежнего коммита больше не нужны: отмена останавливает их git.
+        detailsTask?.cancel()
+        detailsTask = nil
         selection = id
         guard let id, let index = indexByID[id] else {
             details = nil
@@ -184,9 +220,9 @@ public final class GitLogModel {
         let commit = commits[index]
         details = CommitDetails(commit: commit)
         let reader = repository.reader
-        Task {
+        detailsTask = Task {
             let result = await Self.loadFiles(of: id, reader: reader)
-            guard current == self.detailsGeneration else { return }
+            guard current == self.detailsGeneration, let result else { return }
             switch result {
             case .success(let files): self.details?.files = files
             case .failure(let error): self.details?.filesError = error
@@ -194,11 +230,9 @@ public final class GitLogModel {
         }
     }
 
-    /// Ожидание чтения файлов выбранного коммита (для тестов).
+    /// Ожидание чтения файлов выбранного коммита.
     public func waitForDetails() async {
-        while let details, details.files == nil, details.filesError == nil {
-            await Task.yield()
-        }
+        await detailsTask?.value
     }
 
     /// Выполнить действие над коммитом. Ошибка остаётся в `actionError`.
@@ -242,7 +276,7 @@ public final class GitLogModel {
     @concurrent
     private nonisolated static func load(
         _ query: LogQuery, limit: Int, reader: any RepositoryReading
-    ) async -> Result<Loaded, GitError> {
+    ) async -> Result<Loaded, GitError>? {
         do {
             var commits = try await reader.log(query)
             let truncated = commits.count > limit
@@ -251,6 +285,8 @@ public final class GitLogModel {
             return .success(Loaded(commits: commits, graph: CommitGraph.layout(commits), truncated: truncated))
         } catch let error as GitError {
             return .failure(error)
+        } catch is CancellationError {
+            return nil
         } catch {
             return .failure(GitError(kind: .commandFailed, message: String(describing: error)))
         }
@@ -259,12 +295,14 @@ public final class GitLogModel {
     @concurrent
     private nonisolated static func loadFiles(
         of id: ObjectID, reader: any RepositoryReading
-    ) async -> Result<[CommitFile], GitError> {
+    ) async -> Result<[CommitFile], GitError>? {
         do {
             let diffs = try await reader.diff(.commit(id), paths: [], contextLines: 0)
             return .success(diffs.map { CommitFile(path: $0.path, oldPath: $0.newPath == nil || $0.oldPath == $0.newPath ? nil : $0.oldPath, change: $0.change) })
         } catch let error as GitError {
             return .failure(error)
+        } catch is CancellationError {
+            return nil
         } catch {
             return .failure(GitError(kind: .commandFailed, message: String(describing: error)))
         }

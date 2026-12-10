@@ -94,7 +94,7 @@ private struct HistoryGit: GitClient {
 
         #expect(panel.tableView.numberOfRows == 100)
         #expect(panel.model.graph.maxWidth == 2)
-        let mainRow = panel.model.row(of: panel.model.repository.refs[0].target) ?? -1
+        let mainRow = panel.model.row(of: panel.model.branches[0].target) ?? -1
         let row = panel.tableView.view(atColumn: 0, row: mainRow, makeIfNecessary: true)
         let graph = row?.subviews.compactMap { $0 as? GraphCellView }.first
         #expect(graph?.row != nil && graph?.isHidden == false)
@@ -126,6 +126,25 @@ private struct HistoryGit: GitClient {
         #expect(panel.model.selection == panel.model.commit(atRow: 3).id)
         await panel.model.waitForDetails()
         #expect(panel.model.details?.files?.map(\.path) == ["a.txt"])
+    }
+
+    @Test func filteredOutSelectionIsNotMovedToAnotherRow() async {
+        let (window, panel) = await makePanel(count: 30)
+        defer { window.close() }
+        let target = panel.model.commit(atRow: 1)
+        #expect(!target.subject.hasPrefix("Fix"))
+        panel.tableView.selectRowIndexes([1], byExtendingSelection: false)
+
+        panel.textField.stringValue = "fix bug"
+        panel.textField.sendAction(panel.textField.action, to: panel.textField.target)
+        await settle()
+        #expect(panel.tableView.selectedRow == -1, "выбранный коммит отфильтрован — строка не подсвечивается чужая")
+        #expect(panel.model.selection == target.id, "детали показывают прежний коммит")
+
+        panel.textField.stringValue = ""
+        panel.textField.sendAction(panel.textField.action, to: panel.textField.target)
+        await settle()
+        #expect(panel.tableView.selectedRow == 1, "фильтр снят — выбор вернулся на свою строку")
     }
 
     @Test func copyRevisionNumberPutsHashOnPasteboard() async {
