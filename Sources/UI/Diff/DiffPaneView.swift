@@ -1,6 +1,30 @@
 import AppKit
 import Core
 
+/// Диапазон строк по вертикальному диапазону: чистая функция, безопасная для NaN, бесконечности,
+/// нулевой высоты строки, отрицательных координат и пустого документа.
+nonisolated enum DiffRowRange {
+    /// Включительные границы строк `0..<count`, пересекающих `minY...maxY`; nil — рисовать нечего.
+    static func visibleRows(minY: CGFloat, maxY: CGFloat, rowHeight: CGFloat, count: Int) -> ClosedRange<Int>? {
+        guard count > 0, rowHeight.isFinite, rowHeight > 0, minY.isFinite, maxY.isFinite, maxY >= minY
+        else { return nil }
+        let top = floor(minY / rowHeight)
+        let bottom = ceil(maxY / rowHeight)
+        guard top.isFinite, bottom.isFinite, bottom >= 0, top <= Double(count - 1) else { return nil }
+        let first = Int(max(top, 0))
+        let last = Int(min(bottom, Double(count - 1)))
+        return first <= last ? first...last : nil
+    }
+
+    /// Строка под координатой `y`; nil — вне документа или некорректный ввод.
+    static func row(at y: CGFloat, rowHeight: CGFloat, count: Int) -> Int? {
+        guard count > 0, rowHeight.isFinite, rowHeight > 0, y.isFinite else { return nil }
+        let row = floor(y / rowHeight)
+        guard row >= 0, row < Double(count) else { return nil }
+        return Int(row)
+    }
+}
+
 /// Метрики моноширинного текста вьюера: высота строки и ширина символа.
 @MainActor
 struct DiffMetrics {
@@ -114,8 +138,7 @@ final class DiffPaneView: NSView {
 
     /// Строка под точкой (в координатах вью).
     func row(at y: CGFloat) -> Int? {
-        let row = Int(floor(y / metrics.rowHeight))
-        return lines.indices.contains(row) ? row : nil
+        DiffRowRange.row(at: y, rowHeight: metrics.rowHeight, count: lines.count)
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -125,15 +148,17 @@ final class DiffPaneView: NSView {
 
     override func draw(_ rect: NSRect) {
         // Рисуем только внутри своих границ: при снимке dirtyRect может их превышать.
+        // Вне границ (резиновая прокрутка выше верха) пересечение — CGRectNull с бесконечным origin.
         let dirtyRect = rect.intersection(bounds)
+        guard !dirtyRect.isNull else { return }
         colors.editorBackground.setFill()
         dirtyRect.fill()
-        guard !lines.isEmpty else { return }
-
         let rowHeight = metrics.rowHeight
-        let first = max(0, Int(floor(dirtyRect.minY / rowHeight)))
-        let last = min(lines.count - 1, Int(ceil(dirtyRect.maxY / rowHeight)))
-        guard first <= last else { return }
+        guard let visible = DiffRowRange.visibleRows(
+            minY: dirtyRect.minY, maxY: dirtyRect.maxY, rowHeight: rowHeight, count: lines.count)
+        else { return }
+        let first = visible.lowerBound
+        let last = visible.upperBound
 
         let paragraph = NSMutableParagraphStyle()
         paragraph.defaultTabInterval = metrics.charWidth * CGFloat(DiffMetrics.tabWidth)
