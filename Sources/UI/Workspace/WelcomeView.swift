@@ -31,6 +31,8 @@ struct WelcomeView: View {
             recentList
         }
         .frame(minWidth: 640, minHeight: 400)
+        .foregroundStyle(Color.theme(.textPrimary))
+        .background(Color.theme(.windowBackground))
         .sheet(isPresented: $model.isCloneSheetPresented) {
             CloneSheet(model: model)
         }
@@ -40,7 +42,7 @@ struct WelcomeView: View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(product.name).font(.title2.weight(.semibold))
-                Text(product.version).font(.caption).foregroundStyle(.secondary)
+                Text(product.version).font(.caption).foregroundStyle(Color.theme(.textSecondary))
             }
             VStack(alignment: .leading, spacing: 8) {
                 Button("Open…", systemImage: "folder", action: model.onOpen)
@@ -54,7 +56,7 @@ struct WelcomeView: View {
             if model.isCloning {
                 HStack(spacing: 6) {
                     ProgressView().controlSize(.small)
-                    Text("Cloning…").font(.caption).foregroundStyle(.secondary)
+                    Text("Cloning…").font(.caption).foregroundStyle(Color.theme(.textSecondary))
                 }
             }
         }
@@ -66,13 +68,13 @@ struct WelcomeView: View {
     private var recentList: some View {
         if model.recent.isEmpty {
             Text("No recent projects")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.theme(.textSecondary))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             List(model.recent, id: \.self, selection: $selection) { project in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(project.name).font(.body.weight(.medium))
-                    Text(project.path).font(.caption).foregroundStyle(.secondary)
+                    Text(project.path).font(.caption).foregroundStyle(Color.theme(.textSecondary))
                         .lineLimit(1).truncationMode(.middle)
                 }
                 .padding(.vertical, 2)

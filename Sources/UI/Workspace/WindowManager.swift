@@ -123,6 +123,7 @@ public final class WindowManager: NSObject, WorkspacePresenter {
         window.isReleasedWhenClosed = false
         window.isRestorable = false
         window.title = "Welcome to \(product.name)"
+        window.backgroundColor = .theme(.windowBackground)
         window.contentView = NSHostingView(rootView: WelcomeView(model: welcomeModel, product: product))
         window.center()
         return window

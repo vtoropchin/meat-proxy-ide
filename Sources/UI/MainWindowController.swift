@@ -25,6 +25,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         window.subtitle = project.path
         window.representedURL = URL(fileURLWithPath: project.path, isDirectory: true)
         window.tabbingMode = .disallowed
+        window.backgroundColor = .theme(.windowBackground)
         window.contentView = NSHostingView(rootView: EmptyRootView())
         window.center()
         // Размер и место окна запоминаются для каждого проекта отдельно.
@@ -45,6 +46,6 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
 
 struct EmptyRootView: View {
     var body: some View {
-        Color.clear.frame(minWidth: 600, minHeight: 400)
+        Color.theme(.panelBackground).frame(minWidth: 600, minHeight: 400)
     }
 }
