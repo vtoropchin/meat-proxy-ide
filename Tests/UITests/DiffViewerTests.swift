@@ -278,19 +278,29 @@ private struct FakeDiffReader: DiffReading {
     @Test func fiveThousandLineDiffOpensWithinBudget() throws {
         let diff = Self.bigDiff(count: 5_000)
         let (window, viewer) = makeViewer(size: NSSize(width: 1200, height: 800))
-        // Лучший из трёх прогонов: параллельные тесты нагружают машину, бюджет — про сам путь.
-        let clock = ContinuousClock()
-        var elapsed = Duration.seconds(10)
-        for _ in 0..<3 {
+        // Бюджет 100 мс: вторая половина AC «5k строк < 300 мс» (git + разбор + документ —
+        // 200 мс в GitTests). Меряется процессорное время главного потока, а не wall-clock:
+        // работа синхронная и однопоточная (wall ≈ CPU на свободной машине), а параллельные
+        // тесты `make test` растягивают wall-clock. Медиана из пяти замеров после прогрева.
+        var cpuSamples: [Duration] = []
+        var wallSamples: [Duration] = []
+        for run in 0..<6 {
             viewer.show(DiffDocument(diff: Self.small), selectionEnabled: true)
             render(viewer)
-            elapsed = min(elapsed, clock.measure {
+            let started = ContinuousClock.now
+            let cpu = Self.threadCPU {
                 let document = DiffDocument(diff: diff)
                 viewer.show(document, selectionEnabled: true)
                 render(viewer)
-            })
+            }
+            if run > 0 {
+                cpuSamples.append(cpu)
+                wallSamples.append(ContinuousClock.now - started)
+            }
         }
-        print("DIFF-PERF document+show+render 5k lines: \(elapsed)")
+        let elapsed = cpuSamples.sorted()[cpuSamples.count / 2]
+        let wall = wallSamples.sorted()[wallSamples.count / 2]
+        print("DIFF-PERF document+show+render 5k lines: cpu median \(elapsed), wall median \(wall)")
         #expect(viewer.document?.sideBySide.count ?? 0 >= 5_000)
         #expect(elapsed < .milliseconds(100))
 
@@ -303,6 +313,13 @@ private struct FakeDiffReader: DiffReading {
             viewer.layoutMode = .unified
             try snapshot(viewer, to: URL(fileURLWithPath: path).appendingPathComponent("diff-unified.png"))
         }
+    }
+
+    /// Процессорное время текущего потока на работу.
+    private static func threadCPU(_ work: () -> Void) -> Duration {
+        let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+        work()
+        return .nanoseconds(Int64(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start))
     }
 
     private func render(_ viewer: DiffViewerView) {
