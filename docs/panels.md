@@ -90,6 +90,8 @@ registry.setEditorArea { context in NSHostingView(rootView: EditorAreaView(conte
 
 ## Команды окна (меню, keymap)
 
+Команды меню и сочетания регистрируются в реестре команд — см. `docs/commands.md`.
+
 `MainWindowController` (окно проекта): ключевое — `WindowManager.keyProjectWindow`,
 по проекту — `WindowManager.projectWindow(for:)`.
 

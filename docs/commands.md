@@ -1,0 +1,100 @@
+# Команды, меню и keymap: API регистрации
+
+Главное меню строится из реестра команд; сочетания задаёт keymap JetBrains macOS. Команда
+(action в терминах JetBrains) — ID, название, место в меню и поведение. Сочетание отделено от
+команды: его по ID задаёт `Keymap`, как keymap JetBrains отделён от actions.
+
+## Где что лежит
+
+| Что | Где |
+|---|---|
+| Модель: `CommandID`, `Shortcut`/`KeyStroke`, `MenuID`/`MenuPlacement`, `CommandSpec`, `Keymap.jetBrainsMacOS`, `CommandCatalog` (меню, конфликты), `DoubleTapDetector` (⇧⇧) | `Sources/Core/Commands` |
+| `Command`, `CommandAction`, `CommandContext`, `CommandRegistry.standard` (команды MVP и заглушки) | `Sources/UI/Commands/CommandRegistry.swift` |
+| `CommandController`: главное меню, выполнение, доступность, монитор ⇧⇧ | `Sources/UI/Commands/CommandController.swift` |
+| **Регистрация команд приложения** | `Sources/MeatProxyIDE/AppCommands.swift` |
+
+## Добавить или заменить команду
+
+1. Рядом с кодом функции опишите команду. Новой команде — свой ID:
+
+   ```swift
+   import Core
+   import UI
+
+   extension CommandID {
+       static let blame: CommandID = "blame"
+   }
+
+   extension Command {
+       static func blame(_ open: @escaping @MainActor (MainWindowController) -> Void) -> Command {
+           .projectWindow(.blame, "Annotate with Git Blame", MenuPlacement(.git, group: 1, order: 300), perform: open)
+       }
+   }
+   ```
+
+   Конструкторы `Command`:
+
+   - `Command(id:title:menu:shortcut:isEnabled:perform:)` — своё действие; `isEnabled`
+     проверяется при открытии меню и перед выполнением по сочетанию;
+   - `.projectWindow(id, title, menu, isEnabled:perform:)` — команда ключевого окна проекта
+     (`MainWindowController`: `togglePanel`, `showPanel`, `context.repository`…), недоступна без него;
+   - `.toggleToolWindow(id, title, panel:order:)` — кнопка окна инструментов в меню View;
+   - `.responder(id, title, menu, selector)` — стандартное действие цепочки ответчиков AppKit;
+   - `.unavailable(id, title, menu)` — заглушка: пункт виден с сочетанием, но недоступен.
+
+2. В `Sources/MeatProxyIDE/AppCommands.swift` зарегистрируйте её в **своём слоте** (слоты
+   заранее объявлены для терминала, редактора, дерева, коммита, лога, diff, синхронизации и
+   поиска; новый слот — через пустую строку от соседних, так параллельные ветки не
+   конфликтуют). Объект композиции, нужный команде, добавьте полем в свой слот
+   `AppCommands.Dependencies` и передайте его в `AppDelegate`:
+
+   ```swift
+   // Коммит (⌘K, Rollback ⌥⌘Z):
+   registry.register([.commitDialog(...), .rollback(...)])
+   ```
+
+   Регистрация с ID стандартной команды **заменяет её** (так функция подключает заглушку);
+   новый ID добавляет команду. Замена молчаливая: две функции с одним ID вытеснят друг друга,
+   поэтому новый ID объявляйте с префиксом функции. Чужие слоты не трогайте.
+
+3. Сочетание: если для ID есть привязка в `Keymap.jetBrainsMacOS`, команда получает её
+   автоматически. Иначе передайте `shortcut:` в `Command(...)` или добавьте привязку в keymap.
+   Проверка `CommandCatalog.issues` (тест `standardCommandsHaveNoRegistrationIssues` для
+   стандартного набора; для собранного в Main реестра — запись в журнал при старте любой
+   сборки и остановка debug-сборки) ловит конфликт сочетаний, обычное нажатие у команды без
+   меню (в macOS его доставляет только меню) и несуществующую клавишу.
+
+## Место в меню
+
+`MenuPlacement(menu, group:, order:)`: стандартные меню идут в порядке
+App, File, Edit, View, Navigate, Git, Window, Help (пустые не показываются); своё меню
+`MenuID("Tools")` встаёт перед Window. Группы внутри меню разделяются разделителем
+(по возрастанию `group`), команды в группе — по `order`, затем по ID. Стандартные команды
+идут шагом 100; группа 9 — конец меню (Quit, Close Window, Hosting Accounts).
+`{app}` в названии заменяется названием продукта.
+
+## Команды и сочетания MVP
+
+| Команда | ID | Сочетание | Сейчас |
+|---|---|---|---|
+| Commit… | `commit` | ⌘K | открывает панель Commit |
+| Push… | `push` | ⇧⌘K | заглушка (задача синхронизации) |
+| Update Project… | `updateProject` | ⌘T | заглушка (задача синхронизации) |
+| Show Diff | `showDiff` | ⌘D | заглушка (задача diff) |
+| Rollback… | `rollback` | ⌥⌘Z | заглушка (задача коммита) |
+| Search Everywhere | `searchEverywhere` | ⇧⇧ | заглушка (задача поиска) |
+| Recent Files | `recentFiles` | ⌘E | заглушка (задача редактора/поиска) |
+| Find in Files… | `findInFiles` | ⇧⌘F | открывает панель Find |
+| Project / Commit / Find / Git / Terminal | `projectToolWindow`, `commitToolWindow`, `findToolWindow`, `gitToolWindow`, `terminalToolWindow` | ⌘1 / ⌘0 / ⌘3 / ⌘9 / ⌥F12 | открыть панель или спрятать её зону |
+| Open…, Clone Repository…, Welcome Screen | `openProject`, `cloneRepository`, `welcomeScreen` | ⌘O / — / — | окна рабочего пространства |
+| Undo, Redo, Cut, Copy, Paste, Select All, Close Window, Minimize, Hide, Quit | … | стандартные macOS | цепочка ответчиков |
+
+Отступления от JetBrains: ⌘O — Open (в JetBrains — Go to Class, его в MVP нет); ⌘W
+закрывает окно (вкладок редактора нет).
+
+## Двойное нажатие (⇧⇧)
+
+Меню macOS не умеет жест: пункт показывает его в названии («Search Everywhere  (⇧⇧)»),
+а срабатывание ловит локальный монитор клавиатуры `CommandController` через
+`DoubleTapDetector`: модификатор нажат один, без других клавиш, оба нажатия и пауза между
+ними — не дольше 0,4 с. Монитор включается, только если какой-то команде назначен жест.

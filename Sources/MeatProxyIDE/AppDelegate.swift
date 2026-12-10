@@ -9,6 +9,7 @@ import UI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var windowManager: WindowManager?
     private var workspace: Workspace?
+    private var commands: CommandController?
     private let hosting: HostingComposition = {
         let environment = GitEnvironment.loginShell()
         return HostingComposition(git: GitCLI(environment: environment), environment: environment)
@@ -36,8 +37,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             presenter: windows
         )
         windows.attach(workspace)
-        NSApp.mainMenu = MainMenu.make(product: product, windows: windows)
-        hosting.installMenuItem()
+        let commands = CommandController(
+            registry: AppCommands.registry(AppCommands.Dependencies(hosting: hosting)), keymap: .jetBrainsMacOS,
+            context: { [weak windows] in CommandContext(windows: windows, projectWindow: windows?.keyProjectWindow) })
+        commands.install(appName: product.name)
+        self.commands = commands
         windowManager = windows
         self.workspace = workspace
         NSApp.activate()
