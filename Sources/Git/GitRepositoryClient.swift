@@ -132,11 +132,7 @@ public struct GitRepositoryClient: GitClient {
     }
 
     public func applyToIndex(_ patch: IndexPatch) async throws {
-        var arguments = ["apply", "--cached", "--recount", "--whitespace=nowarn"]
-        if patch.reverse { arguments.append("--reverse") }
-        if patch.hasHunksWithoutContext { arguments.append("--unidiff-zero") }
-        arguments.append("-")
-        try await executor.run(arguments, stdin: patch.bytes)
+        try await executor.run(Self.applyArguments(for: patch), stdin: patch.bytes)
     }
 
     public func discardWorkingTreeChanges(_ paths: [RepoPath]) async throws {
@@ -147,12 +143,7 @@ public struct GitRepositoryClient: GitClient {
     // MARK: CommitWriting
 
     public func commit(message: String, options: CommitOptions) async throws -> ObjectID {
-        var arguments = ["commit", "--file=-"]
-        if options.amend { arguments.append("--amend") }
-        if options.signOff { arguments.append("--signoff") }
-        if options.allowEmpty { arguments.append("--allow-empty") }
-        if options.skipHooks { arguments.append("--no-verify") }
-        try await executor.run(arguments, stdin: Array(message.utf8))
+        try await executor.run(Self.commitArguments(options), stdin: Array(message.utf8))
         let head = try await executor.run(["rev-parse", "--verify", "HEAD"]).stdout.utf8String
         return ObjectID(head.trimmingCharacters(in: .whitespacesAndNewlines))
     }
@@ -268,7 +259,7 @@ public struct GitRepositoryClient: GitClient {
 
     // MARK: Внутреннее
 
-    private func hasHead() async throws -> Bool {
+    func hasHead() async throws -> Bool {
         let output = try await executor.run(["rev-parse", "--verify", "-q", "HEAD"], acceptedExitCodes: [0, 1])
         return output.exitCode == 0
     }
@@ -289,14 +280,15 @@ struct GitExecutor: Sendable {
     @discardableResult
     func run(
         _ arguments: [String], stdin: [UInt8]? = nil, acceptedExitCodes: Set<Int32> = [0],
-        literalPathspecs: Bool = true
+        literalPathspecs: Bool = true, environmentOverrides: [String: String] = [:]
     ) async throws -> ProcessOutput {
         let global = literalPathspecs ? Self.globalArguments : Self.globalArguments.filter { $0 != "--literal-pathspecs" }
         let output: ProcessOutput
         do {
             output = try await runner.run(
                 executable: executableURL, arguments: global + arguments,
-                currentDirectory: directory, environment: await environment.resolved(), stdin: stdin)
+                currentDirectory: directory,
+                environment: (await environment.resolved()).merging(environmentOverrides) { $1 }, stdin: stdin)
         } catch let failure as ProcessRunner.Failure {
             if case .launchFailed(let reason) = failure {
                 if FileManager.default.fileExists(atPath: directory.path) {

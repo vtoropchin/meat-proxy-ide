@@ -85,6 +85,14 @@ public final class Repository {
         try await mutate { try await $0.commit(message: message, options: options) }
     }
 
+    /// Коммит выбранных изменений без изменения индекса пользователя (панель коммита).
+    @discardableResult
+    public func commit(
+        _ changes: CommitChangeSet, message: String, options: CommitOptions = CommitOptions()
+    ) async throws -> ObjectID {
+        try await mutate { try await $0.commit(changes, message: message, options: options) }
+    }
+
     public func fetch(_ options: FetchOptions = FetchOptions()) async throws {
         try await mutate { try await $0.fetch(options) }
     }

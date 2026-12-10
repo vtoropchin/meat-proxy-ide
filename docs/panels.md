@@ -27,6 +27,7 @@
 | Раскладка окна (split view, полосы, статус-бар) | `Sources/UI/MainWindow` |
 | **Регистрация панелей приложения** | `Sources/MeatProxyIDE/ProjectPanels.swift` |
 | Хранилище раскладки | `Sources/MeatProxyIDE/UserDefaultsWindowLayoutStore.swift` |
+| Панель коммита: модель и вариант использования / вью | `Sources/Core/Commit` / `Sources/UI/Commit` |
 
 ## Добавить или заменить панель
 

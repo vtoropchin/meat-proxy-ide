@@ -51,7 +51,7 @@ enum AppCommands {
         // registry.register(...)
 
         // Коммит (⌘K, Rollback ⌥⌘Z):
-        // registry.register(...)
+        registry.register(commitCommands)
 
         // Git log (⌘9 уже переключает панель Git):
         // registry.register(...)
@@ -64,5 +64,27 @@ enum AppCommands {
 
         // Поиск (Search Everywhere ⇧⇧, Find in Files ⌘⇧F):
         // registry.register(...)
+    }
+}
+
+// Коммит: ⌘K и ⌥⌘K открывают панель коммита своего окна (`MainWindowController.showCommitPanel`
+// и `commitAndPush` из `UI.Commit`); ⌘K заменяет стандартную команду по тому же ID.
+extension CommandID {
+    static let commitAndPush: CommandID = "commitAndPush"
+}
+
+extension AppCommands {
+    fileprivate static var commitCommands: [Command] {
+        let hasCommitPanel: @MainActor (MainWindowController) -> Bool = { $0.context.layout.zone(of: .commit) != nil }
+        return [
+            .projectWindow(
+                .commit, "Commit…", MenuPlacement(.git, group: 0, order: 100),
+                isEnabled: hasCommitPanel, perform: { $0.showCommitPanel(nil) }),
+            Command(
+                id: .commitAndPush, title: "Commit and Push…", menu: MenuPlacement(.git, group: 0, order: 150),
+                shortcut: .stroke("k", [.command, .option]),
+                isEnabled: { $0.projectWindow.map(hasCommitPanel) ?? false },
+                perform: { $0.projectWindow?.commitAndPush(nil) }),
+        ]
     }
 }
