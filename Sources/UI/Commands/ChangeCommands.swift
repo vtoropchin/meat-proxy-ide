@@ -106,8 +106,9 @@ enum DiffWindowKind: Hashable {
 @MainActor
 final class ChangeDiffWindowController: NSWindowController, NSWindowDelegate {
     let viewer: DiffViewerController
-    let kind: DiffWindowKind
+    private let kind: DiffWindowKind
     private(set) weak var context: ProjectContext?
+    private weak var projectWindow: NSWindow?
     private let onClose: () -> Void
     private var projectWindowObserver: (any NSObjectProtocol)?
     /// Сохранённой рамки нет: первый показ — по центру, дальше рамка пользователя.
@@ -117,6 +118,7 @@ final class ChangeDiffWindowController: NSWindowController, NSWindowDelegate {
         viewer = DiffViewerController(reader: context.repository.reader)
         self.kind = kind
         self.context = context
+        self.projectWindow = projectWindow
         self.onClose = onClose
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
@@ -133,9 +135,6 @@ final class ChangeDiffWindowController: NSWindowController, NSWindowDelegate {
             window.setFrameAutosaveName(frameName)
         case .commit:
             needsCentering = false
-            if let screen = projectWindow?.screen ?? NSScreen.main {
-                window.setFrame(screen.visibleFrame, display: false)
-            }
         }
         super.init(window: window)
         window.delegate = self
@@ -156,12 +155,23 @@ final class ChangeDiffWindowController: NSWindowController, NSWindowDelegate {
     func show(_ source: DiffSource) {
         window?.title = Self.title(for: source)
         viewer.show(source)
+        placeOnProjectScreen()
         if needsCentering {
             window?.center()
             needsCentering = false
         }
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
+    }
+
+    /// Окно файла коммита: при открытии и после переезда окна проекта на другой экран —
+    /// на всю видимую область экрана окна проекта. Рамку, заданную пользователем на том же
+    /// экране, повторный показ не сбрасывает.
+    private func placeOnProjectScreen() {
+        guard kind == .commit, let window, let screen = projectWindow?.screen ?? NSScreen.main else { return }
+        if !window.isVisible || window.screen != screen {
+            window.setFrame(screen.visibleFrame, display: false)
+        }
     }
 
     static func title(for source: DiffSource) -> String {

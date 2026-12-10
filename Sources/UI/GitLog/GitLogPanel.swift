@@ -56,7 +56,12 @@ private final class GitLogContainerView: NSView {
         super.layout()
         if bounds.width > 0, let action = onFirstLayout {
             onFirstLayout = nil
-            action(bounds.width)
+            // После прохода раскладки: действие само раскладывает сплиты, а внутри layout()
+            // предка вложенная раскладка — рекурсия.
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                action(bounds.width)
+            }
         }
     }
 }
@@ -89,6 +94,7 @@ public final class GitLogViewController: NSObject {
     /// Ширина списка файлов (детали коммита), заданная пользователем разделителем.
     static let filesWidthKey = "gitLog.filesListWidth"
     static let minFilesWidth: CGFloat = 200
+    static let minDiffWidth: CGFloat = 200
 
     private enum Column {
         static let subject = NSUserInterfaceItemIdentifier("subject")
@@ -185,6 +191,8 @@ public final class GitLogViewController: NSObject {
         inner.setHoldingPriority(.defaultLow + 20, forSubviewAt: 0)
         inner.setHoldingPriority(.defaultLow + 10, forSubviewAt: 1)
         details.widthAnchor.constraint(greaterThanOrEqualToConstant: Self.minFilesWidth).isActive = true
+        // Дифф не схлопывается: сохранённая ширина списка не может отнять у него всё место.
+        diffController.view.widthAnchor.constraint(greaterThanOrEqualToConstant: Self.minDiffWidth).isActive = true
         NotificationCenter.default.addObserver(
             self, selector: #selector(splitViewDidResize(_:)), name: NSSplitView.didResizeSubviewsNotification,
             object: inner)
@@ -222,6 +230,8 @@ public final class GitLogViewController: NSObject {
         splitView.setPosition(tableWidth, ofDividerAt: 0)
         splitView.layoutSubtreeIfNeeded()
         detailsSplit.setPosition(filesWidth, ofDividerAt: 0)
+        // Раскладка сейчас: её уведомления о размерах приходят до того, как ширина начнёт
+        // сохраняться.
         detailsSplit.layoutSubtreeIfNeeded()
         didApplyInitialLayout = true
     }
@@ -233,7 +243,7 @@ public final class GitLogViewController: NSObject {
               let files = detailsSplit.arrangedSubviews.first
         else { return }
         let width = files.frame.width
-        guard width >= Self.minFilesWidth else { return }
+        guard width >= Self.minFilesWidth, defaults.double(forKey: Self.filesWidthKey) != Double(width) else { return }
         defaults.set(Double(width), forKey: Self.filesWidthKey)
     }
 

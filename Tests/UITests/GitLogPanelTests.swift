@@ -94,6 +94,7 @@ private final class NoLayoutStore: WindowLayoutStore {
         await controller.model.waitUntilLoaded()
         await settle()
         window.contentView?.layoutSubtreeIfNeeded()
+        await settle()  // начальные доли сплитов задаются после первой раскладки
         return (window, controller)
     }
 
