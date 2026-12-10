@@ -18,6 +18,8 @@ public final class ProjectContext {
     /// Открыть файл в редакторе окна (дерево проекта, поиск, лог). Ставит редактор при
     /// создании центральной области; по умолчанию ничего не делает.
     public var openFile: @MainActor (RepoPath) -> Void = { _ in }
+    /// Ветки и синхронизация с remote: попап статус-бара и команды Push/Update Project.
+    public private(set) lazy var branches = BranchesModel(repository: repository)
 
     public init(
         project: ProjectLocation, repository: Repository, layout: ProjectLayout,

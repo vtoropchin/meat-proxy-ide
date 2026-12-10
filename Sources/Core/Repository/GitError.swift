@@ -19,6 +19,8 @@ public struct GitError: Error, Equatable, Sendable, CustomStringConvertible {
         case nothingToCommit
         /// Локальные изменения мешают операции (checkout, merge, pull).
         case localChangesWouldBeOverwritten
+        /// Удаление неслитой ветки без `force`.
+        case branchNotFullyMerged
         /// Индекс занят другим процессом git (`index.lock`).
         case indexLocked
         /// Патч не применяется к индексу.

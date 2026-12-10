@@ -117,6 +117,10 @@ public final class Repository {
         try await mutate { try await $0.deleteBranch(name, force: force) }
     }
 
+    public func renameBranch(_ name: String, to newName: String) async throws {
+        try await mutate { try await $0.renameBranch(name, to: newName) }
+    }
+
     public func merge(_ revision: String, options: MergeOptions = MergeOptions()) async throws {
         try await mutate { try await $0.merge(revision, options: options) }
     }

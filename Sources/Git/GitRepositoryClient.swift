@@ -209,6 +209,10 @@ public struct GitRepositoryClient: GitClient {
         try await executor.run(["branch", force ? "-D" : "-d", "--end-of-options", name])
     }
 
+    public func renameBranch(_ name: String, to newName: String) async throws {
+        try await executor.run(["branch", "-m", "--end-of-options", name, newName])
+    }
+
     public func merge(_ revision: String, options: MergeOptions) async throws {
         var arguments = ["merge", "--no-edit"]
         switch options.fastForward {

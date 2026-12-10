@@ -59,8 +59,8 @@ enum AppCommands {
         // Diff (⌘D):
         // registry.register(...)
 
-        // Синхронизация (Push ⌘⇧K, Update Project ⌘T):
-        // registry.register(...)
+        // Синхронизация (Push ⌘⇧K, Update Project ⌘T, Fetch); попап веток — в статус-баре:
+        registry.register(Command.branchSyncCommands)
 
         // Поиск (Search Everywhere ⇧⇧, Find in Files ⌘⇧F):
         // registry.register(...)
