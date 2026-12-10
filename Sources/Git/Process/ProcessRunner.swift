@@ -10,12 +10,16 @@ struct ProcessOutput: Sendable {
 /// Запуск внешнего процесса с полным чтением stdout/stderr и отменой.
 ///
 /// Отмена задачи Swift посылает процессу SIGTERM (через 2 с — SIGKILL) и бросает
-/// `CancellationError`. После отмены ожидается только выход самого процесса: потомки
-/// (ssh, хуки), державшие пайпы, не задерживают возврат.
+/// `CancellationError`; команда, успевшая завершиться успешно, возвращает результат.
+/// Потомки (фоновые задачи хуков, ssh), держащие пайпы после выхода процесса, не задерживают
+/// возврат: после выхода EOF ждём не дольше `pipeDrainGrace`, после отмены — не ждём.
 struct ProcessRunner: Sendable {
     enum Failure: Error {
         case launchFailed(String)
     }
+
+    /// Сколько ждать EOF пайпов после выхода процесса.
+    static let pipeDrainGrace: DispatchTimeInterval = .milliseconds(500)
 
     func run(
         executable: URL, arguments: [String], currentDirectory: URL?,
@@ -32,7 +36,7 @@ struct ProcessRunner: Sendable {
         } onCancel: {
             execution.cancel()
         }
-        if execution.wasCancelled {
+        if execution.wasCancelled && output.exitCode != 0 {
             throw CancellationError()
         }
         return output
@@ -47,6 +51,7 @@ private final class Execution: @unchecked Sendable {
     private var terminated = false
     private var stdoutDone = false
     private var stderrDone = false
+    private var drainExpired = false
     private var stdout: [UInt8] = []
     private var stderr: [UInt8] = []
     private var exitCode: Int32 = 0
@@ -91,18 +96,20 @@ private final class Execution: @unchecked Sendable {
             return
         }
 
-        // Пайпы читаются до EOF в фоне, чтобы процесс не встал на заполненном буфере.
+        // Пайпы читаются в фоне порциями, чтобы процесс не встал на заполненном буфере,
+        // а прочитанное было доступно, даже если EOF не наступит.
         DispatchQueue.global(qos: .userInitiated).async { [self] in
-            let data = (try? outPipe.fileHandleForReading.readToEnd()) ?? Data()
-            finishStream(stdout: true, data: data)
+            drain(outPipe.fileHandleForReading, stdout: true)
         }
         DispatchQueue.global(qos: .userInitiated).async { [self] in
-            let data = (try? errPipe.fileHandleForReading.readToEnd()) ?? Data()
-            finishStream(stdout: false, data: data)
+            drain(errPipe.fileHandleForReading, stdout: false)
         }
         if let inPipe, let stdin {
+            let handle = inPipe.fileHandleForWriting
+            // Процесс может выйти, не дочитав stdin: запись должна дать EPIPE, а не SIGPIPE,
+            // который завершил бы приложение.
+            _ = fcntl(handle.fileDescriptor, F_SETNOSIGPIPE, 1)
             DispatchQueue.global(qos: .userInitiated).async {
-                let handle = inPipe.fileHandleForWriting
                 try? handle.write(contentsOf: Data(stdin))
                 try? handle.close()
             }
@@ -135,24 +142,29 @@ private final class Execution: @unchecked Sendable {
             self.exitCode = exitCode
         }
         resumeIfReady()
+        DispatchQueue.global().asyncAfter(deadline: .now() + ProcessRunner.pipeDrainGrace) { [self] in
+            lock.withLock { drainExpired = true }
+            resumeIfReady()
+        }
     }
 
-    private func finishStream(stdout isStdout: Bool, data: Data) {
-        lock.withLock {
-            if isStdout {
-                stdout = [UInt8](data)
-                stdoutDone = true
-            } else {
-                stderr = [UInt8](data)
-                stderrDone = true
+    private func drain(_ handle: FileHandle, stdout isStdout: Bool) {
+        while true {
+            let chunk = handle.availableData
+            if chunk.isEmpty { break }
+            lock.withLock {
+                if isStdout { stdout += chunk } else { stderr += chunk }
             }
+        }
+        lock.withLock {
+            if isStdout { stdoutDone = true } else { stderrDone = true }
         }
         resumeIfReady()
     }
 
     private func resumeIfReady() {
         let output: ProcessOutput? = lock.withLock {
-            guard terminated, (stdoutDone && stderrDone) || cancelled else { return nil }
+            guard terminated, (stdoutDone && stderrDone) || cancelled || drainExpired else { return nil }
             return ProcessOutput(exitCode: exitCode, stdout: stdout, stderr: stderr)
         }
         if let output { resume(with: .success(output)) }

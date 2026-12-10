@@ -61,6 +61,37 @@ import Testing
         #expect(patch.text.hasSuffix("@@ -1,4 +1,3 @@ top\n a\n-b\n B\n c\n"))
     }
 
+    @Test func lastLineWithoutNewlineMustNotBeFollowed() throws {
+        let file = FileDiff(
+            oldPath: "f", newPath: "f", change: .modified, oldMode: "100644", newMode: "100644",
+            hunks: [DiffHunk(oldStart: 1, oldCount: 1, newStart: 1, newCount: 1, lines: [
+                DiffLine(.removed, "old", missingNewline: true), DiffLine(.added, "new", missingNewline: true),
+            ])])
+        // Только добавление: "old" без перевода строки оказался бы перед "new".
+        #expect(throws: PatchBuilder.Failure.incompleteLastLine(hunk: 0)) {
+            _ = try PatchBuilder.patch(for: file, selecting: [DiffLineID(hunk: 0, line: 1)], direction: .stage)
+        }
+        // Обе строки — корректная замена последней строки.
+        let both = try #require(
+            try PatchBuilder.patch(for: file, selecting: PatchBuilder.changeLines(ofHunk: 0, in: file), direction: .stage))
+        #expect(both.text.hasSuffix("-old\n\\ No newline at end of file\n+new\n\\ No newline at end of file\n"))
+        // Снятие с индекса только удаления: "new" остаётся последней строкой.
+        #expect(try PatchBuilder.patch(for: file, selecting: [DiffLineID(hunk: 0, line: 0)], direction: .unstage) != nil)
+    }
+
+    @Test func marksHunksWithoutContext() throws {
+        let zero = FileDiff(
+            oldPath: "f", newPath: "f", change: .modified, oldMode: "100644", newMode: "100644",
+            hunks: [DiffHunk(oldStart: 5, oldCount: 0, newStart: 6, newCount: 1, lines: [DiffLine(.added, "x")])])
+        let patch = try #require(
+            try PatchBuilder.patch(for: zero, selecting: [DiffLineID(hunk: 0, line: 0)], direction: .stage))
+        #expect(patch.hasHunksWithoutContext)
+        #expect(patch.text.hasSuffix("@@ -5,0 +6 @@\n+x\n"))
+        let withContext = try #require(
+            try PatchBuilder.patch(for: diff, selecting: PatchBuilder.changeLines(ofHunk: 0, in: diff), direction: .stage))
+        #expect(!withContext.hasHunksWithoutContext)
+    }
+
     @Test func nothingSelectedGivesNoPatch() throws {
         #expect(try PatchBuilder.patch(for: diff, selecting: [], direction: .stage) == nil)
         // Контекстная строка — не изменение.

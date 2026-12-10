@@ -95,7 +95,7 @@ public struct GitRepositoryClient: GitClient {
         switch query.revisions {
         case .head: arguments.append("HEAD")
         case .all: arguments.append("--all")
-        case .revisions(let revisions): arguments += revisions
+        case .revisions(let revisions): arguments += ["--end-of-options"] + revisions
         }
         arguments += ["--"] + query.paths.map(\.rawValue)
         // До первого коммита истории нет; git log HEAD в этом случае завершается ошибкой.
@@ -134,6 +134,7 @@ public struct GitRepositoryClient: GitClient {
     public func applyToIndex(_ patch: IndexPatch) async throws {
         var arguments = ["apply", "--cached", "--recount", "--whitespace=nowarn"]
         if patch.reverse { arguments.append("--reverse") }
+        if patch.hasHunksWithoutContext { arguments.append("--unidiff-zero") }
         arguments.append("-")
         try await executor.run(arguments, stdin: patch.bytes)
     }
@@ -176,6 +177,8 @@ public struct GitRepositoryClient: GitClient {
         if let remote = options.remote {
             arguments += ["--", remote]
             if let branch = options.branch { arguments.append(branch) }
+        } else if options.branch != nil {
+            throw GitError(kind: .commandFailed, arguments: arguments, message: "pull: branch requires remote")
         }
         try await executor.run(arguments)
     }
@@ -188,6 +191,8 @@ public struct GitRepositoryClient: GitClient {
         if let remote = options.remote {
             arguments += ["--", remote]
             if let refspec = options.refspec { arguments.append(refspec) }
+        } else if options.refspec != nil {
+            throw GitError(kind: .commandFailed, arguments: arguments, message: "push: refspec requires remote")
         }
         try await executor.run(arguments)
     }
@@ -197,20 +202,20 @@ public struct GitRepositoryClient: GitClient {
     public func checkout(_ target: CheckoutTarget) async throws {
         switch target {
         case .branch(let name):
-            try await executor.run(["switch", name])
+            try await executor.run(["switch", "--end-of-options", name])
         case .newBranch(let name, let startPoint):
-            try await executor.run(["switch", "-c", name] + (startPoint.map { [$0] } ?? []))
+            try await executor.run(["switch", "-c", name, "--end-of-options"] + (startPoint.map { [$0] } ?? []))
         case .detached(let revision):
-            try await executor.run(["switch", "--detach", revision])
+            try await executor.run(["switch", "--detach", "--end-of-options", revision])
         }
     }
 
     public func createBranch(_ name: String, startPoint: String?) async throws {
-        try await executor.run(["branch", name] + (startPoint.map { [$0] } ?? []))
+        try await executor.run(["branch", "--end-of-options", name] + (startPoint.map { [$0] } ?? []))
     }
 
     public func deleteBranch(_ name: String, force: Bool) async throws {
-        try await executor.run(["branch", force ? "-D" : "-d", name])
+        try await executor.run(["branch", force ? "-D" : "-d", "--end-of-options", name])
     }
 
     public func merge(_ revision: String, options: MergeOptions) async throws {
@@ -220,12 +225,12 @@ public struct GitRepositoryClient: GitClient {
         case .noFastForward: arguments.append("--no-ff")
         case .fastForwardOnly: arguments.append("--ff-only")
         }
-        arguments.append(revision)
+        arguments += ["--end-of-options", revision]
         try await executor.run(arguments)
     }
 
     public func rebase(onto revision: String) async throws {
-        try await executor.run(["rebase", revision])
+        try await executor.run(["rebase", "--end-of-options", revision])
     }
 
     public func control(_ operation: InProgressOperation, _ action: OperationControl) async throws {

@@ -35,7 +35,7 @@ public struct PullOptions: Equatable, Sendable {
     }
 
     public var mode: Mode
-    /// Remote и ветка; `nil` — upstream текущей ветки.
+    /// Remote и ветка; `nil` — upstream текущей ветки. Ветка без remote — ошибка.
     public var remote: String?
     public var branch: String?
 
@@ -49,7 +49,7 @@ public struct PullOptions: Equatable, Sendable {
 public struct PushOptions: Equatable, Sendable {
     /// Remote; `nil` — по настройкам git (upstream текущей ветки).
     public var remote: String?
-    /// Refspec (`main`, `HEAD:refs/heads/feature`); `nil` — по настройкам git.
+    /// Refspec (`main`, `HEAD:refs/heads/feature`); `nil` — по настройкам git. Только вместе с `remote`.
     public var refspec: String?
     /// Задать upstream (`--set-upstream`).
     public var setUpstream: Bool

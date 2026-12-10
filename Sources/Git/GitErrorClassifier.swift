@@ -13,17 +13,20 @@ enum GitErrorClassifier {
         } else if has(
             "authentication failed", "could not read username", "could not read password",
             "permission denied (publickey", "terminal prompts disabled", "invalid username or password",
-            "access denied", "http basic: access denied", "returned error: 403", "returned error: 401")
+            "access denied", "http basic: access denied", "returned error: 403", "returned error: 401",
+            // GitHub/GitLab отвечают так на приватный репозиторий без доступа.
+            "repository not found")
         {
             kind = .authenticationFailed
         } else if has(
             "could not resolve host", "could not connect to server", "connection refused",
             "connection timed out", "network is unreachable", "failed to connect to",
-            "could not read from remote repository", "does not appear to be a git repository",
-            "repository not found")
+            "could not read from remote repository", "does not appear to be a git repository")
         {
             kind = .networkUnavailable
-        } else if has("[rejected]", "non-fast-forward", "fetch first", "failed to push some refs") {
+        } else if has("[remote rejected]") {
+            kind = .remoteRejected
+        } else if has("[rejected]", "non-fast-forward", "fetch first") {
             kind = .pushRejected
         } else if has("conflict (", "automatic merge failed", "could not apply", "fix conflicts and then",
             "you have unmerged paths", "needs merge")

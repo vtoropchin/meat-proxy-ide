@@ -3,17 +3,20 @@ import Observation
 /// Модель открытого репозитория — единый источник состояния для UI.
 ///
 /// Хранит снимок, который нужен всем панелям одновременно (status, ссылки, незавершённая
-/// операция), и обновляет его через порт `GitClient`. Изменяющие операции идут через модель:
-/// после каждой снимок перечитывается. Объёмные данные по запросу (дифф, лог, содержимое
-/// файлов) панели читают через `git` напрямую — это тоже порт Core, не процесс git.
+/// операция), и обновляет его через порт `GitClient`. Изменяющие операции идут только через
+/// модель: после каждой снимок перечитывается. Объёмные данные по запросу (дифф, лог,
+/// содержимое файлов, remote) панели читают через `reader` — срез портов только для чтения.
 ///
 /// Наблюдение — Observation (`@Observable`): SwiftUI-вью перерисовываются по изменённым свойствам.
 @MainActor
 @Observable
 public final class Repository {
     public let root: RepositoryRoot
-    /// Клиент git этого репозитория (для чтения диффа, лога, содержимого).
-    public let git: any GitClient
+    /// Чтение диффа, лога, содержимого, ссылок и remote. Записи здесь нет: запись идёт
+    /// методами модели, чтобы снимок обновился.
+    public var reader: any RepositoryReading { git }
+
+    @ObservationIgnored private let git: any GitClient
 
     /// Последний прочитанный status; `nil` до первого обновления.
     public private(set) var status: WorkingTreeStatus?
@@ -139,7 +142,7 @@ public final class Repository {
         var operation: InProgressOperation
     }
 
-    private nonisolated static func load(_ git: any GitClient) async -> Result<Snapshot, GitError> {
+    private nonisolated static func load(_ git: any GitClient) async -> Result<Snapshot, GitError>? {
         do {
             async let status = git.status()
             async let refs = git.refs()
@@ -147,13 +150,17 @@ public final class Repository {
             return .success(Snapshot(status: try await status, refs: try await refs, operation: try await operation))
         } catch let error as GitError {
             return .failure(error)
+        } catch is CancellationError {
+            return nil
         } catch {
             return .failure(GitError(kind: .commandFailed, message: String(describing: error)))
         }
     }
 
-    private func apply(_ result: Result<Snapshot, GitError>) {
+    private func apply(_ result: Result<Snapshot, GitError>?) {
         switch result {
+        case nil:
+            break
         case .success(let snapshot):
             if status != snapshot.status { status = snapshot.status }
             if refs != snapshot.refs { refs = snapshot.refs }

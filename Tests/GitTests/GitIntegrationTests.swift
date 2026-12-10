@@ -132,6 +132,39 @@ import Testing
             == afterUnstage.joined(separator: "\n") + "\n")
     }
 
+    @Test func partialStageWithZeroContextDiff() async throws {
+        let repo = try TestRepository()
+        let original = (1...10).map { "line \($0)" }
+        try repo.write("f.txt", original.joined(separator: "\n") + "\n")
+        try repo.commitAll("initial")
+        var changed = original
+        changed[2] = "three"
+        changed[6] = "seven"
+        try repo.write("f.txt", changed.joined(separator: "\n") + "\n")
+
+        let diff = try #require(try await repo.client.diff(.workingTree, paths: ["f.txt"], contextLines: 0).first)
+        #expect(diff.hunks.count == 2)
+        let patch = try #require(
+            try PatchBuilder.patch(for: diff, selecting: PatchBuilder.changeLines(ofHunk: 1, in: diff), direction: .stage))
+        try await repo.client.applyToIndex(patch)
+        var expected = original
+        expected[6] = "seven"
+        #expect(try await repo.client.content(of: "f.txt", at: .index).utf8String == expected.joined(separator: "\n") + "\n")
+    }
+
+    @Test func revisionsAreNotParsedAsOptions() async throws {
+        let repo = try TestRepository()
+        try repo.write("a.txt", "a\n")
+        try repo.commitAll("initial")
+        let target = repo.url.appendingPathComponent("injected.txt")
+        await #expect(throws: GitError.self) {
+            _ = try await repo.client.log(LogQuery(revisions: .revisions(["--output=\(target.path)"])))
+        }
+        #expect(!FileManager.default.fileExists(atPath: target.path))
+        await #expect(throws: GitError.self) { try await repo.client.push(PushOptions(refspec: "main")) }
+        await #expect(throws: GitError.self) { try await repo.client.pull(PullOptions(branch: "main")) }
+    }
+
     @Test func stageUnstageDiscardAndCommit() async throws {
         let repo = try TestRepository()
         try repo.write("first.txt", "1\n")
@@ -322,6 +355,27 @@ import Testing
         task.cancel()
         await #expect(throws: CancellationError.self) { _ = try await task.value }
         #expect(ContinuousClock.now - started < .seconds(5))
+    }
+
+    @Test func returnsSoonAfterExitEvenIfBackgroundChildHoldsPipe() async throws {
+        // Как post-commit хук, запустивший фоновую задачу: оболочка выходит сразу.
+        let started = ContinuousClock.now
+        let output = try await ProcessRunner().run(
+            executable: URL(fileURLWithPath: "/bin/sh"), arguments: ["-c", "echo done; sleep 5 & exit 0"],
+            currentDirectory: nil, environment: [:])
+        #expect(output.exitCode == 0)
+        #expect(output.stdout.utf8String == "done\n")
+        #expect(ContinuousClock.now - started < .seconds(3))
+    }
+
+    @Test func stdinToExitedProcessDoesNotRaiseSigpipe() async throws {
+        // Процесс не читает stdin и выходит: запись в закрытый пайп не должна убить тестовый процесс.
+        for _ in 0..<5 {
+            let output = try await ProcessRunner().run(
+                executable: URL(fileURLWithPath: "/usr/bin/true"), arguments: [], currentDirectory: nil,
+                environment: [:], stdin: Array(repeating: 0x61, count: 4_000_000))
+            #expect(output.exitCode == 0)
+        }
     }
 
     @Test func passesStdinAndCollectsLargeOutput() async throws {

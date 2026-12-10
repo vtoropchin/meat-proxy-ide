@@ -31,12 +31,20 @@ public protocol DiffReading: Sendable {
     func content(of path: RepoPath, at version: FileVersion) async throws -> [UInt8]
 }
 
-/// Чтение истории, ссылок и remote.
+/// Чтение истории.
 public protocol HistoryReading: Sendable {
     /// Коммиты с родителями; порядок — как в `git log` (с `topoOrder` — топологический).
     func log(_ query: LogQuery) async throws -> [Commit]
+}
+
+/// Чтение ссылок.
+public protocol RefReading: Sendable {
     /// Локальные и remote-ветки, теги.
     func refs() async throws -> [Ref]
+}
+
+/// Чтение remote (хостинг определяется по их адресам).
+public protocol RemoteReading: Sendable {
     func remotes() async throws -> [Remote]
 }
 
@@ -80,9 +88,12 @@ public protocol BranchOperating: Sendable {
     func control(_ operation: InProgressOperation, _ action: OperationControl) async throws
 }
 
+/// Чтение без изменения репозитория — то, что панели берут у `Repository.reader`.
+public typealias RepositoryReading = RepositoryStatusReading & DiffReading & HistoryReading & RefReading
+    & RemoteReading
+
 /// Полный клиент git одного репозитория.
-public typealias GitClient = RepositoryStatusReading & DiffReading & HistoryReading & IndexWriting
-    & CommitWriting & RemoteSyncing & BranchOperating
+public typealias GitClient = RepositoryReading & IndexWriting & CommitWriting & RemoteSyncing & BranchOperating
 
 /// Поиск репозитория и создание клиента для него.
 public protocol RepositoryLocating: Sendable {

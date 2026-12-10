@@ -233,6 +233,8 @@ private func bytes(_ text: String) -> [UInt8] { Array(text.utf8) }
         ("git@github.com: Permission denied (publickey).", .authenticationFailed),
         ("fatal: unable to access 'https://x/': Could not resolve host: x", .networkUnavailable),
         (" ! [rejected]        main -> main (fetch first)", .pushRejected),
+        (" ! [remote rejected] main -> main (pre-receive hook declined)\nerror: failed to push some refs", .remoteRejected),
+        ("remote: Repository not found.\nfatal: repository 'https://github.com/me/private.git/' not found", .authenticationFailed),
         ("CONFLICT (content): Merge conflict in a.txt\nAutomatic merge failed", .conflicts),
         ("nothing to commit, working tree clean", .nothingToCommit),
         ("error: Your local changes to the following files would be overwritten by checkout:", .localChangesWouldBeOverwritten),

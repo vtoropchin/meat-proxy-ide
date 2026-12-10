@@ -11,6 +11,8 @@ public struct GitError: Error, Equatable, Sendable, CustomStringConvertible {
         case networkUnavailable
         /// Push отклонён: на remote есть коммиты, которых нет локально.
         case pushRejected
+        /// Push отклонён сервером (защищённая ветка, pre-receive хук): pull не поможет.
+        case remoteRejected
         /// Операция остановилась на конфликтах слияния.
         case conflicts
         /// Нечего коммитить.

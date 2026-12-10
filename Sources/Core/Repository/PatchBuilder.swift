@@ -3,10 +3,14 @@ public struct IndexPatch: Equatable, Sendable {
     public var bytes: [UInt8]
     /// Применять в обратную сторону (`--reverse`): так снимаются изменения с индекса.
     public var reverse: Bool
+    /// Есть чанки без строк контекста (дифф прочитан с `contextLines: 0`): адаптер
+    /// должен разрешить их явно (`git apply --unidiff-zero`).
+    public var hasHunksWithoutContext: Bool
 
-    public init(bytes: [UInt8], reverse: Bool) {
+    public init(bytes: [UInt8], reverse: Bool, hasHunksWithoutContext: Bool = false) {
         self.bytes = bytes
         self.reverse = reverse
+        self.hasHunksWithoutContext = hasHunksWithoutContext
     }
 
     public var text: String { String(decoding: bytes, as: UTF8.self) }
@@ -43,6 +47,9 @@ public enum PatchBuilder {
         case unsupported(FileDiff.Change, isBinary: Bool)
         /// Выбрана строка, которой нет в диффе.
         case unknownLine(DiffLineID)
+        /// Последняя строка файла без перевода строки осталась бы перед другими строками:
+        /// выберите в этом чанке и удаление, и добавление последней строки.
+        case incompleteLastLine(hunk: Int)
     }
 
     /// Патч из выбранных строк-изменений; контекстные строки в `selection` игнорируются.
@@ -62,6 +69,7 @@ public enum PatchBuilder {
         }
 
         var body: [UInt8] = []
+        var hasHunksWithoutContext = false
         // Сдвиг стороны, которая меняется при применении, от уже выведенных чанков.
         var delta = 0
         for (hunkIndex, hunk) in diff.hunks.enumerated() {
@@ -85,10 +93,17 @@ public enum PatchBuilder {
                 }
             }
             guard hasChange else { continue }
+            // Строка без `\n` в конце файла может быть только последней в своей стороне.
+            for (position, entry) in lines.enumerated() where entry.line.missingNewline && entry.prefix == space {
+                if lines[(position + 1)...].contains(where: { $0.prefix != minus }) {
+                    throw Failure.incompleteLastLine(hunk: hunkIndex)
+                }
+            }
 
             let removed = lines.count { $0.prefix == minus }
             let added = lines.count { $0.prefix == plus }
             let context = lines.count - removed - added
+            if context == 0 { hasHunksWithoutContext = true }
             let oldCount = context + removed
             let newCount = context + added
             let oldStart: Int
@@ -127,7 +142,8 @@ public enum PatchBuilder {
         var header = Array("diff --git ".utf8) + a + [space] + b + [newline]
         header += Array("--- ".utf8) + a + [newline]
         header += Array("+++ ".utf8) + b + [newline]
-        return IndexPatch(bytes: header + body, reverse: direction == .unstage)
+        return IndexPatch(
+            bytes: header + body, reverse: direction == .unstage, hasHunksWithoutContext: hasHunksWithoutContext)
     }
 
     /// Все строки-изменения чанка (выбор чанка целиком).
