@@ -1,0 +1,267 @@
+import AppKit
+import Core
+import SwiftUI
+
+extension PanelID {
+    /// Панель конфликтов merge/rebase (нижняя зона).
+    public static let conflicts: PanelID = "conflicts"
+}
+
+extension PanelDescriptor {
+    /// Конфликты незавершённой операции. `agentCommand` — команда агента для «Ask Agent ▸ Run
+    /// in Terminal» (например `claude`), читается при каждом запуске (настройка Main).
+    public static func conflictsPanel(agentCommand: @escaping @MainActor () -> String) -> PanelDescriptor {
+        PanelDescriptor(
+            id: .conflicts, title: "Conflicts", zone: .bottom, order: 250, symbol: "exclamationmark.triangle"
+        ) { context in
+            ConflictsPanelView(context: context, agentCommand: agentCommand)
+        }
+    }
+}
+
+/// Панель конфликтов: SwiftUI-содержимое и связь с окном (буфер обмена, терминал, редактор).
+@MainActor
+public final class ConflictsPanelView: NSView {
+    let model: ConflictsModel
+    private let context: ProjectContext
+    private let agentCommand: @MainActor () -> String
+    /// Сообщение панели о действиях «Ask Agent» (у модели — о git-операциях).
+    let agentNotice = AgentNotice()
+    /// Буфер обмена; в тестах — свой, чтобы не трогать общий.
+    var pasteboard: NSPasteboard = .general
+
+    public init(context: ProjectContext, agentCommand: @escaping @MainActor () -> String) {
+        self.context = context
+        self.agentCommand = agentCommand
+        model = ConflictsModel(repository: context.repository)
+        super.init(frame: NSRect(x: 0, y: 0, width: 600, height: 240))
+        let host = NSHostingView(
+            rootView: ConflictsView(
+                model: model, notice: agentNotice,
+                actions: ConflictsViewActions(
+                    copyPrompt: { [weak self] in self?.copyPrompt() },
+                    runAgent: { [weak self] in self?.runAgentInTerminal() },
+                    openFile: { [weak self] path in self?.context.openFile(path) },
+                    agentTitle: { [weak self] in self.map { "Run \"\($0.agentName)\" in Terminal" } ?? "Run in Terminal" })))
+        host.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(host)
+        NSLayoutConstraint.activate([
+            host.leadingAnchor.constraint(equalTo: leadingAnchor),
+            host.trailingAnchor.constraint(equalTo: trailingAnchor),
+            host.topAnchor.constraint(equalTo: topAnchor),
+            host.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    private var agentName: String {
+        let command = agentCommand().trimmingCharacters(in: .whitespaces)
+        return command.isEmpty ? "claude" : command
+    }
+
+    /// Скопировать промпт агенту в буфер обмена.
+    func copyPrompt() {
+        pasteboard.clearContents()
+        pasteboard.setString(model.agentPrompt, forType: .string)
+        agentNotice.text = "Prompt copied. Paste it into your agent."
+    }
+
+    /// Открыть панель Terminal и запустить агента с промптом в новой вкладке. Терминала нет —
+    /// промпт копируется в буфер.
+    func runAgentInTerminal() {
+        let line = ConflictAgentPrompt.shellCommand(agent: agentName, prompt: model.agentPrompt)
+        guard context.layout.zone(of: .terminal) != nil else {
+            copyPrompt()
+            agentNotice.text = "No terminal panel: the prompt is copied instead."
+            return
+        }
+        // Терминал в той же нижней зоне вытеснит эту панель из окна: окно запоминается до показа.
+        let window = window
+        context.layout.showPanel(.terminal)
+        // Панель терминала добавляется в окно при обновлении раскладки — после него.
+        DispatchQueue.main.async { [weak self, weak window] in
+            guard let self else { return }
+            guard let terminal = window?.contentView.flatMap(TerminalPanelView.find(in:)) else {
+                self.copyPrompt()
+                self.agentNotice.text = "The terminal is not available: the prompt is copied instead."
+                return
+            }
+            terminal.run(line)
+            terminal.focusTerminal()
+            self.agentNotice.text = "Started \(self.agentName) in the terminal."
+        }
+    }
+}
+
+/// Сообщение панели о действиях с агентом.
+@MainActor
+@Observable
+final class AgentNotice {
+    var text: String?
+}
+
+/// Действия, которым нужно окно, а не модель.
+struct ConflictsViewActions {
+    let copyPrompt: @MainActor () -> Void
+    let runAgent: @MainActor () -> Void
+    let openFile: @MainActor (RepoPath) -> Void
+    let agentTitle: @MainActor () -> String
+}
+
+/// Содержимое панели: заголовок операции, кнопки разрешения, список файлов, Continue/Skip/Abort.
+struct ConflictsView: View {
+    @Bindable var model: ConflictsModel
+    let notice: AgentNotice
+    let actions: ConflictsViewActions
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if model.operation == .none {
+                emptyState
+            } else {
+                header
+                toolbar
+                fileList
+                footer
+            }
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color.theme(.panelBackground))
+        .task(id: model.repository.revision) { await model.refreshDetails() }
+        .alert(model.failure?.title ?? "", isPresented: failurePresented, presenting: model.failure) { _ in
+            Button("OK") { model.dismissFailure() }
+        } message: { failure in
+            Text(failure.details.isEmpty ? failure.explanation : "\(failure.explanation)\n\n\(failure.details)")
+        }
+    }
+
+    private var failurePresented: Binding<Bool> {
+        Binding(get: { model.failure != nil }, set: { if !$0 { model.dismissFailure() } })
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 6) {
+            Image(systemName: "checkmark.circle")
+                .font(.system(size: 22))
+                .foregroundStyle(Color.theme(.textSecondary))
+            Text("No merge or rebase in progress")
+                .foregroundStyle(Color.theme(.textSecondary))
+            if let notice = model.notice {
+                Text(notice).font(.system(size: 11)).foregroundStyle(Color.theme(.textSecondary))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(model.headline)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Color.theme(.textPrimary))
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Text(statusLine)
+                .font(.system(size: 11))
+                .foregroundStyle(Color.theme(.textSecondary))
+                .lineLimit(2)
+        }
+    }
+
+    private var statusLine: String {
+        if let activity = model.activity { return activity }
+        if let text = notice.text { return text }
+        if let notice = model.notice { return notice }
+        let count = model.files.count
+        if count == 0 { return "All conflicts are resolved. Continue the operation or abort it." }
+        return count == 1 ? "1 conflicted file" : "\(count) conflicted files"
+    }
+
+    private var toolbar: some View {
+        HStack(spacing: 6) {
+            Button("Accept Yours") { Task { await model.accept(.yours) } }
+                .help(sideHelp(.yours))
+                .disabled(!model.canResolveSelection)
+            Button("Accept Theirs") { Task { await model.accept(.theirs) } }
+                .help(sideHelp(.theirs))
+                .disabled(!model.canResolveSelection)
+            Button("Mark as Resolved") { Task { await model.markResolved() } }
+                .help("The selected files are already fixed by hand: stage them as they are")
+                .disabled(!model.canResolveSelection)
+            Spacer()
+            Menu("Ask Agent") {
+                Button("Copy Prompt") { actions.copyPrompt() }
+                Button(actions.agentTitle()) { actions.runAgent() }
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .disabled(model.files.isEmpty)
+            .help("Prompt for an AI agent with the conflicted files and the operation context")
+        }
+        .disabled(model.isBusy)
+        .controlSize(.small)
+    }
+
+    private func sideHelp(_ side: ConflictSide) -> String {
+        let base = side == .yours ? "Keep your version of the selected files" : "Take the incoming version of the selected files"
+        guard model.operation == .rebase else { return base }
+        return base + (side == .yours ? " (your commit being rebased)" : " (the branch you rebase onto)")
+    }
+
+    private var fileList: some View {
+        List(selection: $model.selection) {
+            ForEach(model.files) { file in
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(Color.theme(.fileStatusConflicted))
+                        .font(.system(size: 10))
+                    Text(file.path.rawValue)
+                        .foregroundStyle(Color.theme(.fileStatusConflicted))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer()
+                    Text(file.description)
+                        .font(.system(size: 11))
+                        .foregroundStyle(Color.theme(.textSecondary))
+                }
+                .tag(file.path)
+                .contextMenu { rowMenu(file) }
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .contextMenu(forSelectionType: RepoPath.self) { _ in
+        } primaryAction: { paths in
+            paths.sorted().forEach(actions.openFile)
+        }
+    }
+
+    @ViewBuilder
+    private func rowMenu(_ file: ConflictFile) -> some View {
+        Button("Accept Yours") { Task { await model.accept(.yours, paths: [file.path]) } }
+        Button("Accept Theirs") { Task { await model.accept(.theirs, paths: [file.path]) } }
+        Button("Mark as Resolved") { Task { await model.markResolved(paths: [file.path]) } }
+        Divider()
+        Button("Open in Editor") { actions.openFile(file.path) }
+    }
+
+    private var footer: some View {
+        HStack(spacing: 6) {
+            Spacer()
+            if model.operation != .merge {
+                Button(model.title(for: .skip)) { Task { await model.control(.skip) } }
+                    .disabled(!model.canSkip)
+                    .help("Drop the commit that stopped on conflicts and go on")
+            }
+            Button(model.title(for: .abort)) { Task { await model.control(.abort) } }
+                .disabled(!model.canAbort)
+            Button(model.title(for: .continue)) { Task { await model.control(.continue) } }
+                .disabled(!model.canContinue)
+        }
+        .controlSize(.small)
+    }
+}

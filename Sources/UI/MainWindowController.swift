@@ -33,6 +33,9 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// Окно закрыто пользователем или приложением; ставит `WindowManager`.
     var onClose: () -> Void = {}
 
+    /// Открывает панель конфликтов, когда операция остановилась на конфликтах.
+    private var conflictsAutoShow: ConflictsAutoShow?
+
     public init(project: ProjectLocation, environment: ProjectWindowEnvironment) {
         self.project = project
         let registry = environment.panels
@@ -65,6 +68,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         window.setFrameAutosaveName("project:\(project.path)")
         super.init(window: window)
         window.delegate = self
+        conflictsAutoShow = ConflictsAutoShow(repository: repository, layout: layout)
         refreshRepository()
         startWatching()
     }

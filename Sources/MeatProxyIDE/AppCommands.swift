@@ -64,6 +64,9 @@ enum AppCommands {
 
         // Поиск (Search Everywhere ⇧⇧, Find in Files ⌘⇧F):
         // registry.register(...)
+
+        // Конфликты (Git ▸ Resolve Conflicts…):
+        registry.register(Command.conflictsResolve)
     }
 }
 

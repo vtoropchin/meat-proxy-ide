@@ -143,6 +143,21 @@ public final class Repository {
         try await mutate { try await $0.revert(commit.id, mainline: commit.isMerge ? 1 : nil) }
     }
 
+    /// Разрешить конфликтные файлы по одному, затем одно обновление. Ошибка на файле
+    /// останавливает остальные; уже разрешённые остаются разрешёнными.
+    public func resolveConflicts(_ resolutions: [(RepoPath, ConflictFileResolution)]) async throws {
+        try await mutate { git in
+            for (path, resolution) in resolutions {
+                try await git.resolveConflict(path, resolution)
+            }
+        }
+    }
+
+    /// Подробности незавершённой операции (ветка, цель, применяемый коммит) — только чтение.
+    public func inProgressOperationDetails() async throws -> InProgressOperationDetails {
+        try await git.inProgressOperationDetails()
+    }
+
     // MARK: - Внутреннее
 
     /// Операция, затем обновление — и при успехе, и при ошибке (частично выполненный

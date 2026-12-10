@@ -26,6 +26,9 @@ enum ProjectPanels {
         // Git log (снизу):
         registry.register(.gitLogPanel)
 
+        // Конфликты merge/rebase (снизу); команда агента — настройка `conflicts.agentCommand`:
+        registry.register(.conflictsPanel(agentCommand: ConflictsComposition.agentCommand))
+
         // Find in Files (снизу):
         // registry.register(.findPanel)
 

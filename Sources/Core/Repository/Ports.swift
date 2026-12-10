@@ -112,13 +112,32 @@ public protocol CommitApplying: Sendable {
     func revert(_ commit: ObjectID, mainline: Int?) async throws
 }
 
+/// Разрешение конфликтов незавершённой операции (панель конфликтов).
+public protocol ConflictResolving: Sendable {
+    /// Разрешить конфликтный файл; путь без конфликта — `GitError`.
+    func resolveConflict(_ path: RepoPath, _ resolution: ConflictFileResolution) async throws
+    /// Что за операция идёт: ветка, цель, применяемый коммит. Нет операции — `.none` без подробностей.
+    func inProgressOperationDetails() async throws -> InProgressOperationDetails
+}
+
+extension ConflictResolving where Self: RepositoryStatusReading {
+    /// Реализация по умолчанию — для тестовых фейков `GitClient`; адаптер Git её переопределяет.
+    public func resolveConflict(_ path: RepoPath, _ resolution: ConflictFileResolution) async throws {
+        throw GitError(kind: .commandFailed, arguments: ["resolve", path.rawValue], message: "resolving conflicts is not supported")
+    }
+
+    public func inProgressOperationDetails() async throws -> InProgressOperationDetails {
+        InProgressOperationDetails(operation: try await inProgressOperation())
+    }
+}
+
 /// Чтение без изменения репозитория — то, что панели берут у `Repository.reader`.
 public typealias RepositoryReading = RepositoryStatusReading & DiffReading & HistoryReading & RefReading
     & RemoteReading
 
 /// Полный клиент git одного репозитория.
 public typealias GitClient = RepositoryReading & IndexWriting & CommitWriting & RemoteSyncing & BranchOperating
-    & CommitApplying
+    & CommitApplying & ConflictResolving
 
 /// Поиск репозитория и создание клиента для него.
 public protocol RepositoryLocating: Sendable {
