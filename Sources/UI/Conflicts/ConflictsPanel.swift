@@ -73,7 +73,6 @@ public final class ConflictsPanelView: NSView {
     /// Открыть панель Terminal и запустить агента с промптом в новой вкладке. Терминала нет —
     /// промпт копируется в буфер.
     func runAgentInTerminal() {
-        let line = ConflictAgentPrompt.shellCommand(agent: agentName, prompt: model.agentPrompt)
         guard context.layout.zone(of: .terminal) != nil else {
             copyPrompt()
             agentNotice.text = "No terminal panel: the prompt is copied instead."
@@ -88,6 +87,14 @@ public final class ConflictsPanelView: NSView {
             guard let terminal = window?.contentView.flatMap(TerminalPanelView.find(in:)) else {
                 self.copyPrompt()
                 self.agentNotice.text = "The terminal is not available: the prompt is copied instead."
+                return
+            }
+            let line: String
+            do {
+                line = AgentShellCommand.line(agent: self.agentName, promptFile: try AgentShellCommand.writePrompt(self.model.agentPrompt))
+            } catch {
+                self.copyPrompt()
+                self.agentNotice.text = "Could not save the prompt for the agent: it is copied instead."
                 return
             }
             terminal.run(line)

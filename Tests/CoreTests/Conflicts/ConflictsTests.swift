@@ -80,12 +80,6 @@ import Testing
         #expect(prompt.contains("`git merge --continue`"))
     }
 
-    @Test func shellCommandQuotesThePromptAsOneLine() {
-        let command = ConflictAgentPrompt.shellCommand(agent: "claude", prompt: "it's a \\ test\nline\t2\u{1}")
-        #expect(command == #"claude $'it\'s a \\ test\nline\t2\x01'"#)
-        #expect(!command.contains("\n"))
-    }
-
     @Test func headlines() {
         #expect(ConflictsSummary.headline(details: .init(operation: .none), currentBranch: "main") == "No merge or rebase in progress")
         #expect(ConflictsSummary.headline(details: .init(operation: .rebase), currentBranch: nil) == "Rebasing detached HEAD")
@@ -243,6 +237,13 @@ private struct ConflictGit: GitClient {
         await model.accept(.theirs, paths: ["a.txt"])
         #expect(model.failure?.title == "Accept Theirs failed")
         #expect(model.files.count == 2)
+    }
+
+    @Test func stoppedMeansAnOperationWithConflictedFiles() async {
+        let model = await makeModel()
+        #expect(ConflictsModel.isStopped(on: model.repository))
+        await model.markResolved(paths: ["a.txt", "b.txt"])
+        #expect(!ConflictsModel.isStopped(on: model.repository))
     }
 
     @Test func agentPromptUsesTheRepositoryAndFiles() async {

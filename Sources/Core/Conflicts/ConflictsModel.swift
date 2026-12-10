@@ -26,6 +26,11 @@ public final class ConflictsModel {
 
     public var operation: InProgressOperation { repository.operation }
 
+    /// Операция остановилась на конфликтах: идёт и есть конфликтные файлы (панель открывается сама).
+    public static func isStopped(on repository: Repository) -> Bool {
+        repository.operation != .none && !(repository.status?.conflicted.isEmpty ?? true)
+    }
+
     /// Конфликтные файлы по пути.
     public var files: [ConflictFile] {
         let operation = operation
@@ -76,14 +81,20 @@ public final class ConflictsModel {
 
     /// Перечитать подробности операции; вызывать при смене `repository.revision`.
     public func refreshDetails() async {
+        detailsGeneration += 1
+        let generation = detailsGeneration
         guard operation != .none else {
             details = nil
             return
         }
         // Подробности — для заголовка и промпта: не прочитались — остаётся вид операции.
         let read = try? await repository.inProgressOperationDetails()
+        // Чтение, начатое раньше другого, не перезаписывает более свежий результат.
+        guard generation == detailsGeneration else { return }
         details = read
     }
+
+    @ObservationIgnored private var detailsGeneration = 0
 
     // MARK: - Действия
 

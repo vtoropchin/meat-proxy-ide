@@ -48,34 +48,6 @@ public enum ConflictAgentPrompt {
         return lines.joined(separator: "\n")
     }
 
-    /// Команда оболочки для встроенного терминала: `agent` (как задал пользователь, например
-    /// `claude`) и промпт одним аргументом в ANSI-C кавычках (`$'…'`, zsh и bash) — одной строкой,
-    /// чтобы оболочка не ждала продолжения многострочного ввода.
-    public static func shellCommand(agent: String, prompt: String) -> String {
-        agent + " " + ansiCQuoted(prompt)
-    }
-
-    static func ansiCQuoted(_ text: String) -> String {
-        var result = "$'"
-        for scalar in text.unicodeScalars {
-            switch scalar {
-            case "\\": result += "\\\\"
-            case "'": result += "\\'"
-            case "\n": result += "\\n"
-            case "\t": result += "\\t"
-            case "\r": result += "\\r"
-            default:
-                if scalar.value < 0x20 || scalar.value == 0x7F {
-                    let hex = String(scalar.value, radix: 16, uppercase: true)
-                    result += "\\x" + (hex.count == 1 ? "0" + hex : hex)
-                } else {
-                    result.unicodeScalars.append(scalar)
-                }
-            }
-        }
-        return result + "'"
-    }
-
     static func operationName(_ operation: InProgressOperation) -> String {
         switch operation {
         case .none: "merge"

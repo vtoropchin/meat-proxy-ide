@@ -81,6 +81,7 @@ App, File, Edit, View, Navigate, Git, Window, Help (пустые не показ
 | Push | `push` | ⇧⌘K | push текущей ветки (без upstream — в `origin` с `--set-upstream`) |
 | Update Project | `updateProject` | ⌘T | fetch всех remote, затем merge upstream в текущую ветку |
 | Fetch | `branchesFetch` | — | fetch всех remote |
+| Resolve Conflicts… | `conflictsResolve` | — | панель Conflicts (только во время merge/rebase/cherry-pick/revert) |
 | Show Diff | `showDiff` | ⌘D | заглушка (задача diff) |
 | Rollback… | `rollback` | ⌥⌘Z | заглушка (задача коммита) |
 | Search Everywhere | `searchEverywhere` | ⇧⇧ | заглушка (задача поиска) |

@@ -158,7 +158,12 @@ private struct ConflictPanelGit: GitClient {
         }
         let terminal = try #require(controller.window?.contentView.flatMap(TerminalPanelView.find(in:)))
         #expect(terminal.tabs.tabs.count == 2)
-        #expect(terminal.lastRunCommand?.hasPrefix("my-agent $'Resolve the Git rebase conflicts") == true)
+        let command = try #require(terminal.lastRunCommand)
+        #expect(command.hasPrefix("my-agent \"$(cat '"))
+        #expect(command.utf8.count < 1024)
+        let path = String(command.dropFirst("my-agent \"$(cat '".count).dropLast("')\"".count))
+        #expect(try String(contentsOfFile: path, encoding: .utf8).hasPrefix("Resolve the Git rebase conflicts"))
+        try? FileManager.default.removeItem(atPath: path)
         #expect(view.agentNotice.text == "Started my-agent in the terminal.")
         controller.close()
     }
@@ -184,6 +189,17 @@ private struct ConflictPanelGit: GitClient {
         #expect(view.agentNotice.text == "No terminal panel: the prompt is copied instead.")
         pasteboard.releaseGlobally()
         controller.close()
+    }
+
+    @Test func agentCommandReadsThePromptFromAQuotedFile() throws {
+        let file = URL(fileURLWithPath: "/tmp/it's here/p.md")
+        #expect(AgentShellCommand.line(agent: "claude --model x", promptFile: file) == #"claude --model x "$(cat '/tmp/it'\''s here/p.md')""#)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("meatproxyide-tests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let long = String(repeating: "файл/путь ", count: 500)
+        let written = try AgentShellCommand.writePrompt(long, directory: directory)
+        #expect(try String(contentsOf: written, encoding: .utf8) == long)
+        #expect(AgentShellCommand.line(agent: "claude", promptFile: written).utf8.count < 300)
     }
 
     @Test func terminalRunOpensATabAndRemembersTheCommand() {

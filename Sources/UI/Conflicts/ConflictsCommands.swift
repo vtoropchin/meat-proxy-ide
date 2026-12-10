@@ -33,13 +33,9 @@ final class ConflictsAutoShow {
         track()
     }
 
-    static func isStopped(on repository: Repository) -> Bool {
-        repository.operation != .none && !(repository.status?.conflicted.isEmpty ?? true)
-    }
-
     private func track() {
         let stopped = withObservationTracking {
-            Self.isStopped(on: repository)
+            ConflictsModel.isStopped(on: repository)
         } onChange: { [weak self] in
             Task { @MainActor in self?.track() }
         }
