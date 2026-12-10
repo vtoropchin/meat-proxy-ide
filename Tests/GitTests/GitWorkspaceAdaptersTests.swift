@@ -13,6 +13,11 @@ import Testing
         try FileManager.default.createDirectory(at: sandbox, withIntermediateDirectories: true)
     }
 
+    /// git без пользовательского и системного конфига.
+    private var isolatedCLI: GitCLI {
+        GitCLI(environment: .inherited(overrides: ["GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"]))
+    }
+
     private func git(_ arguments: String...) throws {
         let process = Process()
         process.executableURL = GitCLI.defaultExecutableURL
@@ -43,7 +48,7 @@ import Testing
 
     @Test func locatorFindsRootFromNestedFolder() async throws {
         let repo = try makeRepository(named: "app")
-        let root = await GitRepositoryLocator().repositoryRoot(
+        let root = await GitRepositoryLocator(cli: isolatedCLI).repositoryRoot(
             containing: repo.appendingPathComponent("nested/dir").path
         )
         #expect(root?.path == canonical(repo))
@@ -53,7 +58,7 @@ import Testing
     @Test func locatorRejectsPlainFolderAndMissingPath() async throws {
         let plain = sandbox.appendingPathComponent("plain")
         try FileManager.default.createDirectory(at: plain, withIntermediateDirectories: true)
-        let locator = GitRepositoryLocator()
+        let locator = GitRepositoryLocator(cli: isolatedCLI)
         #expect(await locator.repositoryRoot(containing: plain.path) == nil)
         #expect(await locator.repositoryRoot(containing: sandbox.appendingPathComponent("missing").path) == nil)
         try? FileManager.default.removeItem(at: sandbox)
@@ -62,8 +67,8 @@ import Testing
     @Test func clonerClonesLocalRepository() async throws {
         let origin = try makeRepository(named: "origin")
         let destination = ProjectLocation(path: sandbox.appendingPathComponent("copy").path)
-        try await GitRepositoryCloner().clone(remoteURL: origin.path, into: destination)
-        let root = await GitRepositoryLocator().repositoryRoot(containing: destination.path)
+        try await GitRepositoryCloner(cli: isolatedCLI).clone(remoteURL: origin.path, into: destination)
+        let root = await GitRepositoryLocator(cli: isolatedCLI).repositoryRoot(containing: destination.path)
         #expect(root?.path == canonical(URL(fileURLWithPath: destination.path)))
         try? FileManager.default.removeItem(at: sandbox)
     }
@@ -71,7 +76,7 @@ import Testing
     @Test func clonerReportsGitError() async throws {
         let destination = ProjectLocation(path: sandbox.appendingPathComponent("copy").path)
         await #expect(throws: CloneFailure.self) {
-            try await GitRepositoryCloner().clone(
+            try await GitRepositoryCloner(cli: isolatedCLI).clone(
                 remoteURL: sandbox.appendingPathComponent("no-such-repo").path, into: destination
             )
         }
