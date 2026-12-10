@@ -28,6 +28,7 @@
 | **Регистрация панелей приложения** | `Sources/MeatProxyIDE/ProjectPanels.swift` |
 | Хранилище раскладки | `Sources/MeatProxyIDE/UserDefaultsWindowLayoutStore.swift` |
 | Панель коммита: модель и вариант использования / вью | `Sources/Core/Commit` / `Sources/UI/Commit` |
+| Панель конфликтов (`.conflicts`, снизу): модель / вью | `Sources/Core/Conflicts` / `Sources/UI/Conflicts` |
 
 ## Добавить или заменить панель
 

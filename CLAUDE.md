@@ -209,3 +209,24 @@ make clean      # удалить .build и build
   через `Repository.push`. PR только внутри одного репозитория (не из форка).
 - После создания вызывается `ProjectContext.openPullRequest` (по умолчанию ничего не делает;
   его ставит панель списка PR/MR). Команда «Create Pull Request…» — меню Git, `CommandID.createPullRequest`.
+
+## Конфликты merge/rebase (модель Core, панель UI)
+
+Модель — `Sources/Core/Conflicts`, порт `ConflictResolving` и типы — `Sources/Core/Repository`,
+адаптер — `Sources/Git/GitRepositoryClient+Conflicts.swift`, панель и команда — `Sources/UI/Conflicts`.
+
+- `ConflictsModel` (`@MainActor @Observable`, одна на панель): конфликтные файлы из
+  `repository.status`, Accept Yours / Accept Theirs / Mark as Resolved на выбранные файлы,
+  Continue / Skip / Abort (`Repository.control`), промпт агенту. 3-way редактора нет (вне MVP).
+- Стороны — как в JetBrains: «Yours» — изменения пользователя. При rebase git меняет стороны
+  местами, перевод — `ConflictSide.stage(during:)`; файл, удалённый выбранной стороной, — `.delete`
+  (`ConflictRules.resolution`). Разрешение файла — `Repository.resolveConflicts`.
+- «Ask Agent»: `ConflictAgentPrompt` (операция, ветка, файлы; агент не продолжает операцию сам) —
+  в буфер обмена или `<команда> "$(cat '<файл промпта>')"` в новой вкладке терминала
+  (`TerminalPanelView.run`, `UI.AgentShellCommand`): промпт целиком в pty не вводится —
+  строка ввода только что запущенной оболочки ограничена ~1 КБ.
+  Команда агента — `UserDefaults` `conflicts.agentCommand`, по умолчанию `claude`.
+- Панель открывается сама, когда операция останавливается на конфликтах (`ConflictsAutoShow`
+  в `MainWindowController`); Git ▸ Resolve Conflicts… (`Command.conflictsResolve`).
+- Тесты стадий и rebase/merge — на настоящем git во временных репозиториях
+  (`Tests/GitTests/ConflictsIntegrationTests.swift`).

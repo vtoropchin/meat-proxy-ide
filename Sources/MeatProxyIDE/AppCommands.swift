@@ -67,6 +67,9 @@ enum AppCommands {
 
         // PR/MR (Git → Create Pull Request…):
         registry.register(PullRequestComposition(hosting: dependencies.hosting).createCommand)
+
+        // Конфликты (Git ▸ Resolve Conflicts…):
+        registry.register(Command.conflictsResolve)
     }
 }
 

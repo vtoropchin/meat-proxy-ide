@@ -104,6 +104,18 @@ public final class TerminalPanelView: NSView, LocalProcessTerminalViewDelegate {
         return id
     }
 
+    /// Выполнить команду оболочки в новой вкладке (панель конфликтов: «Ask Agent»): строка
+    /// вводится в оболочку как набранная пользователем, с Enter.
+    public func run(_ commandLine: String) {
+        openTab()
+        lastRunCommand = commandLine
+        guard startsProcesses else { return }
+        selectedTerminal?.send(txt: commandLine + "\r")
+    }
+
+    /// Последняя команда `run` (тесты: без процессов текст некуда отправить).
+    private(set) var lastRunCommand: String?
+
     func selectTab(_ id: TerminalTabID) {
         tabs.select(id)
         update()

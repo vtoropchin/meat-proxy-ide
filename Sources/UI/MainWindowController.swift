@@ -40,6 +40,9 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// Указания монитора открытых файлов редактору (перечитать, удалён); до закрытия окна.
     private var editorDiskSync: Task<Void, Never>?
 
+    /// Открывает панель конфликтов, когда операция остановилась на конфликтах.
+    private var conflictsAutoShow: ConflictsAutoShow?
+
     public init(project: ProjectLocation, environment: ProjectWindowEnvironment) {
         self.project = project
         let registry = environment.panels
@@ -73,6 +76,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         window.setFrameAutosaveName("project:\(project.path)")
         super.init(window: window)
         window.delegate = self
+        conflictsAutoShow = ConflictsAutoShow(repository: repository, layout: layout)
         refreshRepository()
         startWatching()
     }
