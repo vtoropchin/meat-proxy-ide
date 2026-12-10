@@ -78,3 +78,25 @@ make clean      # удалить .build и build
   хуков, LFS, credential helper) и передаёт его в UI как `RepositoryLocating`.
 - Тесты адаптера — на временных репозиториях с изолированным конфигом
   (`Tests/GitTests/TestRepository.swift`); Core-тесты — с фейковым `GitClient`.
+
+## Diff-вьюер (модель Core, вью UI)
+
+Модель — `Sources/Core/DiffView`, вью — `Sources/UI/Diff`. Панели коммита, конфликтов и PR
+встраивают вьюер, а не рисуют дифф сами.
+
+- `DiffSource`: `.workingTree(path)` (HEAD ↔ рабочее дерево), `.untracked(path)`,
+  `.commit(id, path)` (коммит ↔ первый родитель, только просмотр). `DiffLoader.load` читает
+  дифф через `DiffReading` с полным контекстом (`DiffDocument.fullFileContext`): виден весь файл.
+- `DiffDocument` — выровненные строки двух видов (`sideBySide`, `unified`), внутристрочные
+  изменения (`InlineDiff`, диапазоны UTF-16) и блоки изменений `ChangeBlock` — единица
+  навигации F7/⇧F7 (`DiffNavigation`) и флажков выбора.
+- Выбор — `DiffSelection` (строки `DiffLineID`); по умолчанию выбраны все изменения.
+  `indexPatch(for:)` строит патч для индекса из диффа HEAD → рабочее дерево: перед
+  `applyToIndex` файл снимается с индекса (`unstage`), иначе патч не применится.
+  Частичный выбор — только у `supportsPartialSelection` (изменённый текстовый файл).
+- Что коммитить — `DiffCommitScope`: `.lines(selection)` (пустой — пользователь снял все
+  флажки), `.wholeFile` (частичный выбор невозможен — `stage` целиком), `.none` (коммит из
+  истории, нет изменений, ошибка). `reload()` переносит выбор по содержимому блоков.
+- UI: `DiffViewerController(reader:)` + `show(source)` / `reload()`, вью — `DiffViewerView`
+  (`NSView`), для SwiftUI — `DiffViewer`. Выбор отдаётся через `onCommitScopeChange`.
+  Команды для меню и keymap: `selectNextChange(_:)` / `selectPreviousChange(_:)`.

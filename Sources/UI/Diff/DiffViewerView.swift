@@ -1,0 +1,479 @@
+import AppKit
+import Core
+
+/// Встраиваемый diff-вьюер: две панели с синхронной прокруткой (или unified), подсветка
+/// изменений внутри строки, навигация по изменениям (F7 / ⇧F7) и флажки блоков для
+/// частичного коммита. Данные получает готовым `DiffDocument`; загрузку через порт делает
+/// `DiffViewerController`. Панели коммита, конфликтов и PR встраивают его как обычное `NSView`.
+@MainActor
+public final class DiffViewerView: NSView {
+    /// Вид показа; переключается и пользователем в заголовке.
+    public var layoutMode: DiffLayout = .sideBySide {
+        didSet {
+            guard oldValue != layoutMode else { return }
+            let topRow = topVisibleRow(in: oldValue)
+            layoutSegments.selectedSegment = layoutMode == .sideBySide ? 0 : 1
+            applyDocument()
+            scroll(toRow: equivalentRow(topRow, from: oldValue, to: layoutMode), alignment: .top)
+            onLayoutChange?(layoutMode)
+        }
+    }
+
+    /// Показанный документ; `nil` — пусто или сообщение.
+    public private(set) var document: DiffDocument?
+
+    /// Выбранные для коммита строки. Меняется флажками; задаётся снаружи при показе.
+    public var selection = DiffSelection() {
+        didSet {
+            guard oldValue != selection else { return }
+            updateGutter()
+        }
+    }
+
+    /// Показывать ли флажки блоков. Действует, только если документ поддерживает частичный выбор.
+    public private(set) var isSelectionEnabled = false
+
+    /// Текущий блок изменений (после F7 / ⇧F7).
+    public private(set) var currentChange: Int? {
+        didSet { updateNavigationState() }
+    }
+
+    /// Пользователь изменил выбор флажками.
+    public var onSelectionChange: ((DiffSelection) -> Void)?
+    /// Пользователь переключил вид.
+    public var onLayoutChange: ((DiffLayout) -> Void)?
+
+    private let metrics = DiffMetrics(font: .editor())
+    private let colors = DiffColors()
+
+    private let header = HeaderView()
+    private let pathLabel = NSTextField(labelWithString: "")
+    private let counterLabel = NSTextField(labelWithString: "")
+    private let layoutSegments = NSSegmentedControl(
+        labels: ["Side-by-side", "Unified"], trackingMode: .selectOne, target: nil, action: nil)
+    private let previousButton = NSButton()
+    private let nextButton = NSButton()
+    private let messageLabel = NSTextField(labelWithString: "")
+
+    private let leftScroll = NSScrollView()
+    private let rightScroll = NSScrollView()
+    private let leftPane: DiffPaneView
+    private let rightPane: DiffPaneView
+    private let gutter: DiffGutterView
+    private var isSyncingScroll = false
+    nonisolated(unsafe) private var observers: [NSObjectProtocol] = []
+
+    private static let headerHeight: CGFloat = 30
+
+    public override init(frame frameRect: NSRect) {
+        leftPane = DiffPaneView(metrics: metrics)
+        rightPane = DiffPaneView(metrics: metrics)
+        gutter = DiffGutterView(metrics: metrics)
+        super.init(frame: frameRect)
+        setUp()
+    }
+
+    public convenience init() {
+        self.init(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    deinit {
+        for observer in observers {
+            NotificationCenter.default.removeObserver(observer)
+        }
+    }
+
+    public override var isFlipped: Bool { true }
+    public override var acceptsFirstResponder: Bool { true }
+
+    // MARK: Показ
+
+    /// Показать документ. `selectionEnabled` — источник допускает выбор для коммита
+    /// (`DiffSource.allowsSelection`); `selection` — начальный выбор (по умолчанию — все изменения).
+    public func show(_ document: DiffDocument, selectionEnabled: Bool, selection: DiffSelection? = nil) {
+        let keepPosition = self.document?.path == document.path
+        let topRow = keepPosition ? topVisibleRow(in: layoutMode) : 0
+        self.document = document
+        isSelectionEnabled = selectionEnabled && document.supportsPartialSelection
+        self.selection = selection ?? (isSelectionEnabled ? .all(in: document) : DiffSelection())
+        currentChange = nil
+        pathLabel.stringValue = document.path.rawValue
+        messageLabel.isHidden = !document.diff.isBinary
+        messageLabel.stringValue = document.diff.isBinary ? "Binary files differ" : ""
+        applyDocument()
+        scroll(toRow: min(topRow, max(document.rowCount(in: layoutMode) - 1, 0)), alignment: .top)
+    }
+
+    /// Показать сообщение вместо диффа (загрузка, ошибка, нет изменений).
+    public func showMessage(_ text: String, path: RepoPath? = nil) {
+        document = nil
+        isSelectionEnabled = false
+        selection = DiffSelection()
+        currentChange = nil
+        pathLabel.stringValue = path?.rawValue ?? ""
+        messageLabel.stringValue = text
+        messageLabel.isHidden = false
+        applyDocument()
+    }
+
+    // MARK: Навигация
+
+    /// F7: следующее изменение. Возвращает `false`, если дальше изменений нет.
+    @discardableResult
+    public func goToNextChange() -> Bool {
+        guard let document else { return false }
+        let target = DiffNavigation.next(
+            after: currentChange, row: topVisibleRow(in: layoutMode), in: document, layout: layoutMode)
+        return go(to: target)
+    }
+
+    /// ⇧F7: предыдущее изменение. Возвращает `false`, если выше изменений нет.
+    @discardableResult
+    public func goToPreviousChange() -> Bool {
+        guard let document else { return false }
+        let target = DiffNavigation.previous(
+            before: currentChange, row: topVisibleRow(in: layoutMode) + 1, in: document, layout: layoutMode)
+        return go(to: target)
+    }
+
+    /// Перейти к блоку изменений по номеру.
+    @discardableResult
+    public func go(toChange index: Int) -> Bool {
+        guard let document, document.blocks.indices.contains(index) else { return false }
+        return go(to: index)
+    }
+
+    private func go(to block: Int?) -> Bool {
+        guard let block, let document else {
+            NSSound.beep()
+            return false
+        }
+        currentChange = block
+        let rows = document.rows(of: block, in: layoutMode)
+        highlight(rows)
+        scroll(toRow: rows.lowerBound, alignment: .third)
+        return true
+    }
+
+    @objc public func selectNextChange(_ sender: Any?) { goToNextChange() }
+    @objc public func selectPreviousChange(_ sender: Any?) { goToPreviousChange() }
+
+    public override func keyDown(with event: NSEvent) {
+        let key = event.charactersIgnoringModifiers?.unicodeScalars.first.map { Int($0.value) }
+        if key == NSF7FunctionKey {
+            if event.modifierFlags.contains(.shift) { goToPreviousChange() } else { goToNextChange() }
+            return
+        }
+        super.keyDown(with: event)
+    }
+
+    // MARK: Устройство
+
+    private func setUp() {
+
+        pathLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize, weight: .medium)
+        pathLabel.textColor = .theme(.textPrimary)
+        pathLabel.lineBreakMode = .byTruncatingMiddle
+        counterLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        counterLabel.textColor = .theme(.textSecondary)
+        layoutSegments.controlSize = .small
+        layoutSegments.selectedSegment = 0
+        layoutSegments.target = self
+        layoutSegments.action = #selector(layoutSegmentChanged(_:))
+        configure(previousButton, symbol: "arrow.up", tooltip: "Previous Difference (⇧F7)",
+                  action: #selector(selectPreviousChange(_:)))
+        configure(nextButton, symbol: "arrow.down", tooltip: "Next Difference (F7)",
+                  action: #selector(selectNextChange(_:)))
+        for view in [pathLabel, counterLabel, layoutSegments, previousButton, nextButton] as [NSView] {
+            header.addSubview(view)
+        }
+        addSubview(header)
+
+        for (scroll, pane) in [(leftScroll, leftPane), (rightScroll, rightPane)] {
+            scroll.hasVerticalScroller = true
+            scroll.hasHorizontalScroller = true
+            scroll.autohidesScrollers = true
+            scroll.scrollerStyle = .overlay
+            scroll.drawsBackground = true
+            scroll.backgroundColor = .theme(.editorBackground)
+            scroll.documentView = pane
+            scroll.contentView.postsBoundsChangedNotifications = true
+            pane.onMouseDown = { [weak self] in self?.takeFocus() }
+            addSubview(scroll)
+            let observer = NotificationCenter.default.addObserver(
+                forName: NSView.boundsDidChangeNotification, object: scroll.contentView, queue: .main
+            ) { [weak self, weak scroll] _ in
+                MainActor.assumeIsolated {
+                    guard let self, let scroll else { return }
+                    self.scrolled(scroll)
+                }
+            }
+            observers.append(observer)
+        }
+        gutter.onToggle = { [weak self] block in self?.toggle(block: block) }
+        gutter.onMouseDown = { [weak self] in self?.takeFocus() }
+        addSubview(gutter)
+
+        messageLabel.font = .systemFont(ofSize: NSFont.systemFontSize)
+        messageLabel.textColor = .theme(.textSecondary)
+        messageLabel.alignment = .center
+        messageLabel.isHidden = true
+        addSubview(messageLabel)
+
+        updateNavigationState()
+        applyDocument()
+    }
+
+    private func configure(_ button: NSButton, symbol: String, tooltip: String, action: Selector) {
+        button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: tooltip)
+        button.imagePosition = .imageOnly
+        button.isBordered = false
+        button.bezelStyle = .accessoryBarAction
+        button.contentTintColor = .theme(.textSecondary)
+        button.toolTip = tooltip
+        button.target = self
+        button.action = action
+    }
+
+    private func takeFocus() {
+        window?.makeFirstResponder(self)
+    }
+
+    @objc private func layoutSegmentChanged(_ sender: NSSegmentedControl) {
+        layoutMode = sender.selectedSegment == 1 ? .unified : .sideBySide
+    }
+
+    private func toggle(block: Int) {
+        guard let document, isSelectionEnabled else { return }
+        selection.toggle(block: block, in: document)
+        onSelectionChange?(selection)
+    }
+
+    /// Строки документа — в панели, по текущему виду.
+    private func applyDocument() {
+        if let document, !document.diff.isBinary {
+            switch layoutMode {
+            case .sideBySide:
+                let lines = DiffPaneLine.sideBySide(document)
+                leftPane.lines = lines.left
+                rightPane.lines = lines.right
+            case .unified:
+                leftPane.lines = DiffPaneLine.unified(document)
+                rightPane.lines = []
+            }
+        } else {
+            leftPane.lines = []
+            rightPane.lines = []
+        }
+        leftPane.highlightedRows = nil
+        rightPane.highlightedRows = nil
+        if let currentChange, let document {
+            highlight(document.rows(of: currentChange, in: layoutMode))
+        }
+        updateGutter()
+        updateNavigationState()
+        needsLayout = true
+        layoutSubtreeIfNeeded()
+    }
+
+    private func highlight(_ rows: Range<Int>) {
+        leftPane.highlightedRows = rows
+        rightPane.highlightedRows = layoutMode == .sideBySide ? rows : nil
+    }
+
+    private func updateGutter() {
+        guard let document else {
+            gutter.blocks = []
+            gutter.showsCheckboxes = false
+            return
+        }
+        gutter.showsCheckboxes = isSelectionEnabled
+        gutter.blocks = document.blocks.indices.map { index in
+            DiffGutterView.Block(
+                rows: document.rows(of: index, in: layoutMode), kind: document.blocks[index].kind,
+                state: selection.state(of: index, in: document))
+        }
+    }
+
+    private func updateNavigationState() {
+        let count = document?.blocks.count ?? 0
+        if document == nil {
+            counterLabel.stringValue = ""
+        } else if count == 0 {
+            counterLabel.stringValue = "No differences"
+        } else if let currentChange {
+            counterLabel.stringValue = "\(currentChange + 1) of \(count) differences"
+        } else {
+            counterLabel.stringValue = count == 1 ? "1 difference" : "\(count) differences"
+        }
+        previousButton.isEnabled = count > 0
+        nextButton.isEnabled = count > 0
+        // Ширина счётчика меняется — заголовок раскладывается заново.
+        needsLayout = true
+    }
+
+    // MARK: Раскладка и прокрутка
+
+    public override func layout() {
+        super.layout()
+        let width = bounds.width
+        let headerHeight = Self.headerHeight
+        header.frame = NSRect(x: 0, y: 0, width: width, height: headerHeight)
+        layoutHeader()
+
+        let content = NSRect(x: 0, y: headerHeight, width: width, height: max(bounds.height - headerHeight, 0))
+        let hasText = document.map { !$0.diff.isBinary } ?? false
+        let gutterWidth = DiffGutterView.width
+        switch (layoutMode, hasText) {
+        case (_, false):
+            leftScroll.isHidden = true
+            rightScroll.isHidden = true
+            gutter.isHidden = true
+        case (.sideBySide, true):
+            let paneWidth = floor((content.width - gutterWidth) / 2)
+            leftScroll.frame = NSRect(x: 0, y: content.minY, width: paneWidth, height: content.height)
+            gutter.frame = NSRect(x: paneWidth, y: content.minY, width: gutterWidth, height: content.height)
+            rightScroll.frame = NSRect(
+                x: paneWidth + gutterWidth, y: content.minY, width: content.width - paneWidth - gutterWidth,
+                height: content.height)
+            leftScroll.isHidden = false
+            rightScroll.isHidden = false
+            gutter.isHidden = false
+        case (.unified, true):
+            gutter.frame = NSRect(x: 0, y: content.minY, width: gutterWidth, height: content.height)
+            leftScroll.frame = NSRect(
+                x: gutterWidth, y: content.minY, width: content.width - gutterWidth, height: content.height)
+            leftScroll.isHidden = false
+            rightScroll.isHidden = true
+            gutter.isHidden = false
+        }
+        for (scroll, pane) in [(leftScroll, leftPane), (rightScroll, rightPane)] where !scroll.isHidden {
+            let visible = scroll.contentSize
+            pane.frame = NSRect(
+                x: 0, y: 0, width: max(pane.contentWidth, visible.width), height: max(pane.contentHeight, visible.height))
+        }
+        let labelHeight: CGFloat = 20
+        messageLabel.frame = NSRect(
+            x: content.minX + 16, y: content.midY - labelHeight / 2, width: max(content.width - 32, 0),
+            height: labelHeight)
+        gutter.scrollOffset = leftScroll.contentView.bounds.origin.y
+    }
+
+    private func layoutHeader() {
+        let height = Self.headerHeight
+        let margin: CGFloat = 8
+        let buttonSize: CGFloat = 22
+        var x = bounds.width - margin
+        layoutSegments.sizeToFit()
+        x -= layoutSegments.frame.width
+        layoutSegments.frame.origin = NSPoint(x: x, y: (height - layoutSegments.frame.height) / 2)
+        x -= margin + buttonSize
+        nextButton.frame = NSRect(x: x, y: (height - buttonSize) / 2, width: buttonSize, height: buttonSize)
+        x -= buttonSize
+        previousButton.frame = NSRect(x: x, y: (height - buttonSize) / 2, width: buttonSize, height: buttonSize)
+        counterLabel.sizeToFit()
+        x -= margin + counterLabel.frame.width
+        counterLabel.frame.origin = NSPoint(x: x, y: (height - counterLabel.frame.height) / 2)
+        pathLabel.sizeToFit()
+        let pathWidth = max(min(pathLabel.frame.width, x - 2 * margin), 0)
+        pathLabel.frame = NSRect(
+            x: margin, y: (height - pathLabel.frame.height) / 2, width: pathWidth, height: pathLabel.frame.height)
+    }
+
+    /// Прокрутка одной панели повторяется в другой (по вертикали и горизонтали) и в жёлобе.
+    private func scrolled(_ source: NSScrollView) {
+        guard !isSyncingScroll else { return }
+        isSyncingScroll = true
+        defer { isSyncingScroll = false }
+        let origin = source.contentView.bounds.origin
+        let other = source === leftScroll ? rightScroll : leftScroll
+        if !other.isHidden, other.contentView.bounds.origin != origin {
+            other.contentView.scroll(to: origin)
+            other.reflectScrolledClipView(other.contentView)
+        }
+        gutter.scrollOffset = origin.y
+    }
+
+    private enum ScrollAlignment {
+        case top
+        /// Строка на трети высоты: видно и изменение, и контекст над ним.
+        case third
+    }
+
+    private func scroll(toRow row: Int, alignment: ScrollAlignment) {
+        let clip = leftScroll.contentView
+        let visibleHeight = clip.bounds.height
+        var y = CGFloat(row) * metrics.rowHeight
+        if alignment == .third { y -= visibleHeight / 3 }
+        let maxY = max(leftPane.frame.height - visibleHeight, 0)
+        y = min(max(y, 0), maxY)
+        clip.scroll(to: NSPoint(x: clip.bounds.origin.x, y: y))
+        leftScroll.reflectScrolledClipView(clip)
+        scrolled(leftScroll)
+    }
+
+    private func topVisibleRow(in layout: DiffLayout) -> Int {
+        Int(floor(leftScroll.contentView.bounds.origin.y / metrics.rowHeight))
+    }
+
+    /// Та же строка файла в другом виде: по номеру новой (или старой) строки. Строка без
+    /// номеров (пропуск) берёт ближайшую строку с номером выше.
+    private func equivalentRow(_ row: Int, from: DiffLayout, to: DiffLayout) -> Int {
+        guard let document, from != to else { return row }
+        var old: Int?
+        var new: Int?
+        switch from {
+        case .sideBySide:
+            for index in stride(from: min(row, document.sideBySide.count - 1), through: 0, by: -1) {
+                let source = document.sideBySide[index]
+                if source.left != nil || source.right != nil {
+                    old = source.left?.number
+                    new = source.right?.number
+                    break
+                }
+            }
+        case .unified:
+            for index in stride(from: min(row, document.unified.count - 1), through: 0, by: -1) {
+                let source = document.unified[index]
+                if source.oldNumber != nil || source.newNumber != nil {
+                    old = source.oldNumber
+                    new = source.newNumber
+                    break
+                }
+            }
+        }
+        guard old != nil || new != nil else { return 0 }
+        switch to {
+        case .sideBySide:
+            return document.sideBySide.firstIndex {
+                (new != nil && $0.right?.number == new) || (new == nil && $0.left?.number == old)
+            } ?? 0
+        case .unified:
+            return document.unified.firstIndex {
+                (new != nil && $0.newNumber == new) || (new == nil && $0.oldNumber == old)
+            } ?? 0
+        }
+    }
+}
+
+/// Полоса заголовка вьюера: фон панели и нижний разделитель.
+@MainActor
+private final class HeaderView: NSView {
+    private let colors = DiffColors()
+
+    override var isFlipped: Bool { true }
+
+    override func draw(_ rect: NSRect) {
+        // Рисуем только внутри своих границ: при снимке dirtyRect может их превышать.
+        let dirtyRect = rect.intersection(bounds)
+        colors.panelBackground.setFill()
+        dirtyRect.fill()
+        colors.separator.setFill()
+        NSRect(x: 0, y: bounds.height - 1, width: bounds.width, height: 1).fill()
+    }
+}
