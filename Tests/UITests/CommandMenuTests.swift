@@ -159,3 +159,31 @@ import Testing
         #expect(searches == 1)
     }
 }
+
+/// ⌘D и ⌥⌘Z: команды слота «Diff» заменяют заглушки и идут по цепочке ответчиков.
+@MainActor
+@Suite struct ChangeCommandsMenuTests {
+    @Test func showDiffAndRollbackAreInMenuWithJetBrainsShortcuts() throws {
+        let registry = CommandRegistry.standard.registering(Command.changeCommands)
+        #expect(registry.catalog(keymap: .jetBrainsMacOS).issues.isEmpty)
+        let controller = CommandController(registry: registry, keymap: .jetBrainsMacOS) {
+            CommandContext(windows: nil, projectWindow: nil)
+        }
+        let menu = controller.makeMainMenu(appName: "App")
+        let git = try #require(menu.items.first { $0.title == "Git" }?.submenu)
+        let diff = try #require(git.items.first { $0.commandID == .showDiff })
+        let rollback = try #require(git.items.first { $0.commandID == .rollback })
+        #expect(diff.keyEquivalent == "d" && diff.keyEquivalentModifierMask == [.command])
+        #expect(rollback.keyEquivalent == "z" && rollback.keyEquivalentModifierMask == [.command, .option])
+        #expect(diff.action == #selector(ChangeActions.showDiff(_:)) && diff.target == nil)
+        #expect(rollback.action == #selector(ChangeActions.rollbackSelected(_:)) && rollback.target == nil)
+    }
+
+    @Test func rollbackDialogListsFiles() {
+        let text = RollbackConfirmation.message(for: (1...12).map { RepoPath("f\($0).txt") }, limit: 10)
+        #expect(text.title == "Rollback 12 files?")
+        #expect(text.details.hasPrefix("f1.txt\nf2.txt"))
+        #expect(text.details.contains("…and 2 more"))
+        #expect(RollbackConfirmation.message(for: ["a/b.txt"]).title == "Rollback b.txt?")
+    }
+}

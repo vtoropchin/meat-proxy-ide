@@ -39,7 +39,10 @@ private final class ManualWatching: FileSystemWatching, Sendable {
 /// git со статусом, который задаёт тест.
 private final class StatusGit: GitClient, Sendable {
     private let entries = Mutex<[StatusEntry]>([])
+    private let calls = Mutex<(unstaged: [RepoPath], discarded: [RepoPath])>(([], []))
     func set(_ entries: [StatusEntry]) { self.entries.withLock { $0 = entries } }
+    var unstaged: [RepoPath] { calls.withLock { $0.unstaged } }
+    var discarded: [RepoPath] { calls.withLock { $0.discarded } }
 
     func status() async throws -> WorkingTreeStatus {
         WorkingTreeStatus(branch: BranchStatus(name: "main"), entries: entries.withLock { $0 })
@@ -51,9 +54,9 @@ private final class StatusGit: GitClient, Sendable {
     func refs() async throws -> [Ref] { [] }
     func remotes() async throws -> [Remote] { [] }
     func stage(_ paths: [RepoPath]) async throws {}
-    func unstage(_ paths: [RepoPath]) async throws {}
+    func unstage(_ paths: [RepoPath]) async throws { calls.withLock { $0.unstaged += paths } }
     func applyToIndex(_ patch: IndexPatch) async throws {}
-    func discardWorkingTreeChanges(_ paths: [RepoPath]) async throws {}
+    func discardWorkingTreeChanges(_ paths: [RepoPath]) async throws { calls.withLock { $0.discarded += paths } }
     func commit(message: String, options: CommitOptions) async throws -> ObjectID { ObjectID("0") }
     func fetch(_ options: FetchOptions) async throws {}
     func pull(_ options: PullOptions) async throws {}
@@ -272,5 +275,102 @@ private func eventually(_ condition: () -> Bool) async {
         controller.window?.setFrameAutosaveName("")
         #expect(controller.context.watcher == nil)
         controller.close()
+    }
+}
+
+// MARK: - Show Diff и Rollback из дерева (⌘D, ⌥⌘Z)
+
+@MainActor
+@Suite(.serialized) struct ProjectTreeChangeActionsTests {
+    private let disk = MemoryDirectories()
+    private let git = StatusGit()
+
+    private func makeView() async -> (ProjectTreeView, ProjectContext) {
+        await disk.set("/r", [dir("src"), file("changed.txt"), file("clean.txt"), file("new.txt")])
+        await disk.set("/r/src", [file("staged.txt")])
+        git.set([
+            StatusEntry(path: "changed.txt", workTree: .modified),
+            StatusEntry(path: "src/staged.txt", index: .modified),
+            StatusEntry(path: "new.txt", kind: .untracked),
+        ])
+        let root = RepositoryRoot(path: "/r")
+        let project = ProjectLocation(path: "/r")
+        let repository = Repository(root: root, git: git)
+        await repository.refresh()
+        let context = ProjectContext(
+            project: project, repository: repository,
+            layout: ProjectLayout(project: project, panels: PanelRegistry.standard.panelIDsByZone, store: NoLayoutStore()))
+        let view = ProjectTreeView(context: context, tree: ProjectTree(root: root, listing: disk, ignore: FixedIgnore()))
+        view.frame = NSRect(x: 0, y: 0, width: 300, height: 600)
+        await eventually { view.outlineView.numberOfRows == 5 }
+        return (view, context)
+    }
+
+    private func select(_ view: ProjectTreeView, _ names: [String]) {
+        let rows = (0 ..< view.outlineView.numberOfRows).filter { row in
+            (view.outlineView.item(atRow: row) as? ProjectTreeNode).map { names.contains($0.name) } ?? false
+        }
+        view.outlineView.selectRowIndexes(IndexSet(rows), byExtendingSelection: false)
+    }
+
+    private func menuItem(_ action: Selector) -> NSMenuItem {
+        NSMenuItem(title: "", action: action, keyEquivalent: "")
+    }
+
+    @Test func showDiffOpensViewerForSelectedChangedFile() async {
+        let (view, context) = await makeView()
+        select(view, ["changed.txt"])
+        #expect(view.validateMenuItem(menuItem(#selector(ProjectTreeView.showDiff(_:)))))
+        view.showDiff(nil)
+        let window = ChangeDiffWindows.controller(for: context)
+        #expect(window?.viewer.source == .workingTree("changed.txt"))
+        #expect(window?.window?.isVisible == true)
+
+        select(view, ["new.txt"])
+        view.showDiff(nil)
+        #expect(window?.viewer.source == .untracked("new.txt"))
+        window?.close()
+
+        // Файл без изменений: пункт недоступен, окно не открывается.
+        select(view, ["clean.txt"])
+        #expect(!view.validateMenuItem(menuItem(#selector(ProjectTreeView.showDiff(_:)))))
+    }
+
+    @Test func diffWindowClosesWithProjectWindowAndIsNotReusedByAnotherProject() async {
+        let (_, context) = await makeView()
+        let projectWindow = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 200, height: 200), styleMask: [.titled, .closable],
+            backing: .buffered, defer: true)
+        projectWindow.isReleasedWhenClosed = false
+        #expect(ChangeDiffWindows.show("changed.txt", in: context, projectWindow: projectWindow))
+        let diff = ChangeDiffWindows.controller(for: context)
+        #expect(diff?.window?.isVisible == true)
+        projectWindow.close()
+        #expect(diff?.window?.isVisible == false)
+        #expect(ChangeDiffWindows.controller(for: context) == nil)
+
+        // Тот же адрес у нового контекста не получает окно старого проекта.
+        #expect(ChangeDiffWindows.show("changed.txt", in: context, projectWindow: nil))
+        let reopened = ChangeDiffWindows.controller(for: context)
+        #expect(reopened !== diff && reopened?.context === context)
+        reopened?.close()
+    }
+
+    @Test func rollbackAsksWithChangedFilesAndCancelLeavesThem() async {
+        let (view, _) = await makeView()
+        var asked: [RepoPath] = []
+        view.confirmRollback = { paths, _ in
+            asked = paths
+            return false
+        }
+        select(view, ["clean.txt", "new.txt"])
+        #expect(!view.validateMenuItem(menuItem(#selector(ProjectTreeView.rollbackSelected(_:)))))
+
+        select(view, ["src", "changed.txt", "new.txt"])
+        #expect(view.validateMenuItem(menuItem(#selector(ProjectTreeView.rollbackSelected(_:)))))
+        view.rollbackSelected(nil)
+        await eventually { !asked.isEmpty }
+        #expect(Set(asked) == ["changed.txt", "src/staged.txt"])
+        #expect(git.discarded.isEmpty && git.unstaged.isEmpty)
     }
 }

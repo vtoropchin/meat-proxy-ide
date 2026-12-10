@@ -365,3 +365,24 @@ final class EditorClipView: NSClipView {
         super.scroll(to: constrainBoundsRect(NSRect(origin: newOrigin, size: bounds.size)).origin)
     }
 }
+
+// MARK: - Show Diff (⌘D)
+
+// Дифф файла вкладки против HEAD. Rollback из редактора не предлагается: несохранённый текст
+// вкладки разошёлся бы с откатом на диске.
+extension EditorPane: NSMenuItemValidation {
+    private var projectContext: ProjectContext? {
+        (window?.windowController as? MainWindowController)?.context
+    }
+
+    @objc func showDiff(_ sender: Any?) {
+        guard let context = projectContext else { return }
+        ChangeDiffWindows.show(document.path, in: context, projectWindow: window)
+    }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        guard menuItem.action == #selector(showDiff(_:)) else { return true }
+        guard let context = projectContext else { return false }
+        return ChangeDiffWindows.source(for: document.path, in: context.repository.status) != nil
+    }
+}

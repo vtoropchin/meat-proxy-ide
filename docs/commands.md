@@ -49,8 +49,8 @@
    `AppCommands.Dependencies` и передайте его в `AppDelegate`:
 
    ```swift
-   // Коммит (⌘K, Rollback ⌥⌘Z):
-   registry.register([.commitDialog(...), .rollback(...)])
+   // Терминал:
+   registry.register(TerminalComposition.toggleCommand)
    ```
 
    Регистрация с ID стандартной команды **заменяет её** (так функция подключает заглушку);
@@ -83,8 +83,8 @@ App, File, Edit, View, Navigate, Git, Window, Help (пустые не показ
 | Fetch | `branchesFetch` | — | fetch всех remote |
 | Create Pull Request… | `createPullRequest` | — | лист создания PR (GitHub) / MR (GitLab) из текущей ветки |
 | Resolve Conflicts… | `conflictsResolve` | — | панель Conflicts (только во время merge/rebase/cherry-pick/revert) |
-| Show Diff | `showDiff` | ⌘D | заглушка (задача diff) |
-| Rollback… | `rollback` | ⌥⌘Z | заглушка (задача коммита) |
+| Show Diff | `showDiff` | ⌘D | дифф выбранного файла активной панели: коммит (окно с флажками строк), дерево проекта, вкладка редактора |
+| Rollback… | `rollback` | ⌥⌘Z | вернуть выбранные файлы к HEAD после диалога со списком: панель коммита, дерево проекта (каталог — изменения внутри); неотслеживаемые не трогаются |
 | Search Everywhere | `searchEverywhere` | ⇧⇧ | попап поиска файлов (`UI/FileSearch`) |
 | Go to File… | `goToFile` | ⇧⌘O | тот же попап поиска файлов |
 | Recent Files | `recentFiles` | ⌘E | попап недавних файлов |
@@ -115,3 +115,20 @@ App, File, Edit, View, Navigate, Git, Window, Help (пустые не показ
 открывается через `ProjectContext.openFile` и записывается в недавние (`RecentFiles`, по
 проекту в UserDefaults, ключ `recentFiles:<путь>`). Пустой запрос показывает недавние файлы.
 Сейчас в недавние попадают только файлы, открытые из попапа.
+
+## Show Diff и Rollback (⌘D, ⌥⌘Z)
+
+Команды `Command.changeCommands` (`Sources/UI/Commands/ChangeCommands.swift`, слот «Diff»
+`AppCommands`) — действия цепочки ответчиков `showDiff(_:)` и `rollbackSelected(_:)`
+протокола `ChangeActions`. Их реализует панель, где фокус: она знает выбранный файл и сама
+решает доступность пункта (`validateMenuItem`). Новая панель с файлами подключается так же:
+реализует `ChangeActions` и `NSMenuItemValidation`.
+
+- Дифф вне панели коммита — `ChangeDiffWindows.show(path, in: context, projectWindow:)`: окно с
+  общим `DiffViewerController`, по одному на окно проекта, закрывается вместе с ним; файл без
+  изменений — `false`.
+- Rollback — вариант использования `RollbackChanges` (Core): кандидаты по статусу
+  (`RollbackPlan`: индекс снимается, файлы из HEAD восстанавливаются; неотслеживаемые и
+  конфликты не трогаются), подтверждение со списком файлов, затем git. Диалог —
+  `RollbackConfirmation.ask`; отказ ничего не меняет. В редакторе Rollback нет: несохранённый
+  текст вкладки разошёлся бы с откатом на диске.

@@ -44,6 +44,8 @@ final class ProjectTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
     private var changesTask: Task<Void, Never>?
     private var activationObserver: (any NSObjectProtocol)?
     private var isRefreshing = false
+    /// Подтверждение Rollback (⌥⌘Z); тесты подменяют диалог.
+    var confirmRollback: @MainActor ([RepoPath], NSWindow?) async -> Bool = RollbackConfirmation.ask
 
     init(context: ProjectContext, tree: ProjectTree) {
         self.context = context
@@ -218,6 +220,11 @@ final class ProjectTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
                 menu.addItem(item("Open", #selector(openAction(_:))))
                 menu.addItem(.separator())
             }
+            if diffPath != nil || canRollback {
+                menu.addItem(item("Show Diff", #selector(showDiff(_:)), key: "d", modifiers: .command))
+                menu.addItem(item("Rollback…", #selector(rollbackSelected(_:)), key: "z", modifiers: [.command, .option]))
+                menu.addItem(.separator())
+            }
             menu.addItem(item("Reveal in Finder", #selector(revealInFinder(_:))))
             menu.addItem(item("Copy Path", #selector(copyPath(_:)), key: "c", modifiers: [.command, .shift]))
             menu.addItem(item("Copy Relative Path", #selector(copyRelativePath(_:)), key: "c", modifiers: [.command, .shift, .option]))
@@ -387,5 +394,42 @@ final class ProjectTreeCellView: NSTableCellView {
         imageView?.image = node.isDirectory ? Self.folderImage : Self.fileImage
         imageView?.contentTintColor = .theme(node.isDirectory ? .textSecondary : .textDisabled)
         toolTip = node.isRoot ? nil : node.path.rawValue
+    }
+}
+
+// MARK: - Show Diff и Rollback (⌘D, ⌥⌘Z)
+
+extension ProjectTreeView: ChangeActions, NSMenuItemValidation {
+    /// Первый выбранный файл с локальными изменениями — для Show Diff.
+    var diffPath: RepoPath? {
+        actionNodes.first { !$0.isDirectory && ChangeDiffWindows.source(for: $0.path, in: context.repository.status) != nil }?
+            .path
+    }
+
+    /// Есть ли среди выбранного (файлы и каталоги) что вернуть к HEAD.
+    var canRollback: Bool {
+        !RollbackChanges.entries(for: actionNodes.map(\.path), in: context.repository.status).isEmpty
+    }
+
+    @objc func showDiff(_ sender: Any?) {
+        guard let path = diffPath else { return }
+        ChangeDiffWindows.show(path, in: context, projectWindow: window)
+    }
+
+    @objc func rollbackSelected(_ sender: Any?) {
+        let paths = actionNodes.map(\.path)
+        guard canRollback else { return }
+        let context = context
+        let window = window
+        let confirm = confirmRollback
+        Task { await RollbackConfirmation.rollback(paths, in: context, window: window, confirm: confirm) }
+    }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        switch menuItem.action {
+        case #selector(showDiff(_:)): diffPath != nil
+        case #selector(rollbackSelected(_:)): canRollback
+        default: true
+        }
     }
 }
