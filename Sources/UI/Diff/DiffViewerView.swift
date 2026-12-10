@@ -430,7 +430,9 @@ public final class DiffViewerView: NSView {
     }
 
     private func topVisibleRow(in layout: DiffLayout) -> Int {
-        Int(floor(leftScroll.contentView.bounds.origin.y / metrics.rowHeight))
+        DiffRowRange.visibleRows(
+            minY: leftScroll.contentView.bounds.origin.y, maxY: leftScroll.contentView.bounds.origin.y,
+            rowHeight: metrics.rowHeight, count: Int.max)?.lowerBound ?? 0
     }
 
     /// Та же строка файла в другом виде: по номеру новой (или старой) строки. Строка без

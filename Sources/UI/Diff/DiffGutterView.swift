@@ -52,7 +52,9 @@ final class DiffGutterView: NSView {
         onMouseDown?()
         guard showsCheckboxes else { return }
         let point = convert(event.locationInWindow, from: nil)
-        let row = Int(floor((point.y + scrollOffset) / metrics.rowHeight))
+        let y = (point.y + scrollOffset) / metrics.rowHeight
+        guard y.isFinite, abs(y) < Double(Int32.max) else { return }
+        let row = Int(floor(y))
         if let block = blocks.firstIndex(where: { $0.rows.contains(row) }) {
             onToggle?(block)
         }
@@ -61,6 +63,7 @@ final class DiffGutterView: NSView {
     override func draw(_ rect: NSRect) {
         // Рисуем только внутри своих границ: при снимке dirtyRect может их превышать.
         let dirtyRect = rect.intersection(bounds)
+        guard !dirtyRect.isNull else { return }
         colors.panelBackground.setFill()
         dirtyRect.fill()
         let rowHeight = metrics.rowHeight
