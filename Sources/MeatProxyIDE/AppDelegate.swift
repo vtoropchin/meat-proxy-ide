@@ -20,9 +20,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let product = Self.productInfo(from: .main)
         // Окружение login-оболочки: PATH для хуков, LFS и credential helper при запуске из Dock.
         let git = GitCLI(environment: .app)
-        // Одна подсветка синтаксиса на приложение: редактор и diff-вьюеры делят кэш грамматик.
+        // Подсветка синтаксиса: у редактора и diff-вьюеров свои экземпляры (свой кэш деревьев и
+        // своя очередь), чтобы разбор сторон большого диффа не задерживал подсветку правки.
         let syntax = TreeSitterHighlighter()
-        DiffViewerController.defaultHighlighter = syntax
+        DiffViewerController.defaultHighlighter = TreeSitterHighlighter(cacheLimit: 2)
         let windows = WindowManager(
             product: product,
             projectEnvironment: ProjectWindowEnvironment(

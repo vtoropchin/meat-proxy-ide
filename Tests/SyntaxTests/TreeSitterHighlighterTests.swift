@@ -198,6 +198,18 @@ import Testing
         }
     }
 
+    /// Кэш ограничен суммарным объёмом: самый свежий файл остаётся, старые вытесняются, и
+    /// подсветка вытесненного файла остаётся верной (разбор с нуля).
+    @Test func cacheBudgetEvictsOlderFilesButKeepsResultsCorrect() async {
+        let highlighter = TreeSitterHighlighter(cacheLimit: 6, cacheBudget: 20)
+        let a = "let first = 1\n"
+        let b = "let second = \"x\"\n"
+        let expectedA = await TreeSitterHighlighter().highlight(a, path: "a.swift")
+        _ = await highlighter.highlight(a, path: "a.swift")
+        _ = await highlighter.highlight(b, path: "b.swift")
+        #expect(await highlighter.highlight(a, path: "a.swift") == expectedA)
+    }
+
     /// Смена языка у того же пути (переименование) не переиспользует чужое дерево.
     @Test func cacheIsPerLanguage() async {
         let highlighter = TreeSitterHighlighter()

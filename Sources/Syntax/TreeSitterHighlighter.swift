@@ -13,6 +13,9 @@ import TreeSitter
 public actor TreeSitterHighlighter: SyntaxHighlighting {
     /// Сколько файлов держат дерево разбора (вкладки редактора, стороны диффа).
     private let cacheLimit: Int
+    /// Суммарная длина (UTF-16) текстов в кэше: дерево разбора в разы больше текста, поэтому
+    /// память ограничивается объёмом, а не только числом файлов.
+    private let cacheBudget: Int
     /// Длиннее (в UTF-16) не подсвечивается: разбор и раскраска огромных файлов не стоят памяти.
     private let maxLength: Int
 
@@ -22,8 +25,11 @@ public actor TreeSitterHighlighter: SyntaxHighlighting {
     /// Порядок использования для вытеснения: последний — самый свежий.
     private var recent: [RepoPath] = []
 
-    public init(cacheLimit: Int = 6, maxLength: Int = 2_000_000) {
+    /// Экземпляр держит свой кэш и свою очередь: редактору и диффу нужны разные, чтобы
+    /// стороны диффа не вытесняли деревья вкладок и не задерживали подсветку правки.
+    public init(cacheLimit: Int = 6, cacheBudget: Int = 1_000_000, maxLength: Int = 1_000_000) {
         self.cacheLimit = max(cacheLimit, 1)
+        self.cacheBudget = cacheBudget
         self.maxLength = maxLength
     }
 
@@ -90,8 +96,12 @@ public actor TreeSitterHighlighter: SyntaxHighlighting {
         cache[path] = parsed
         recent.removeAll { $0 == path }
         recent.append(path)
-        while recent.count > cacheLimit {
-            cache[recent.removeFirst()] = nil
+        var total = cache.values.reduce(0) { $0 + $1.units.count }
+        // Самый свежий файл остаётся всегда: без него правка в нём переразбиралась бы целиком.
+        while recent.count > 1, recent.count > cacheLimit || total > cacheBudget {
+            let evicted = recent.removeFirst()
+            total -= cache[evicted]?.units.count ?? 0
+            cache[evicted] = nil
         }
     }
 
