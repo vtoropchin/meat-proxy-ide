@@ -12,6 +12,8 @@ public final class MainWindowController: NSWindowController {
             backing: .buffered,
             defer: false
         )
+        // Окно живёт столько же, сколько контроллер: ARC, а не AppKit release-on-close.
+        window.isReleasedWhenClosed = false
         window.title = product.displayTitle
         window.contentView = NSHostingView(rootView: EmptyRootView())
         window.center()

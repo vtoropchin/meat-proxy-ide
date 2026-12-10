@@ -7,7 +7,8 @@
 
 - Swift 6 (language mode 6), Swift Package Manager; Xcode-проекта нет, сборка — `swift build`.
 - AppKit lifecycle (`NSApplication` + делегат в `main.swift`), SwiftUI внутри окон через `NSHostingView`.
-- macOS 27+, без App Sandbox, без подписи (локальная сборка в `/Applications`).
+- macOS 27+, без App Sandbox, без подписи сертификатом: `make app` делает только ad-hoc подпись
+  бандла (`codesign --sign -`), локальная сборка в `/Applications`.
 - Тесты — Swift Testing (`import Testing`).
 - Бюджет: < 150 МБ RAM, старт < 1 с. Тяжёлые зависимости не добавлять; новая сторонняя
   зависимость — только осознанным решением.
@@ -33,8 +34,11 @@
 - `UI` не импортирует `Git`: адаптеры передаются в UI через порты `Core` из Main.
 - Время, процессы, файловая система, сеть — через порты `Core`, реализации во внешних модулях.
 
-Граф целей в `Package.swift` запрещает лишние зависимости компилятором,
-`scripts/check-architecture.sh` (входит в `make test`) ловит импорт системных UI-фреймворков.
+Граф целей в `Package.swift` запрещает лишние зависимости компилятором (Makefile передаёт
+`--explicit-target-dependency-import-check error`; голый `swift build` этого не проверяет),
+`scripts/check-architecture.sh` (входит в `make test`) ловит импорт системных UI-фреймворков
+и внешних модулей. Использование в `Core` процессов и файловой системы через Foundation
+скрипт не ловит — это проверяется на ревью.
 
 ## Команды (из корня репозитория)
 
@@ -47,4 +51,5 @@ make run        # открыть установленное приложение
 make clean      # удалить .build и build
 ```
 
-Отдельный модуль: `swift build --target Core` (`Git`, `UI`).
+Отдельный модуль: `swift build --target Core` (`Git`, `UI`). Проверку импортов делает только полная
+сборка (`make build`/`make test`), сборка одной цели её не выполняет.

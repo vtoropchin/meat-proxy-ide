@@ -9,29 +9,39 @@
 APP_NAME      := MeatProxyIDE
 BUILD_DIR     := build
 APP_BUNDLE    := $(BUILD_DIR)/$(APP_NAME).app
+BUNDLE_ID     := local.meatproxyide.MeatProxyIDE
 INSTALL_DIR   := /Applications
+# Компилятор отвергает import модуля, не объявленного зависимостью цели в Package.swift.
+SWIFT_FLAGS   := --explicit-target-dependency-import-check error
 RELEASE_BIN    = $(shell swift build -c release --show-bin-path)/$(APP_NAME)
 
 .PHONY: build test arch-check app install run clean
 
-build:
-	swift build
+build: arch-check
+	swift build $(SWIFT_FLAGS)
 
 arch-check:
 	sh scripts/check-architecture.sh
 
 test: arch-check
-	swift test
+	swift test $(SWIFT_FLAGS)
 
-app:
-	swift build -c release --product $(APP_NAME)
+app: arch-check
+	swift build -c release --product $(APP_NAME) $(SWIFT_FLAGS)
 	rm -rf "$(APP_BUNDLE)"
 	mkdir -p "$(APP_BUNDLE)/Contents/MacOS" "$(APP_BUNDLE)/Contents/Resources"
 	cp "$(RELEASE_BIN)" "$(APP_BUNDLE)/Contents/MacOS/$(APP_NAME)"
 	cp Support/Info.plist "$(APP_BUNDLE)/Contents/Info.plist"
 	printf 'APPL????' > "$(APP_BUNDLE)/Contents/PkgInfo"
+	# Ad-hoc подпись бандла (без сертификата): запечатывает Info.plist, codesign --verify проходит.
+	codesign --force --sign - "$(APP_BUNDLE)"
 
 install: app
+	@if pgrep -x $(APP_NAME) >/dev/null; then \
+		echo "Quitting running $(APP_NAME)..."; \
+		osascript -e 'tell application id "$(BUNDLE_ID)" to quit' || true; \
+		for i in 1 2 3 4 5 6 7 8 9 10; do pgrep -x $(APP_NAME) >/dev/null || break; sleep 0.5; done; \
+	fi
 	rm -rf "$(INSTALL_DIR)/$(APP_NAME).app"
 	ditto "$(APP_BUNDLE)" "$(INSTALL_DIR)/$(APP_NAME).app"
 	@echo "Installed $(INSTALL_DIR)/$(APP_NAME).app"

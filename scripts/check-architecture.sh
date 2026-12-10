@@ -11,7 +11,8 @@ cd "$(dirname "$0")/.."
 fail=0
 check() {
     dir=$1; pattern=$2; why=$3
-    hits=$(grep -rnE "^[[:space:]]*(@[A-Za-z_]+[[:space:]]+)*import[[:space:]]+(class |struct |enum |protocol |func |var |let |typealias )?($pattern)([.[:space:]]|$)" "$dir" --include='*.swift' || true)
+    [ -d "$dir" ] || { echo "Architecture check: missing source directory $dir"; exit 1; }
+    hits=$(grep -rnE --include='*.swift' "^[[:space:]]*(@[A-Za-z_]+[[:space:]]+)*import[[:space:]]+(class |struct |enum |protocol |func |var |let |typealias )?($pattern)([.[:space:]]|$)" "$dir" || true)
     if [ -n "$hits" ]; then
         echo "Dependency Rule violation ($why):"
         echo "$hits"
