@@ -274,14 +274,18 @@ struct GitExecutor: Sendable {
     /// Флаги перед подкомандой: пути без экранирования и без шаблонов pathspec.
     static let globalArguments = ["-c", "core.quotepath=false", "--literal-pathspecs"]
 
+    /// `literalPathspecs: false` — для команд, которые не принимают pathspec magic
+    /// (`check-ignore`: пути в нём не шаблоны и так).
     @discardableResult
-    func run(_ arguments: [String], stdin: [UInt8]? = nil, acceptedExitCodes: Set<Int32> = [0]) async throws
-        -> ProcessOutput
-    {
+    func run(
+        _ arguments: [String], stdin: [UInt8]? = nil, acceptedExitCodes: Set<Int32> = [0],
+        literalPathspecs: Bool = true
+    ) async throws -> ProcessOutput {
+        let global = literalPathspecs ? Self.globalArguments : Self.globalArguments.filter { $0 != "--literal-pathspecs" }
         let output: ProcessOutput
         do {
             output = try await runner.run(
-                executable: executableURL, arguments: Self.globalArguments + arguments,
+                executable: executableURL, arguments: global + arguments,
                 currentDirectory: directory, environment: await environment.resolved(), stdin: stdin)
         } catch let failure as ProcessRunner.Failure {
             if case .launchFailed(let reason) = failure {
