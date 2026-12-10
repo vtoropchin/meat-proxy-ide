@@ -1,0 +1,125 @@
+/// Устойчивый идентификатор команды (action в терминах JetBrains): ключ реестра и keymap.
+public struct CommandID: RawRepresentable, Hashable, Codable, Sendable, ExpressibleByStringLiteral,
+    CustomStringConvertible, Comparable
+{
+    public let rawValue: String
+
+    public init(rawValue: String) {
+        self.rawValue = rawValue
+    }
+
+    public init(stringLiteral value: String) {
+        self.rawValue = value
+    }
+
+    public var description: String { rawValue }
+
+    public static func < (lhs: CommandID, rhs: CommandID) -> Bool {
+        lhs.rawValue < rhs.rawValue
+    }
+}
+
+// Команды MVP. Новая функция может объявить свой ID рядом со своим кодом:
+// `extension CommandID { static let blame: CommandID = "blame" }`.
+extension CommandID {
+    // Приложение и файл
+    public static let hideApp: CommandID = "hideApp"
+    public static let quit: CommandID = "quit"
+    public static let openProject: CommandID = "openProject"
+    public static let cloneRepository: CommandID = "cloneRepository"
+    public static let welcomeScreen: CommandID = "welcomeScreen"
+    public static let closeWindow: CommandID = "closeWindow"
+    // Правка
+    public static let undo: CommandID = "undo"
+    public static let redo: CommandID = "redo"
+    public static let cut: CommandID = "cut"
+    public static let copy: CommandID = "copy"
+    public static let paste: CommandID = "paste"
+    public static let selectAll: CommandID = "selectAll"
+    public static let findInFiles: CommandID = "findInFiles"
+    // Навигация
+    public static let searchEverywhere: CommandID = "searchEverywhere"
+    public static let recentFiles: CommandID = "recentFiles"
+    // Окна инструментов
+    public static let projectToolWindow: CommandID = "projectToolWindow"
+    public static let commitToolWindow: CommandID = "commitToolWindow"
+    public static let gitToolWindow: CommandID = "gitToolWindow"
+    public static let terminalToolWindow: CommandID = "terminalToolWindow"
+    public static let findToolWindow: CommandID = "findToolWindow"
+    // Git
+    public static let commit: CommandID = "commit"
+    public static let push: CommandID = "push"
+    public static let updateProject: CommandID = "updateProject"
+    public static let showDiff: CommandID = "showDiff"
+    public static let rollback: CommandID = "rollback"
+    // Окно
+    public static let minimizeWindow: CommandID = "minimizeWindow"
+}
+
+/// Меню верхнего уровня. Стандартные меню идут в порядке `standardOrder`, новые — после них
+/// по алфавиту названия.
+public struct MenuID: RawRepresentable, Hashable, Codable, Sendable, CustomStringConvertible {
+    /// Название меню в строке меню. Меню приложения называется по продукту при сборке.
+    public let rawValue: String
+
+    public init(rawValue: String) {
+        self.rawValue = rawValue
+    }
+
+    public init(_ title: String) {
+        self.rawValue = title
+    }
+
+    public var description: String { rawValue }
+
+    public static let app = MenuID("App")
+    public static let file = MenuID("File")
+    public static let edit = MenuID("Edit")
+    public static let view = MenuID("View")
+    public static let navigate = MenuID("Navigate")
+    public static let git = MenuID("Git")
+    public static let window = MenuID("Window")
+    public static let help = MenuID("Help")
+
+    public static let standardOrder: [MenuID] = [.app, .file, .edit, .view, .navigate, .git, .window, .help]
+
+    /// Ключ сортировки: стандартные меню — по `standardOrder`, остальные — перед Window по имени.
+    var sortKey: (Int, String) {
+        if let index = Self.standardOrder.firstIndex(of: self) {
+            return (index * 10, "")
+        }
+        let window = Self.standardOrder.firstIndex(of: .window) ?? Self.standardOrder.count
+        return (window * 10 - 1, rawValue)
+    }
+}
+
+/// Место команды в меню: меню, группа (группы разделяются разделителем) и порядок в группе.
+public struct MenuPlacement: Hashable, Sendable {
+    public let menu: MenuID
+    public let group: Int
+    public let order: Int
+
+    public init(_ menu: MenuID, group: Int = 0, order: Int = 0) {
+        self.menu = menu
+        self.group = group
+        self.order = order
+    }
+}
+
+/// Описание команды без поведения: то, что видно в меню и keymap.
+/// Поведение (действие и доступность) задаёт доставка, где команда регистрируется.
+public struct CommandSpec: Hashable, Sendable {
+    public let id: CommandID
+    public let title: String
+    /// `nil` — команда вне меню (доступна только сочетанием, например ⇧⇧).
+    public let menu: MenuPlacement?
+    /// Сочетание, если keymap не задаёт своё.
+    public let defaultShortcut: Shortcut?
+
+    public init(id: CommandID, title: String, menu: MenuPlacement?, defaultShortcut: Shortcut? = nil) {
+        self.id = id
+        self.title = title
+        self.menu = menu
+        self.defaultShortcut = defaultShortcut
+    }
+}

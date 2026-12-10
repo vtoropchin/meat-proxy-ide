@@ -34,25 +34,14 @@ final class HostingComposition: NSObject {
         gitEnvironment = environment
     }
 
-    /// Пункт «Hosting Accounts…» в меню Git (меню создаётся, если его ещё нет).
-    func installMenuItem() {
-        let mainMenu = NSApp.mainMenu ?? Self.makeMinimalMainMenu()
-        let gitMenu: NSMenu
-        if let existing = mainMenu.item(withTitle: "Git")?.submenu {
-            gitMenu = existing
-        } else {
-            gitMenu = NSMenu(title: "Git")
-            let item = NSMenuItem(title: "Git", action: nil, keyEquivalent: "")
-            item.submenu = gitMenu
-            mainMenu.addItem(item)
+    /// Команда «Hosting Accounts…» в меню Git.
+    var accountsCommand: Command {
+        Command(id: .hostingAccounts, title: "Hosting Accounts…", menu: MenuPlacement(.git, group: 9, order: 100)) {
+            [weak self] _ in self?.showHostingAccounts()
         }
-        let item = NSMenuItem(title: "Hosting Accounts…", action: #selector(showHostingAccounts(_:)), keyEquivalent: "")
-        item.target = self
-        gitMenu.addItem(item)
-        NSApp.mainMenu = mainMenu
     }
 
-    @objc private func showHostingAccounts(_ sender: Any?) {
+    private func showHostingAccounts() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
@@ -80,17 +69,10 @@ final class HostingComposition: NSObject {
             alert.runModal()
         }
     }
+}
 
-    /// Меню приложения с «Quit», пока полное главное меню не собрано отдельной задачей.
-    private static func makeMinimalMainMenu() -> NSMenu {
-        let mainMenu = NSMenu()
-        let appItem = NSMenuItem()
-        let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        appItem.submenu = appMenu
-        mainMenu.addItem(appItem)
-        return mainMenu
-    }
+extension CommandID {
+    static let hostingAccounts: CommandID = "hostingAccounts"
 }
 
 /// Настройки хостингов в UserDefaults (JSON под одним ключом).

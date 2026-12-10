@@ -179,14 +179,14 @@ import Testing
 }
 
 @MainActor
-private final class MemoryLayoutStore: WindowLayoutStore {
+final class MemoryLayoutStore: WindowLayoutStore {
     var layout: WindowLayout?
     func loadLayout(for project: ProjectLocation) -> WindowLayout? { layout }
     func saveLayout(_ layout: WindowLayout, for project: ProjectLocation) { self.layout = layout }
 }
 
 /// git, у которого всё пусто: окно не ходит в настоящий репозиторий.
-private struct StubGit: GitClient {
+struct StubGit: GitClient {
     func status() async throws -> WorkingTreeStatus { WorkingTreeStatus(branch: BranchStatus(name: "main"), entries: []) }
     func inProgressOperation() async throws -> InProgressOperation { .none }
     func diff(_ target: DiffTarget, paths: [RepoPath], contextLines: Int) async throws -> [FileDiff] { [] }
