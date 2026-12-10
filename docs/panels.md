@@ -76,7 +76,16 @@
 - `repository: Repository` — модель репозитория окна (`@Observable`: status, refs, операции,
   `reader` для диффа/лога/содержимого). Окно вызывает `refresh()` при открытии и при
   возврате фокуса; наблюдатель FSEvents дополняет это своей задачей;
-- `layout: ProjectLayout` — раскладка; панель может открыть другую: `context.layout.showPanel(.commit)`.
+- `layout: ProjectLayout` — раскладка; панель может открыть другую: `context.layout.showPanel(.commit)`;
+- `watcher: WorkspaceWatcher?` — наблюдатель FSEvents окна (`ProjectWindowEnvironment.fileWatching`,
+  в приложении — `LiveFileWatchingFactory`): запускается при открытии окна, останавливается при
+  закрытии; после каждой пачки изменений обновляет `repository`, затем шлёт `WorkspaceChange`
+  подписчикам `watcher.changes()` (дерево проекта перечитывает затронутые каталоги);
+- `openFiles: OpenFilesMonitor?` — открытые в редакторе файлы и их сверка с диском (тот же
+  наблюдатель);
+- `openFile: (RepoPath) -> Void` — открыть файл в редакторе. По умолчанию ничего не делает;
+  редактор ставит его в `setEditorArea` (`context.openFile = { path in ... }`), а дерево проекта,
+  поиск и лог вызывают.
 
 ## Центральная область (редактор)
 

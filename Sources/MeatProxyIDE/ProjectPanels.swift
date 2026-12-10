@@ -15,7 +15,7 @@ enum ProjectPanels {
 
     private static func register(into registry: inout PanelRegistry) {
         // Дерево проекта (слева):
-        // registry.register(.projectTree)
+        registry.register(.projectTree(makeTree: ProjectTreeComposition.makeTree))
 
         // Коммит (слева):
         // registry.register(.commitPanel)
