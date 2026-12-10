@@ -64,6 +64,8 @@ private struct FakeGit: GitClient {
     func merge(_ revision: String, options: MergeOptions) async throws {}
     func rebase(onto revision: String) async throws {}
     func control(_ operation: InProgressOperation, _ action: OperationControl) async throws {}
+    func cherryPick(_ commit: ObjectID, mainline: Int?) async throws {}
+    func revert(_ commit: ObjectID, mainline: Int?) async throws {}
 }
 
 @MainActor

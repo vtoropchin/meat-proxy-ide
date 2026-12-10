@@ -24,7 +24,7 @@ enum ProjectPanels {
         // registry.register(.terminalPanel)
 
         // Git log (снизу):
-        // registry.register(.gitLogPanel)
+        registry.register(.gitLogPanel)
 
         // Find in Files (снизу):
         // registry.register(.findPanel)

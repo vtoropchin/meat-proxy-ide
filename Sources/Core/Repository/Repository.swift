@@ -121,6 +121,16 @@ public final class Repository {
         try await mutate { try await $0.control(operation, action) }
     }
 
+    /// Cherry-pick коммита; у merge-коммита изменения берутся относительно первого родителя.
+    public func cherryPick(_ commit: Commit) async throws {
+        try await mutate { try await $0.cherryPick(commit.id, mainline: commit.isMerge ? 1 : nil) }
+    }
+
+    /// Revert коммита; у merge-коммита откатываются изменения относительно первого родителя.
+    public func revert(_ commit: Commit) async throws {
+        try await mutate { try await $0.revert(commit.id, mainline: commit.isMerge ? 1 : nil) }
+    }
+
     // MARK: - Внутреннее
 
     /// Операция, затем обновление — и при успехе, и при ошибке (частично выполненный

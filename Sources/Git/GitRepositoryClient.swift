@@ -256,6 +256,16 @@ public struct GitRepositoryClient: GitClient {
         try await executor.run([command, flag])
     }
 
+    // MARK: CommitApplying
+
+    public func cherryPick(_ commit: ObjectID, mainline: Int?) async throws {
+        try await executor.run(["cherry-pick"] + (mainline.map { ["-m", String($0)] } ?? []) + ["--end-of-options", commit.hex])
+    }
+
+    public func revert(_ commit: ObjectID, mainline: Int?) async throws {
+        try await executor.run(["revert", "--no-edit"] + (mainline.map { ["-m", String($0)] } ?? []) + ["--end-of-options", commit.hex])
+    }
+
     // MARK: Внутреннее
 
     private func hasHead() async throws -> Bool {

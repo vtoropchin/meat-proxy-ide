@@ -1,0 +1,469 @@
+import AppKit
+import Core
+import SwiftUI
+
+extension PanelDescriptor {
+    /// Панель Git log (снизу): заменяет заглушку `.gitLog`.
+    public static var gitLogPanel: PanelDescriptor {
+        PanelDescriptor(
+            id: .gitLog, title: "Git", zone: .bottom, order: 200, symbol: "point.3.connected.trianglepath.dotted"
+        ) { context in
+            GitLogViewController(repository: context.repository).view
+        }
+    }
+}
+
+/// Форматы дат лога.
+enum LogFormatting {
+    @MainActor private static let short: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .short
+        formatter.timeStyle = .short
+        return formatter
+    }()
+
+    @MainActor private static let full: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .medium
+        return formatter
+    }()
+
+    @MainActor static func shortDate(_ timestamp: Int64) -> String {
+        short.string(from: Date(timeIntervalSince1970: TimeInterval(timestamp)))
+    }
+
+    @MainActor static func fullDate(_ timestamp: Int64) -> String {
+        full.string(from: Date(timeIntervalSince1970: TimeInterval(timestamp)))
+    }
+}
+
+/// Вью панели держит свой контроллер: панель создаётся один раз на окно, и контроллер
+/// живёт, пока живёт вью.
+private final class GitLogContainerView: NSView {
+    var controller: GitLogViewController?
+    /// Первая раскладка с настоящей шириной: начальные доли таблицы, деталей и диффа.
+    var onFirstLayout: ((CGFloat) -> Void)?
+
+    override var wantsUpdateLayer: Bool { true }
+
+    /// Фон панели; вызывается и при смене системной темы.
+    override func updateLayer() {
+        layer?.backgroundColor = NSColor.theme(.panelBackground).cgColor
+    }
+
+    override func layout() {
+        super.layout()
+        if bounds.width > 0, let action = onFirstLayout {
+            onFirstLayout = nil
+            action(bounds.width)
+        }
+    }
+}
+
+/// Панель Git log: фильтры, таблица коммитов с графом (виртуализированная), детали
+/// выбранного коммита и дифф файла. Данные и действия — `GitLogModel` (Core).
+@MainActor
+public final class GitLogViewController: NSObject {
+    public let model: GitLogModel
+    /// Вью панели. Держит контроллер сама (контроллер держит её слабо — без цикла ссылок).
+    public var view: NSView { container ?? NSView() }
+    private weak var container: GitLogContainerView?
+
+    let tableView = NSTableView()
+    let branchPopUp = NSPopUpButton(frame: .zero, pullsDown: false)
+    let textField = NSSearchField()
+    let authorField = NSSearchField()
+    let statusLabel = NSTextField(labelWithString: "")
+    private let diffController: DiffViewerController
+    private var shownRefs: [Ref] = []
+
+    private enum Column {
+        static let subject = NSUserInterfaceItemIdentifier("subject")
+        static let author = NSUserInterfaceItemIdentifier("author")
+        static let date = NSUserInterfaceItemIdentifier("date")
+        static let hash = NSUserInterfaceItemIdentifier("hash")
+    }
+
+    static let rowHeight: CGFloat = 22
+
+    public init(repository: Repository) {
+        model = GitLogModel(repository: repository)
+        diffController = DiffViewerController(reader: repository.reader)
+        let container = GitLogContainerView()
+        self.container = container
+        super.init()
+        container.wantsLayer = true
+        container.controller = self
+        shownRefs = repository.refs
+        buildViews()
+        model.startReload()
+        trackHistory()
+        trackStatus()
+        trackRefs()
+    }
+
+    // MARK: - Вью
+
+    private func buildViews() {
+        branchPopUp.controlSize = .small
+        branchPopUp.font = .systemFont(ofSize: 11)
+        branchPopUp.target = self
+        branchPopUp.action = #selector(branchChanged(_:))
+        rebuildBranchMenu()
+
+        textField.placeholderString = "Text or hash"
+        textField.controlSize = .small
+        textField.font = .systemFont(ofSize: 11)
+        textField.sendsSearchStringImmediately = false
+        textField.target = self
+        textField.action = #selector(filterChanged(_:))
+        authorField.placeholderString = "Author"
+        authorField.controlSize = .small
+        authorField.font = .systemFont(ofSize: 11)
+        authorField.target = self
+        authorField.action = #selector(filterChanged(_:))
+        statusLabel.font = .systemFont(ofSize: 11)
+        statusLabel.textColor = .theme(.textSecondary)
+        statusLabel.lineBreakMode = .byTruncatingTail
+        statusLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
+        let filterBar = NSStackView(views: [textField, branchPopUp, authorField, statusLabel])
+        filterBar.orientation = .horizontal
+        filterBar.spacing = 6
+        filterBar.edgeInsets = NSEdgeInsets(top: 4, left: 6, bottom: 4, right: 6)
+        textField.widthAnchor.constraint(equalToConstant: 200).isActive = true
+        authorField.widthAnchor.constraint(equalToConstant: 120).isActive = true
+        branchPopUp.widthAnchor.constraint(equalToConstant: 160).isActive = true
+
+        configureTable()
+        let scroll = NSScrollView()
+        scroll.documentView = tableView
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.drawsBackground = false
+
+        let left = NSStackView(views: [filterBar, scroll])
+        left.orientation = .vertical
+        left.spacing = 0
+        left.alignment = .leading
+        filterBar.widthAnchor.constraint(equalTo: left.widthAnchor).isActive = true
+        scroll.widthAnchor.constraint(equalTo: left.widthAnchor).isActive = true
+
+        let details = NSHostingView(rootView: CommitDetailsView(model: model) { [weak self] id, path in
+            self?.showDiff(commit: id, path: path)
+        })
+        diffController.view.showMessage("Select a file to view its changes")
+
+        let split = NSSplitView()
+        split.isVertical = true
+        split.dividerStyle = .thin
+        split.addArrangedSubview(left)
+        split.addArrangedSubview(details)
+        split.addArrangedSubview(diffController.view)
+        // При изменении ширины растёт и ужимается в первую очередь таблица.
+        split.setHoldingPriority(.defaultLow, forSubviewAt: 0)
+        split.setHoldingPriority(.defaultLow + 20, forSubviewAt: 1)
+        split.setHoldingPriority(.defaultLow + 10, forSubviewAt: 2)
+        left.widthAnchor.constraint(greaterThanOrEqualToConstant: 320).isActive = true
+        details.widthAnchor.constraint(greaterThanOrEqualToConstant: 200).isActive = true
+
+        split.translatesAutoresizingMaskIntoConstraints = false
+        guard let view = container else { return }
+        view.onFirstLayout = { [weak split] width in
+            split?.setPosition((width * 0.5).rounded(), ofDividerAt: 0)
+            split?.setPosition((width * 0.7).rounded(), ofDividerAt: 1)
+        }
+        view.addSubview(split)
+        NSLayoutConstraint.activate([
+            split.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            split.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            split.topAnchor.constraint(equalTo: view.topAnchor),
+            split.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        ])
+    }
+
+    private func configureTable() {
+        func column(_ id: NSUserInterfaceItemIdentifier, _ title: String, width: CGFloat) -> NSTableColumn {
+            let column = NSTableColumn(identifier: id)
+            column.title = title
+            column.width = width
+            return column
+        }
+        let subject = column(Column.subject, "Subject", width: 300)
+        subject.minWidth = 120
+        subject.resizingMask = [.autoresizingMask, .userResizingMask]
+        tableView.addTableColumn(subject)
+        tableView.addTableColumn(column(Column.author, "Author", width: 130))
+        tableView.addTableColumn(column(Column.date, "Date", width: 120))
+        tableView.addTableColumn(column(Column.hash, "Hash", width: 72))
+        tableView.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
+        tableView.rowHeight = Self.rowHeight
+        // Без зазора между строками: линии графа соседних строк смыкаются.
+        tableView.intercellSpacing = NSSize(width: 0, height: 0)
+        tableView.style = .plain
+        tableView.backgroundColor = .theme(.panelBackground)
+        tableView.gridStyleMask = []
+        tableView.allowsMultipleSelection = false
+        tableView.dataSource = self
+        tableView.delegate = self
+        tableView.menu = makeMenu()
+    }
+
+    // MARK: - Модель → вью
+
+    /// Строки таблицы: история, фильтр, граф, метки ссылок.
+    private func trackHistory() {
+        withObservationTracking {
+            _ = model.visible
+            _ = model.graph
+            _ = model.refsByCommit
+            _ = model.showsGraph
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.reloadTable()
+                self?.trackHistory()
+            }
+        }
+    }
+
+    private func reloadTable() {
+        tableView.reloadData()
+        if let selection = model.selection, let row = model.row(of: selection) {
+            tableView.selectRowIndexes([row], byExtendingSelection: false)
+        }
+    }
+
+    private func trackStatus() {
+        let text = withObservationTracking {
+            statusText()
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in self?.trackStatus() }
+        }
+        statusLabel.stringValue = text
+        let isError = model.loadError != nil || model.actionError != nil
+        statusLabel.textColor = .theme(isError ? .statusError : .textSecondary)
+        statusLabel.toolTip = text
+    }
+
+    private func statusText() -> String {
+        if let error = model.actionError { return error.message.isEmpty ? "Action failed" : error.message }
+        if let error = model.loadError { return error.message.isEmpty ? "Cannot read history" : error.message }
+        if model.isLoading { return "Loading…" }
+        if model.isPerformingAction { return "Working…" }
+        let count = model.visible.count
+        var text = "\(count) commit" + (count == 1 ? "" : "s")
+        if model.isTruncated { text += " (first \(GitLogModel.commitLimit))" }
+        return text
+    }
+
+    /// Ссылки репозитория: меню веток и перечитывание лога после коммитов, checkout, fetch.
+    private func trackRefs() {
+        let refs = withObservationTracking {
+            model.repository.refs
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in self?.trackRefs() }
+        }
+        if refs != shownRefs {
+            shownRefs = refs
+            rebuildBranchMenu()
+            Task { await model.refsChanged() }
+        }
+    }
+
+    private func rebuildBranchMenu() {
+        let menu = NSMenu()
+        let all = NSMenuItem(title: "All branches", action: nil, keyEquivalent: "")
+        menu.addItem(all)
+        var selected = all
+        let branches = model.branches
+        if !branches.isEmpty { menu.addItem(.separator()) }
+        for ref in branches {
+            let item = NSMenuItem(title: ref.shortName, action: nil, keyEquivalent: "")
+            item.representedObject = ref.fullName
+            menu.addItem(item)
+            if ref.fullName == model.filter.branch { selected = item }
+        }
+        branchPopUp.menu = menu
+        branchPopUp.select(selected)
+    }
+
+    // MARK: - Действия пользователя
+
+    @objc private func branchChanged(_ sender: NSPopUpButton) {
+        model.filter.branch = sender.selectedItem?.representedObject as? String
+    }
+
+    @objc private func filterChanged(_ sender: NSSearchField) {
+        model.filter.text = textField.stringValue
+        model.filter.author = authorField.stringValue
+    }
+
+    private func showDiff(commit: ObjectID, path: RepoPath?) {
+        guard let path else {
+            diffController.view.showMessage("Select a file to view its changes")
+            return
+        }
+        diffController.show(.commit(commit, path))
+    }
+
+    private func makeMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.delegate = self
+        menu.addItem(withTitle: "Copy Revision Number", action: #selector(copyHash(_:)), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Checkout Revision", action: #selector(checkoutRevision(_:)), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Cherry-Pick", action: #selector(cherryPick(_:)), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Revert Commit", action: #selector(revertCommit(_:)), keyEquivalent: "").target = self
+        return menu
+    }
+
+    /// Коммит под контекстным меню (щелчок правой кнопкой) или выбранный.
+    private var targetCommit: Commit? {
+        let row = tableView.clickedRow >= 0 ? tableView.clickedRow : tableView.selectedRow
+        guard row >= 0, row < model.visible.count else { return nil }
+        return model.commit(atRow: row)
+    }
+
+    @objc func copyHash(_ sender: Any?) {
+        guard let commit = targetCommit else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(commit.id.hex, forType: .string)
+    }
+
+    @objc func checkoutRevision(_ sender: Any?) { perform(.checkout) }
+    @objc func cherryPick(_ sender: Any?) { perform(.cherryPick) }
+    @objc func revertCommit(_ sender: Any?) { perform(.revert) }
+
+    private func perform(_ action: LogAction) {
+        guard let commit = targetCommit, !model.isPerformingAction else { return }
+        Task { await model.perform(action, on: commit) }
+    }
+}
+
+// MARK: - Таблица
+
+extension GitLogViewController: NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
+    public func numberOfRows(in tableView: NSTableView) -> Int {
+        model.visible.count
+    }
+
+    public func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+        guard let id = tableColumn?.identifier, row < model.visible.count else { return nil }
+        let commit = model.commit(atRow: row)
+        if id == Column.subject {
+            let cell = tableView.makeView(withIdentifier: id, owner: nil) as? SubjectCellView ?? SubjectCellView(identifier: id)
+            let graphWidth = model.showsGraph ? GraphMetrics.width(lanes: model.graph.maxWidth) : 0
+            cell.configure(
+                commit: commit, graphRow: model.showsGraph ? model.graphRow(atRow: row) : nil,
+                graphWidth: graphWidth, refs: model.refsByCommit[commit.id] ?? [])
+            return cell
+        }
+        let cell = tableView.makeView(withIdentifier: id, owner: nil) as? TextCellView ?? TextCellView(identifier: id)
+        switch id {
+        case Column.author: cell.set(commit.author.name, token: .textSecondary)
+        case Column.date: cell.set(LogFormatting.shortDate(commit.author.timestamp), token: .textSecondary)
+        default: cell.set(commit.id.short(), token: .textSecondary, monospaced: true)
+        }
+        return cell
+    }
+
+    public func tableViewSelectionDidChange(_ notification: Notification) {
+        let row = tableView.selectedRow
+        let id = row >= 0 && row < model.visible.count ? model.commit(atRow: row).id : nil
+        guard id != model.selection else { return }
+        model.select(id)
+        diffController.view.showMessage("Select a file to view its changes")
+    }
+
+    public func menuNeedsUpdate(_ menu: NSMenu) {
+        let enabled = targetCommit != nil && !model.isPerformingAction
+        for item in menu.items { item.isEnabled = enabled }
+    }
+}
+
+/// Строка «граф + метки ссылок + заголовок».
+private final class SubjectCellView: NSTableCellView {
+    private let graph = GraphCellView()
+    private let label = NSTextField(labelWithString: "")
+    private var graphWidth: NSLayoutConstraint!
+
+    init(identifier: NSUserInterfaceItemIdentifier) {
+        super.init(frame: .zero)
+        self.identifier = identifier
+        label.lineBreakMode = .byTruncatingTail
+        label.cell?.truncatesLastVisibleLine = true
+        for view in [graph, label] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(view)
+        }
+        graphWidth = graph.widthAnchor.constraint(equalToConstant: 0)
+        NSLayoutConstraint.activate([
+            graph.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
+            graph.topAnchor.constraint(equalTo: topAnchor),
+            graph.bottomAnchor.constraint(equalTo: bottomAnchor),
+            graphWidth,
+            label.leadingAnchor.constraint(equalTo: graph.trailingAnchor, constant: 4),
+            label.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -4),
+            label.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func configure(commit: Commit, graphRow: GraphRow?, graphWidth: CGFloat, refs: [Ref]) {
+        graph.row = graphRow
+        graph.isMerge = commit.isMerge
+        graph.isHidden = graphRow == nil
+        self.graphWidth.constant = graphWidth
+        let text = NSMutableAttributedString()
+        for ref in refs.sorted(by: Self.refOrder) {
+            let token: ThemeToken = ref.isHead ? .accent : ref.kind == .tag ? .statusWarning
+                : ref.kind == .remoteBranch ? .fileStatusRenamed : .fileStatusAdded
+            text.append(NSAttributedString(string: ref.shortName + "  ", attributes: [
+                .font: NSFont.systemFont(ofSize: 11, weight: .semibold), .foregroundColor: NSColor.theme(token),
+            ]))
+        }
+        text.append(NSAttributedString(string: commit.subject, attributes: [
+            .font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.theme(.textPrimary),
+        ]))
+        label.attributedStringValue = text
+        toolTip = nil
+    }
+
+    private static func refOrder(_ lhs: Ref, _ rhs: Ref) -> Bool {
+        func rank(_ ref: Ref) -> Int {
+            ref.isHead ? 0 : ref.kind == .localBranch ? 1 : ref.kind == .remoteBranch ? 2 : 3
+        }
+        return (rank(lhs), lhs.fullName) < (rank(rhs), rhs.fullName)
+    }
+}
+
+/// Текстовая ячейка (автор, дата, хэш).
+private final class TextCellView: NSTableCellView {
+    private let label = NSTextField(labelWithString: "")
+
+    init(identifier: NSUserInterfaceItemIdentifier) {
+        super.init(frame: .zero)
+        self.identifier = identifier
+        label.lineBreakMode = .byTruncatingTail
+        label.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(label)
+        textField = label
+        NSLayoutConstraint.activate([
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
+            label.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -4),
+            label.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func set(_ text: String, token: ThemeToken, monospaced: Bool = false) {
+        label.stringValue = text
+        label.textColor = .theme(token)
+        label.font = monospaced ? .monospacedSystemFont(ofSize: 11, weight: .regular) : .systemFont(ofSize: 11)
+    }
+}

@@ -1,0 +1,282 @@
+import Observation
+
+/// Файл, изменённый коммитом (относительно первого родителя).
+public struct CommitFile: Equatable, Sendable, Identifiable {
+    public var path: RepoPath
+    /// Прежний путь переименованного или скопированного файла.
+    public var oldPath: RepoPath?
+    public var change: FileDiff.Change
+
+    public init(path: RepoPath, oldPath: RepoPath? = nil, change: FileDiff.Change) {
+        self.path = path
+        self.oldPath = oldPath
+        self.change = change
+    }
+
+    public var id: RepoPath { path }
+}
+
+/// Детали выбранного коммита: сам коммит и его файлы.
+public struct CommitDetails: Equatable, Sendable {
+    public var commit: Commit
+    /// `nil`, пока файлы читаются.
+    public var files: [CommitFile]?
+    public var filesError: GitError?
+
+    public init(commit: Commit, files: [CommitFile]? = nil, filesError: GitError? = nil) {
+        self.commit = commit
+        self.files = files
+        self.filesError = filesError
+    }
+}
+
+/// Действие над коммитом из лога.
+public enum LogAction: Equatable, Sendable {
+    /// Detached HEAD на коммите.
+    case checkout
+    case cherryPick
+    case revert
+}
+
+/// Модель панели Git log: история с графом, фильтр, выбранный коммит и его детали, действия.
+///
+/// История читается через `Repository.reader` (порт `HistoryReading`) вне главного потока;
+/// граф раскладывается там же. Действия идут методами `Repository`, после них снимок
+/// репозитория обновляется, и лог перечитывается при изменении ссылок (`refsChanged()`).
+@MainActor
+@Observable
+public final class GitLogModel {
+    /// Предел чтения истории: дальше лог обрезается (линии к непрочитанным родителям уходят вниз).
+    public static let commitLimit = 100_000
+
+    /// Прочитанная история в порядке `git log --topo-order`.
+    public private(set) var commits: [Commit] = []
+    /// Граф всей прочитанной истории; строка `i` — коммит `commits[i]`.
+    public private(set) var graph = CommitGraph(rows: [])
+    /// Индексы `commits`, прошедшие фильтр, — строки таблицы.
+    public private(set) var visible: [Int] = []
+    /// Ссылки по коммитам — метки в строках.
+    public private(set) var refsByCommit: [ObjectID: [Ref]] = [:]
+    public private(set) var isLoading = false
+    public private(set) var loadError: GitError?
+    /// Лог обрезан пределом `commitLimit`.
+    public private(set) var isTruncated = false
+
+    public private(set) var selection: ObjectID?
+    public private(set) var details: CommitDetails?
+    /// Ошибка последнего действия; сбрасывается следующим действием.
+    public private(set) var actionError: GitError?
+    public private(set) var isPerformingAction = false
+
+    /// Фильтр. Смена ветки перечитывает историю, автор и текст отбирают из прочитанной.
+    public var filter = LogFilter() {
+        didSet {
+            guard filter != oldValue else { return }
+            if filter.branch != oldValue.branch {
+                startReload()
+            } else {
+                applyFilter()
+            }
+        }
+    }
+
+    /// Рисовать ли граф: при отборе по автору или тексту строки идут не подряд.
+    public var showsGraph: Bool { !filter.narrowsCommits }
+
+    /// Ветки для фильтра: локальные, затем remote.
+    public var branches: [Ref] {
+        repository.refs.filter { $0.kind == .localBranch } + repository.refs.filter { $0.kind == .remoteBranch }
+    }
+
+    @ObservationIgnored public let repository: Repository
+    @ObservationIgnored private let limit: Int
+    @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var loading: Task<Void, Never>?
+    @ObservationIgnored private var detailsGeneration = 0
+    @ObservationIgnored private var loadedRefs: [Ref]?
+    @ObservationIgnored private var indexByID: [ObjectID: Int] = [:]
+
+    public init(repository: Repository, limit: Int = GitLogModel.commitLimit) {
+        self.repository = repository
+        self.limit = limit
+    }
+
+    /// Строка таблицы → коммит.
+    public func commit(atRow row: Int) -> Commit { commits[visible[row]] }
+
+    /// Строка графа для строки таблицы.
+    public func graphRow(atRow row: Int) -> GraphRow { graph.rows[visible[row]] }
+
+    /// Строка таблицы коммита (с учётом фильтра); `nil`, если коммит не показан.
+    public func row(of id: ObjectID) -> Int? {
+        guard let index = indexByID[id] else { return nil }
+        return Self.binarySearch(visible, index)
+    }
+
+    /// Перечитать историю. Новая загрузка отменяет результат предыдущей.
+    public func reload() async {
+        await startReload().value
+    }
+
+    /// Ожидание текущей загрузки (смена ветки в фильтре запускает её сама).
+    public func waitUntilLoaded() async {
+        await loading?.value
+    }
+
+    /// Начать перечитывание, не дожидаясь его (вью при создании); ждать — `waitUntilLoaded()`.
+    @discardableResult
+    public func startReload() -> Task<Void, Never> {
+        // Прежняя загрузка больше не нужна: отмена останавливает её git.
+        loading?.cancel()
+        let task = Task { await load() }
+        loading = task
+        return task
+    }
+
+    private func load() async {
+        generation += 1
+        let current = generation
+        let refs = repository.refs
+        let query = LogQuery(revisions: filter.revisions, maxCount: limit + 1, topoOrder: true)
+        isLoading = true
+        let result = await Self.load(query, limit: limit, reader: repository.reader)
+        guard current == generation else { return }
+        isLoading = false
+        loadedRefs = refs
+        switch result {
+        case .success(let loaded):
+            commits = loaded.commits
+            graph = loaded.graph
+            isTruncated = loaded.truncated
+            indexByID = Dictionary(loaded.commits.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+            loadError = nil
+        case .failure(let error):
+            commits = []
+            graph = CommitGraph(rows: [])
+            isTruncated = false
+            indexByID = [:]
+            loadError = error
+        }
+        refsByCommit = Dictionary(grouping: refs, by: \.commit)
+        applyFilter()
+        // Выбранный коммит пропал из истории (другая ветка, reset) — выбор снимается.
+        if let selection, indexByID[selection] == nil {
+            select(nil)
+        }
+    }
+
+    /// Ссылки репозитория изменились (новый коммит, checkout, fetch): перечитать, если они
+    /// отличаются от тех, с которыми лог читался.
+    public func refsChanged() async {
+        guard loadedRefs != repository.refs else { return }
+        await reload()
+    }
+
+    /// Выбрать коммит и прочитать его файлы.
+    public func select(_ id: ObjectID?) {
+        detailsGeneration += 1
+        let current = detailsGeneration
+        selection = id
+        guard let id, let index = indexByID[id] else {
+            details = nil
+            return
+        }
+        let commit = commits[index]
+        details = CommitDetails(commit: commit)
+        let reader = repository.reader
+        Task {
+            let result = await Self.loadFiles(of: id, reader: reader)
+            guard current == self.detailsGeneration else { return }
+            switch result {
+            case .success(let files): self.details?.files = files
+            case .failure(let error): self.details?.filesError = error
+            }
+        }
+    }
+
+    /// Ожидание чтения файлов выбранного коммита (для тестов).
+    public func waitForDetails() async {
+        while let details, details.files == nil, details.filesError == nil {
+            await Task.yield()
+        }
+    }
+
+    /// Выполнить действие над коммитом. Ошибка остаётся в `actionError`.
+    public func perform(_ action: LogAction, on commit: Commit) async {
+        actionError = nil
+        isPerformingAction = true
+        defer { isPerformingAction = false }
+        do {
+            switch action {
+            case .checkout: try await repository.checkout(.detached(commit.id.hex))
+            case .cherryPick: try await repository.cherryPick(commit)
+            case .revert: try await repository.revert(commit)
+            }
+        } catch let error as GitError {
+            actionError = error
+        } catch is CancellationError {
+            return
+        } catch {
+            actionError = GitError(kind: .commandFailed, message: String(describing: error))
+        }
+        await refsChanged()
+    }
+
+    // MARK: - Внутреннее
+
+    private func applyFilter() {
+        if filter.narrowsCommits {
+            let matches = filter.predicate()
+            visible = commits.indices.filter { matches(commits[$0]) }
+        } else {
+            visible = Array(commits.indices)
+        }
+    }
+
+    private struct Loaded: Sendable {
+        var commits: [Commit]
+        var graph: CommitGraph
+        var truncated: Bool
+    }
+
+    @concurrent
+    private nonisolated static func load(
+        _ query: LogQuery, limit: Int, reader: any RepositoryReading
+    ) async -> Result<Loaded, GitError> {
+        do {
+            var commits = try await reader.log(query)
+            let truncated = commits.count > limit
+            if truncated { commits.removeLast(commits.count - limit) }
+            try Task.checkCancellation()
+            return .success(Loaded(commits: commits, graph: CommitGraph.layout(commits), truncated: truncated))
+        } catch let error as GitError {
+            return .failure(error)
+        } catch {
+            return .failure(GitError(kind: .commandFailed, message: String(describing: error)))
+        }
+    }
+
+    @concurrent
+    private nonisolated static func loadFiles(
+        of id: ObjectID, reader: any RepositoryReading
+    ) async -> Result<[CommitFile], GitError> {
+        do {
+            let diffs = try await reader.diff(.commit(id), paths: [], contextLines: 0)
+            return .success(diffs.map { CommitFile(path: $0.path, oldPath: $0.newPath == nil || $0.oldPath == $0.newPath ? nil : $0.oldPath, change: $0.change) })
+        } catch let error as GitError {
+            return .failure(error)
+        } catch {
+            return .failure(GitError(kind: .commandFailed, message: String(describing: error)))
+        }
+    }
+
+    private static func binarySearch(_ sorted: [Int], _ value: Int) -> Int? {
+        var low = 0
+        var high = sorted.count
+        while low < high {
+            let mid = (low + high) / 2
+            if sorted[mid] < value { low = mid + 1 } else { high = mid }
+        }
+        return low < sorted.count && sorted[low] == value ? low : nil
+    }
+}

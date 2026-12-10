@@ -1,0 +1,143 @@
+import Core
+import SwiftUI
+
+/// Детали выбранного коммита: сообщение, автор, хэши, файлы. Выбор файла показывает его дифф.
+struct CommitDetailsView: View {
+    let model: GitLogModel
+    let onSelectFile: (ObjectID, RepoPath?) -> Void
+
+    @State private var selectedPath: RepoPath?
+
+    var body: some View {
+        Group {
+            if let details = model.details {
+                content(details)
+            } else {
+                Text("Select a commit")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Color.theme(.textDisabled))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .background(Color.theme(.panelBackground))
+        .onChange(of: model.details?.commit.id) {
+            selectedPath = nil
+        }
+    }
+
+    private func content(_ details: CommitDetails) -> some View {
+        let commit = details.commit
+        return VStack(alignment: .leading, spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(commit.subject)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.theme(.textPrimary))
+                    if !commit.body.isEmpty {
+                        Text(commit.body)
+                            .font(.system(size: 12))
+                            .foregroundStyle(Color.theme(.textPrimary))
+                    }
+                    Text("\(commit.author.name) <\(commit.author.email)>")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Color.theme(.textSecondary))
+                    Text(LogFormatting.fullDate(commit.author.timestamp))
+                        .font(.system(size: 11))
+                        .foregroundStyle(Color.theme(.textSecondary))
+                    Text(commit.id.hex)
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(Color.theme(.textSecondary))
+                    if !commit.parents.isEmpty {
+                        Text("Parents: " + commit.parents.map { $0.short() }.joined(separator: ", "))
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(Color.theme(.textSecondary))
+                    }
+                }
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(8)
+            }
+            .frame(maxHeight: 160)
+            Divider().overlay(Color.theme(.separator))
+            files(details)
+        }
+    }
+
+    @ViewBuilder
+    private func files(_ details: CommitDetails) -> some View {
+        if let error = details.filesError {
+            message(error.message.isEmpty ? "Cannot load files" : error.message)
+        } else if let files = details.files {
+            if files.isEmpty {
+                message("No changed files")
+            } else {
+                List(files, selection: Binding(
+                    get: { selectedPath },
+                    set: { path in
+                        selectedPath = path
+                        onSelectFile(details.commit.id, path)
+                    }
+                )) { file in
+                    FileRow(file: file).tag(file.path)
+                }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+            }
+        } else {
+            message("Loading…")
+        }
+    }
+
+    private func message(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 12))
+            .foregroundStyle(Color.theme(.textDisabled))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+private struct FileRow: View {
+    let file: CommitFile
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(letter)
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .foregroundStyle(Color.theme(token))
+                .frame(width: 12)
+            Text(file.path.fileName)
+                .font(.system(size: 12))
+                .foregroundStyle(Color.theme(token))
+            Text(directory)
+                .font(.system(size: 11))
+                .foregroundStyle(Color.theme(.textSecondary))
+                .lineLimit(1)
+                .truncationMode(.head)
+        }
+        .help(file.oldPath.map { "\($0) → \(file.path)" } ?? file.path.rawValue)
+    }
+
+    private var directory: String {
+        let parts = file.path.rawValue.split(separator: "/")
+        return parts.count > 1 ? parts.dropLast().joined(separator: "/") : ""
+    }
+
+    private var letter: String {
+        switch file.change {
+        case .added: "A"
+        case .deleted: "D"
+        case .renamed: "R"
+        case .copied: "C"
+        case .modified: "M"
+        }
+    }
+
+    private var token: ThemeToken {
+        switch file.change {
+        case .added: .fileStatusAdded
+        case .deleted: .fileStatusDeleted
+        case .renamed, .copied: .fileStatusRenamed
+        case .modified: .fileStatusModified
+        }
+    }
+}

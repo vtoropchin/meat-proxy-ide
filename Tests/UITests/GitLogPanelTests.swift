@@ -1,0 +1,171 @@
+import AppKit
+import Core
+import Foundation
+import Testing
+@testable import UI
+
+/// git с заданной историей: линейная main со слиянием ветки через каждые `mergeEvery` коммитов.
+private struct HistoryGit: GitClient {
+    let commits: [Commit]
+    let refList: [Ref]
+
+    init(count: Int, mergeEvery: Int = 7) {
+        var made: [Commit] = []
+        let signature = Signature(name: "Dev", email: "dev@example.com", timestamp: 1_700_000_000)
+        var main = "m0"
+        made.append(Commit(id: ObjectID(main), parents: [], author: signature, committer: signature, subject: "root"))
+        var feature: String?
+        for n in 1..<count {
+            let id = "c\(n)"
+            var parents: [String]
+            if n % mergeEvery == 0, let side = feature {
+                parents = [main, side]
+                feature = nil
+                main = id
+            } else if n % 3 == 0 {
+                parents = [feature ?? main]
+                feature = id
+            } else {
+                parents = [main]
+                main = id
+            }
+            made.append(Commit(
+                id: ObjectID(id), parents: parents.map(ObjectID.init), author: signature, committer: signature,
+                subject: n % 5 == 0 ? "Fix bug \(n)" : "Change \(n)"))
+        }
+        commits = made.reversed()
+        refList = [Ref(fullName: "refs/heads/main", kind: .localBranch, target: ObjectID(main), isHead: true)]
+    }
+
+    func status() async throws -> WorkingTreeStatus { WorkingTreeStatus(branch: BranchStatus(name: "main"), entries: []) }
+    func inProgressOperation() async throws -> InProgressOperation { .none }
+    func diff(_ target: DiffTarget, paths: [RepoPath], contextLines: Int) async throws -> [FileDiff] {
+        [FileDiff(oldPath: "a.txt", newPath: "a.txt", change: .modified)]
+    }
+    func content(of path: RepoPath, at version: FileVersion) async throws -> [UInt8] { [] }
+    func log(_ query: LogQuery) async throws -> [Commit] {
+        query.maxCount.map { Array(commits.prefix($0)) } ?? commits
+    }
+    func refs() async throws -> [Ref] { refList }
+    func remotes() async throws -> [Remote] { [] }
+    func stage(_ paths: [RepoPath]) async throws {}
+    func unstage(_ paths: [RepoPath]) async throws {}
+    func applyToIndex(_ patch: IndexPatch) async throws {}
+    func discardWorkingTreeChanges(_ paths: [RepoPath]) async throws {}
+    func commit(message: String, options: CommitOptions) async throws -> ObjectID { ObjectID("0") }
+    func fetch(_ options: FetchOptions) async throws {}
+    func pull(_ options: PullOptions) async throws {}
+    func push(_ options: PushOptions) async throws {}
+    func checkout(_ target: CheckoutTarget) async throws {}
+    func createBranch(_ name: String, startPoint: String?) async throws {}
+    func deleteBranch(_ name: String, force: Bool) async throws {}
+    func merge(_ revision: String, options: MergeOptions) async throws {}
+    func rebase(onto revision: String) async throws {}
+    func control(_ operation: InProgressOperation, _ action: OperationControl) async throws {}
+    func cherryPick(_ commit: ObjectID, mainline: Int?) async throws {}
+    func revert(_ commit: ObjectID, mainline: Int?) async throws {}
+}
+
+@MainActor
+@Suite struct GitLogPanelTests {
+    private func makePanel(count: Int) async -> (NSWindow, GitLogViewController) {
+        let repository = Repository(root: RepositoryRoot(path: "/r"), git: HistoryGit(count: count))
+        await repository.refresh()
+        let controller = GitLogViewController(repository: repository)
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 1400, height: 400), styleMask: [.titled, .resizable],
+            backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = controller.view
+        await controller.model.waitUntilLoaded()
+        await settle()
+        window.contentView?.layoutSubtreeIfNeeded()
+        return (window, controller)
+    }
+
+    /// Дать отработать задачам главного актора (наблюдение модели → таблица).
+    private func settle() async {
+        for _ in 0..<20 { await Task.yield() }
+    }
+
+    @Test func tableShowsHistoryWithGraphAndRefs() async {
+        let (window, panel) = await makePanel(count: 100)
+        defer { window.close() }
+
+        #expect(panel.tableView.numberOfRows == 100)
+        #expect(panel.model.graph.maxWidth == 2)
+        let mainRow = panel.model.row(of: panel.model.repository.refs[0].target) ?? -1
+        let row = panel.tableView.view(atColumn: 0, row: mainRow, makeIfNecessary: true)
+        let graph = row?.subviews.compactMap { $0 as? GraphCellView }.first
+        #expect(graph?.row != nil && graph?.isHidden == false)
+        let label = row?.subviews.compactMap { $0 as? NSTextField }.first
+        #expect(label?.stringValue.hasPrefix("main") == true, "метка ветки перед заголовком")
+        #expect(panel.statusLabel.stringValue == "100 commits")
+        #expect(panel.branchPopUp.itemTitles.contains("main"))
+    }
+
+    @Test func filterNarrowsRowsAndHidesGraph() async {
+        let (window, panel) = await makePanel(count: 100)
+        defer { window.close() }
+
+        panel.textField.stringValue = "fix bug"
+        panel.textField.sendAction(panel.textField.action, to: panel.textField.target)
+        await settle()
+
+        #expect(panel.tableView.numberOfRows == 19)
+        let row = panel.tableView.view(atColumn: 0, row: 0, makeIfNecessary: true)
+        #expect(row?.subviews.compactMap { $0 as? GraphCellView }.first?.isHidden == true)
+        #expect(panel.statusLabel.stringValue == "19 commits")
+    }
+
+    @Test func selectingRowLoadsDetails() async {
+        let (window, panel) = await makePanel(count: 20)
+        defer { window.close() }
+
+        panel.tableView.selectRowIndexes([3], byExtendingSelection: false)
+        #expect(panel.model.selection == panel.model.commit(atRow: 3).id)
+        await panel.model.waitForDetails()
+        #expect(panel.model.details?.files?.map(\.path) == ["a.txt"])
+    }
+
+    @Test func copyRevisionNumberPutsHashOnPasteboard() async {
+        let (window, panel) = await makePanel(count: 5)
+        defer { window.close() }
+        panel.tableView.selectRowIndexes([1], byExtendingSelection: false)
+        let pasteboard = NSPasteboard.general
+        let saved = pasteboard.string(forType: .string)
+        defer {
+            pasteboard.clearContents()
+            if let saved { pasteboard.setString(saved, forType: .string) }
+        }
+        panel.copyHash(nil)
+        #expect(pasteboard.string(forType: .string) == panel.model.commit(atRow: 1).id.hex)
+    }
+
+    /// Приёмка «50k листается плавно»: таблица виртуализирована (создаются вью только видимых
+    /// строк), а строка готовится за микросекунды — прокрутка по всей истории укладывается
+    /// в бюджет кадра на каждом шаге.
+    @Test func fiftyThousandRowsScrollWithinFrameBudget() async {
+        let (window, panel) = await makePanel(count: 50_000)
+        defer { window.close() }
+        #expect(panel.tableView.numberOfRows == 50_000)
+
+        let clock = ContinuousClock()
+        let scroll = panel.tableView.enclosingScrollView!
+        let steps = 200
+        var worst = Duration.zero
+        for step in 0..<steps {
+            let row = step * (50_000 / steps)
+            let time = clock.measure {
+                panel.tableView.scrollRowToVisible(row)
+                scroll.layoutSubtreeIfNeeded()
+                panel.tableView.displayIfNeeded()
+            }
+            worst = max(worst, time)
+        }
+        let visible = panel.tableView.rows(in: panel.tableView.visibleRect).length
+        print("log 50k scroll: worst step \(worst), visible rows \(visible)")
+        #expect(worst < .milliseconds(50), "шаг прокрутки (отрисовка видимых строк)")
+    }
+}
+
