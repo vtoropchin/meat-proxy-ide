@@ -36,6 +36,11 @@ struct DiffColors {
     let accent = NSColor.theme(.accent)
     let accentForeground = NSColor.theme(.accentForeground)
 
+    /// Цвет класса подсветки синтаксиса: токены `syntax*` темы.
+    func syntax(_ kind: SyntaxKind) -> NSColor {
+        NSColor.theme(kind.themeToken)
+    }
+
     func background(_ background: DiffPaneLine.Background) -> NSColor? {
         switch background {
         case .none: nil
@@ -168,6 +173,11 @@ final class DiffPaneView: NSView {
             let text = NSMutableAttributedString(string: line.text, attributes: textAttributes)
             let inlineColor = line.inlineIsDeletion ? colors.inlineDeleted : colors.inlineInserted
             let length = text.length
+            for span in line.syntax where span.range.lowerBound >= 0 && span.range.upperBound <= length {
+                text.addAttribute(
+                    .foregroundColor, value: colors.syntax(span.kind),
+                    range: NSRange(location: span.range.lowerBound, length: span.range.count))
+            }
             for range in line.inline where range.lowerBound < length {
                 let clamped = NSRange(location: range.lowerBound, length: min(range.upperBound, length) - range.lowerBound)
                 text.addAttribute(.backgroundColor, value: inlineColor, range: clamped)

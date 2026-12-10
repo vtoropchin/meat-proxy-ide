@@ -5,6 +5,7 @@
 #   UI   — без Git, Hosting и FileSystem (адаптеры подключает только Main).
 #   Hosting — без UI-фреймворков, UI и Git.
 #   FileSystem — без AppKit/SwiftUI/Cocoa, без UI и Git.
+#   Syntax — без AppKit/SwiftUI/Cocoa и других адаптеров; tree-sitter не выходит за его пределы.
 # Граф целей в Package.swift это тоже запрещает компилятором; скрипт ловит
 # импорт системных UI-фреймворков, которых граф не видит.
 set -eu
@@ -29,6 +30,9 @@ check Sources/Hosting 'AppKit|SwiftUI|Cocoa|UIKit|Git|UI' 'Hosting imports UI or
 check Sources/UI   'Hosting' 'UI imports the Hosting adapter'
 check Sources/FileSystem 'AppKit|SwiftUI|Cocoa|UIKit|Git|UI' 'FileSystem imports UI or another adapter'
 check Sources/UI   'FileSystem' 'UI imports the FileSystem adapter'
+check Sources/Syntax 'AppKit|SwiftUI|Cocoa|UIKit|Git|UI|Hosting|FileSystem' 'Syntax imports UI or another adapter'
+check Sources/Core 'Syntax|SwiftTreeSitter|TreeSitter[A-Za-z]*' 'Core imports the Syntax adapter or tree-sitter'
+check Sources/UI   'Syntax|SwiftTreeSitter|TreeSitter[A-Za-z]*' 'UI imports the Syntax adapter or tree-sitter'
 
 # Тема: в UI цвета берутся только из дизайн-токенов (NSColor.theme / Color.theme).
 # Литералы и системные цвета допустимы лишь в Sources/UI/Theme, который переводит палитру темы в цвета платформы.

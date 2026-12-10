@@ -108,7 +108,7 @@ registry.setEditorArea { context in NSHostingView(rootView: EditorAreaView(conte
 | Кому | Как |
 |---|---|
 | Дерево проекта, Find in Files, коммит — открыть файл | `await context.editor.open(path, at: TextPosition(line: 12, column: 5))`; позиция необязательна, уже открытый файл выбирается |
-| Подсветка синтаксиса (tree-sitter) | реализовать порт `SyntaxHighlighting` (спаны в UTF-16 + `SyntaxKind` → токены `syntax*`) и передать в `EditorSession(files:baseline:highlighter:)` в `makeEditor`; без него текст одним цветом |
+| Подсветка синтаксиса (tree-sitter) | модуль `Syntax`: `TreeSitterHighlighter` реализует порт `SyntaxHighlighting` (спаны в UTF-16 + `SyntaxKind` → токены `syntax*`). Main создаёт один экземпляр и передаёт его в `EditorSession(files:baseline:highlighter:)` в `makeEditor` и в `DiffViewerController.defaultHighlighter` (diff-вьюеры, созданные панелями сами, берут его по умолчанию; явно — `DiffViewerController(reader:highlighter:)`). Без него текст одним цветом. Новый язык: грамматика в `Package.swift`, случай в `SyntaxLanguage`, запрос — `scripts/generate-syntax-queries.sh` |
 | Сверка с диском (FSEvents) | адаптер `OpenDocumentsObserver` → `OpenFilesMonitor` (`editorDidOpen` → `track`, `editorDidClose` → `untrack`, `editorDidChangeUnsavedState` → `setUnsavedChanges`, `editorDidSave` → `didSave`), передаётся в `EditorSession(…, observer:)` в `makeEditor` (или `editor.observer`); сессию хранить слабо. Обратно: `reload(path, bytes)` → `editor.reloadFromDisk(path, content:)`, `deleted(path)` → `editor.fileDeletedOnDisk(path)` |
 | Баннер внешних изменений | над редактором в слоте Main: `NSHostingView(rootView: VStack(spacing: 0) { баннер; EditorAreaView(context: context) })` |
 
