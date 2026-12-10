@@ -181,15 +181,9 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
     @objc func rollbackSelected(_ sender: Any?) {
         let paths = workflow.rollbackCandidates(outline.selectedFiles)
         guard !paths.isEmpty, let window else { return }
-        let alert = NSAlert()
-        alert.messageText = paths.count == 1 ? "Rollback \(paths[0].fileName)?" : "Rollback \(paths.count) files?"
-        alert.informativeText = "Local changes will be lost: files return to the last commit. Unversioned files are not touched."
-        alert.alertStyle = .warning
-        alert.addButton(withTitle: "Rollback")
-        alert.addButton(withTitle: "Cancel")
-        alert.beginSheetModal(for: window) { [weak self] response in
-            guard response == .alertFirstButtonReturn, let self else { return }
-            Task { await self.workflow.rollback(paths) }
+        Task { [weak self] in
+            guard await RollbackConfirmation.ask(paths, in: window), let self else { return }
+            await self.workflow.rollback(paths)
         }
     }
 
@@ -442,3 +436,6 @@ final class CommitMessageTextView: NSTextView {
         window?.selectPreviousKeyView(sender)
     }
 }
+
+// ⌘D и ⌥⌘Z главного меню (`Command.changeCommands`) приходят сюда по цепочке ответчиков.
+extension CommitPanelView: ChangeActions {}

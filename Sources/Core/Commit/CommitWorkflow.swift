@@ -251,24 +251,18 @@ public final class CommitWorkflow {
     }
 
     private func rollbackEntries(_ paths: [RepoPath]) -> [StatusEntry] {
-        let wanted = Set(paths)
-        return (repository.status?.entries ?? []).filter { entry in
-            guard wanted.contains(entry.path), let status = CommitFileStatus(entry) else { return false }
-            return status != .untracked && status != .conflicted
-        }
+        RollbackChanges.entries(for: paths, in: repository.status)
     }
 
     /// Вернуть файлы к HEAD (подтверждение — у вью). Неотслеживаемые не трогаются.
     public func rollback(_ paths: [RepoPath]) async {
         guard !isBusy else { return }
         let entries = rollbackEntries(paths)
-        let plan = RollbackPlan(entries: entries)
-        guard !plan.isEmpty else { return }
+        guard !RollbackPlan(entries: entries).isEmpty else { return }
         isBusy = true
         defer { isBusy = false }
         do {
-            if !plan.unstage.isEmpty { try await repository.unstage(plan.unstage) }
-            if !plan.restore.isEmpty { try await repository.discardWorkingTreeChanges(plan.restore) }
+            try await RollbackChanges.perform(entries, in: repository)
             outcome = .rolledBack(count: entries.count)
         } catch {
             outcome = .failed(message: Self.describe(error))

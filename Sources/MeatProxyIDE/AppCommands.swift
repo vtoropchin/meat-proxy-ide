@@ -50,7 +50,7 @@ enum AppCommands {
         // Терминал (⌥F12 уже переключает панель Terminal):
         registry.register(TerminalComposition.toggleCommand)
 
-        // Редактор (Save All ⌘S, Find ⌘F, Replace ⌘R, Line/Column ⌘L; Recent Files ⌘E — заглушка):
+        // Редактор (Save All ⌘S, Find ⌘F, Replace ⌘R, Line/Column ⌘L; Recent Files ⌘E — в слоте «Поиск файлов»):
         registry.register(Command.editorCommands)
 
         // Дерево проекта (⌘1 уже переключает панель Project):
@@ -62,8 +62,8 @@ enum AppCommands {
         // Git log (⌘9 уже переключает панель Git):
         // registry.register(...)
 
-        // Diff (⌘D):
-        // registry.register(...)
+        // Diff и Rollback (⌘D, ⌥⌘Z) — по цепочке ответчиков к панели коммита, дереву проекта, редактору:
+        registry.register(Command.changeCommands)
 
         // Синхронизация (Push ⌘⇧K, Update Project ⌘T, Fetch); попап веток — в статус-баре:
         registry.register(Command.branchSyncCommands)
