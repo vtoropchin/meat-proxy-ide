@@ -1,0 +1,529 @@
+import AppKit
+import Core
+import SwiftUI
+
+extension PanelDescriptor {
+    /// Панель Pull Requests / Merge Requests (слева, после Commit). `makeModel` собирает
+    /// вариант использования для окна (Main: хостинг и клиенты API). Панель ставит
+    /// `context.openPullRequest`: созданный PR/MR открывается в ней.
+    public static func pullRequestsPanel(
+        makeModel: @escaping @MainActor (ProjectContext) -> PullRequestListModel
+    ) -> PanelDescriptor {
+        PanelDescriptor(
+            id: .pullRequests, title: "Pull Requests", zone: .left, order: 300,
+            symbol: "arrow.triangle.pull"
+        ) { context in
+            PullRequestsPanelView(context: context, model: makeModel(context))
+        }
+    }
+}
+
+/// Вью панели: держит модель, окно диффа и автообновление (до закрытия окна проекта).
+@MainActor
+final class PullRequestsPanelView: NSView {
+    let model: PullRequestListModel
+    let diffWindow: PullRequestDiffWindowController
+    private let context: ProjectContext
+    private var refreshTask: Task<Void, Never>?
+    private var closeObserver: (any NSObjectProtocol)?
+
+    init(context: ProjectContext, model: PullRequestListModel) {
+        self.context = context
+        self.model = model
+        diffWindow = PullRequestDiffWindowController(reader: model.repository.reader)
+        super.init(frame: .zero)
+        let diffWindow = diffWindow
+        let hosting = NSHostingView(
+            rootView: PullRequestsView(
+                model: model,
+                openDiff: { file in
+                    guard let source = model.diffSource(for: file) else { return }
+                    diffWindow.show(source, number: model.selectedNumber)
+                }))
+        hosting.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(hosting)
+        NSLayoutConstraint.activate([
+            hosting.leadingAnchor.constraint(equalTo: leadingAnchor),
+            hosting.trailingAnchor.constraint(equalTo: trailingAnchor),
+            hosting.topAnchor.constraint(equalTo: topAnchor),
+            hosting.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+        // Панели нет (окно пересобрано) — как стандартный обработчик: запомнить и открыть панель.
+        context.openPullRequest = { [weak self, weak context] pullRequest in
+            if let self {
+                self.show(pullRequest)
+            } else {
+                context?.pendingPullRequest = pullRequest
+                context?.layout.showPanel(.pullRequests)
+            }
+        }
+        if let pending = context.pendingPullRequest {
+            context.pendingPullRequest = nil
+            show(pending)
+        } else {
+            Task { await model.load() }
+        }
+        let layout = context.layout
+        refreshTask = Task { [model] in
+            await model.runAutoRefresh(isVisible: { layout.isShowing(.pullRequests) })
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    /// Открыть панель и выбрать PR/MR.
+    func show(_ pullRequest: PullRequest) {
+        context.layout.showPanel(.pullRequests)
+        Task { await model.show(pullRequest) }
+    }
+
+    /// Автообновление живёт, пока открыто окно проекта: панель может временно уходить из
+    /// иерархии при переключении панелей.
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard let window, closeObserver == nil else { return }
+        closeObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification, object: window, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.stop() }
+        }
+    }
+
+    func stop() {
+        refreshTask?.cancel()
+        refreshTask = nil
+        if let closeObserver { NotificationCenter.default.removeObserver(closeObserver) }
+        closeObserver = nil
+        diffWindow.close()
+    }
+
+    var isAutoRefreshing: Bool { refreshTask != nil }
+}
+
+/// Открыть страницу хостинга в браузере. Только http(s): адреса приходят с сервера.
+@MainActor
+enum BrowserLink {
+    static func url(_ string: String?) -> URL? {
+        guard let string, let url = URL(string: string), let scheme = url.scheme?.lowercased(),
+            scheme == "https" || scheme == "http", url.host() != nil
+        else { return nil }
+        return url
+    }
+
+    static func open(_ string: String?) {
+        guard let url = url(string) else { return }
+        NSWorkspace.shared.open(url)
+    }
+}
+
+// MARK: - SwiftUI
+
+struct PullRequestsView: View {
+    @Bindable var model: PullRequestListModel
+    let openDiff: @MainActor (PullRequestListModel.ChangedFile) -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            toolbar
+            Divider()
+            content
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color.theme(.panelBackground))
+    }
+
+    private var toolbar: some View {
+        HStack(spacing: 6) {
+            Picker("Filter", selection: $model.filter) {
+                ForEach(PullRequestFilter.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .controlSize(.small)
+            Spacer(minLength: 0)
+            if model.isRefreshing {
+                ProgressView().controlSize(.small)
+            }
+            Button {
+                Task { await model.load() }
+            } label: {
+                Image(systemName: "arrow.clockwise")
+            }
+            .buttonStyle(.borderless)
+            .help("Refresh")
+            .disabled(model.isRefreshing)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+    }
+
+    @ViewBuilder private var content: some View {
+        switch model.phase {
+        case .idle, .loading:
+            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .unavailable(let message):
+            Text(message)
+                .font(.system(size: 12))
+                .foregroundStyle(Color.theme(.textSecondary))
+                .multilineTextAlignment(.center)
+                .padding(16)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .ready:
+            VStack(alignment: .leading, spacing: 0) {
+                CurrentBranchCIView(model: model)
+                if let failure = model.failure {
+                    Text(failure)
+                        .font(.system(size: 11))
+                        .foregroundStyle(Color.theme(.statusError))
+                        .padding(.horizontal, 8)
+                        .padding(.bottom, 4)
+                }
+                Divider()
+                VSplitView {
+                    PullRequestListView(model: model)
+                        .frame(minHeight: 80)
+                    if model.selectedItem != nil {
+                        PullRequestDetailsView(model: model, openDiff: openDiff)
+                            .frame(minHeight: 120)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Статус CI текущей ветки — виден без перехода в браузер.
+struct CurrentBranchCIView: View {
+    let model: PullRequestListModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                Image(systemName: "arrow.triangle.branch").foregroundStyle(Color.theme(.textSecondary))
+                Text(model.currentBranch ?? "Detached HEAD")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Color.theme(.textPrimary))
+                    .lineLimit(1)
+                if let item = model.currentBranchItem {
+                    Button("#\(item.pullRequest.number)") {
+                        Task { await model.select(item.pullRequest.number) }
+                    }
+                    .buttonStyle(.link)
+                    .font(.system(size: 12))
+                    .help(item.pullRequest.title)
+                }
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 6) {
+                if let status = model.currentBranchCI {
+                    CIBadge(state: status.state)
+                    Text(CIText.summary(status))
+                        .font(.system(size: 11))
+                        .foregroundStyle(Color.theme(.textSecondary))
+                        .lineLimit(1)
+                } else if model.currentBranchCommit == nil {
+                    Text("No commits").font(.system(size: 11)).foregroundStyle(Color.theme(.textSecondary))
+                } else {
+                    Text("CI status unknown").font(.system(size: 11)).foregroundStyle(Color.theme(.textSecondary))
+                }
+                if let commit = model.currentBranchCommit {
+                    Text(commit.short()).font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(Color.theme(.textDisabled))
+                }
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Current branch CI")
+    }
+}
+
+struct PullRequestListView: View {
+    @Bindable var model: PullRequestListModel
+
+    var body: some View {
+        let items = model.visibleItems
+        if items.isEmpty {
+            Text(emptyText)
+                .font(.system(size: 12))
+                .foregroundStyle(Color.theme(.textSecondary))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            List(
+                items,
+                selection: Binding(
+                    get: { model.selectedNumber },
+                    set: { number in Task { await model.select(number) } })
+            ) { item in
+                PullRequestRow(item: item, isCurrentBranch: item.id == model.currentBranchItem?.id)
+                    .tag(item.pullRequest.number)
+                    .contextMenu {
+                        Button("Open in Browser") { BrowserLink.open(item.pullRequest.webURL) }
+                    }
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+        }
+    }
+
+    private var emptyText: String {
+        let name = model.connection?.target.kind.pullRequestAbbreviation ?? "PR"
+        return switch model.filter {
+        case .all: "No open \(name)s"
+        case .mine: model.user == nil ? "Cannot tell who you are on the server" : "You have no open \(name)s"
+        case .reviewRequested: model.user == nil ? "Cannot tell who you are on the server" : "No reviews requested"
+        }
+    }
+}
+
+struct PullRequestRow: View {
+    let item: PullRequestListItem
+    let isCurrentBranch: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 4) {
+                if item.pullRequest.isDraft {
+                    Text("Draft").font(.system(size: 10, weight: .medium))
+                        .padding(.horizontal, 4)
+                        .background(Color.theme(.hoverBackground), in: RoundedRectangle(cornerRadius: 3))
+                        .foregroundStyle(Color.theme(.textSecondary))
+                }
+                Text(item.pullRequest.title)
+                    .font(.system(size: 12, weight: isCurrentBranch ? .semibold : .regular))
+                    .foregroundStyle(Color.theme(.textPrimary))
+                    .lineLimit(1)
+            }
+            Text("#\(item.pullRequest.number) \(item.pullRequest.sourceBranch) → \(item.pullRequest.targetBranch) · \(item.author)")
+                .font(.system(size: 11))
+                .foregroundStyle(Color.theme(.textSecondary))
+                .lineLimit(1)
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+struct PullRequestDetailsView: View {
+    let model: PullRequestListModel
+    let openDiff: @MainActor (PullRequestListModel.ChangedFile) -> Void
+
+    var body: some View {
+        if let item = model.selectedItem {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    header(item)
+                    checks
+                    files
+                }
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private func header(_ item: PullRequestListItem) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(item.pullRequest.title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color.theme(.textPrimary))
+                .textSelection(.enabled)
+            Text(
+                "#\(item.pullRequest.number) · \(item.pullRequest.isDraft ? "Draft" : item.pullRequest.state.rawValue.capitalized) · \(item.author)"
+            )
+            .font(.system(size: 11))
+            .foregroundStyle(Color.theme(.textSecondary))
+            Text("\(item.pullRequest.sourceBranch) → \(item.pullRequest.targetBranch)")
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundStyle(Color.theme(.textSecondary))
+            if !item.reviewers.isEmpty {
+                Text("Reviewers: \(item.reviewers.joined(separator: ", "))")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.theme(.textSecondary))
+            }
+            Button("Open in Browser") { BrowserLink.open(item.pullRequest.webURL) }
+                .controlSize(.small)
+        }
+    }
+
+    @ViewBuilder private var checks: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                Text("Checks").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.theme(.textSecondary))
+                if let status = model.selectedCI {
+                    CIBadge(state: status.state)
+                    if let url = status.webURL {
+                        Button("Pipeline") { BrowserLink.open(url) }.buttonStyle(.link).font(.system(size: 11))
+                    }
+                }
+            }
+            if let status = model.selectedCI {
+                ForEach(status.checks) { check in
+                    HStack(spacing: 6) {
+                        CIBadge(state: check.state)
+                        if check.webURL != nil {
+                            Button(check.name) { BrowserLink.open(check.webURL) }
+                                .buttonStyle(.link)
+                                .font(.system(size: 11))
+                        } else {
+                            Text(check.name).font(.system(size: 11)).foregroundStyle(Color.theme(.textPrimary))
+                        }
+                    }
+                }
+                if status.checks.isEmpty {
+                    Text("No checks").font(.system(size: 11)).foregroundStyle(Color.theme(.textDisabled))
+                }
+            } else if model.files == .loading {
+                ProgressView().controlSize(.small)
+            } else {
+                Text("CI status unknown").font(.system(size: 11)).foregroundStyle(Color.theme(.textDisabled))
+            }
+        }
+    }
+
+    @ViewBuilder private var files: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Files").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.theme(.textSecondary))
+            switch model.files {
+            case .loading?, nil:
+                ProgressView().controlSize(.small)
+            case .failed(let message)?:
+                Text(message).font(.system(size: 11)).foregroundStyle(Color.theme(.statusError))
+            case .loaded(let changed)?:
+                if changed.isEmpty {
+                    Text("No changes").font(.system(size: 11)).foregroundStyle(Color.theme(.textDisabled))
+                }
+                ForEach(changed) { file in
+                    Button {
+                        openDiff(file)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(ChangeText.letter(file.change))
+                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(ChangeText.color(file.change))
+                            Text(file.oldPath.map { "\($0.rawValue) → \(file.path.rawValue)" } ?? file.path.rawValue)
+                                .font(.system(size: 11))
+                                .foregroundStyle(Color.theme(.textPrimary))
+                                .lineLimit(1)
+                                .truncationMode(.head)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Show diff")
+                }
+            }
+        }
+    }
+}
+
+/// Значок состояния CI.
+struct CIBadge: View {
+    let state: CIState
+
+    var body: some View {
+        Image(systemName: CIText.symbol(state))
+            .foregroundStyle(CIText.color(state))
+            .font(.system(size: 11))
+            .help(state.title)
+            .accessibilityLabel(state.title)
+    }
+}
+
+enum CIText {
+    static func symbol(_ state: CIState) -> String {
+        switch state {
+        case .none: "circle.dashed"
+        case .pending: "clock"
+        case .running: "circle.dotted.circle"
+        case .success: "checkmark.circle.fill"
+        case .failure: "xmark.circle.fill"
+        case .canceled: "slash.circle"
+        case .skipped: "arrow.uturn.right.circle"
+        }
+    }
+
+    @MainActor static func color(_ state: CIState) -> Color {
+        switch state {
+        case .success: .theme(.statusSuccess)
+        case .failure: .theme(.statusError)
+        case .pending, .running: .theme(.statusWarning)
+        case .none, .canceled, .skipped: .theme(.textSecondary)
+        }
+    }
+
+    /// «Failed: 1 of 3 checks failed» и т.п.
+    static func summary(_ status: CIStatus) -> String {
+        let total = status.checks.count
+        guard total > 0 else { return CIState.none.title }
+        let count = { (state: CIState) in status.checks.filter { $0.state == state }.count }
+        let detail: String =
+            switch status.state {
+            case .failure: "\(count(.failure)) of \(total) failed"
+            case .running, .pending:
+                "\(count(.success)) of \(total) passed, \(count(.running) + count(.pending)) in progress"
+            case .success: total == 1 ? "1 check" : "\(total) checks"
+            case .canceled: "\(count(.canceled)) of \(total) canceled"
+            case .skipped, .none: "\(total) skipped"
+            }
+        return "\(status.state.title): \(detail)"
+    }
+}
+
+enum ChangeText {
+    static func letter(_ change: FileDiff.Change) -> String {
+        switch change {
+        case .modified: "M"
+        case .added: "A"
+        case .deleted: "D"
+        case .renamed: "R"
+        case .copied: "C"
+        }
+    }
+
+    @MainActor static func color(_ change: FileDiff.Change) -> Color {
+        switch change {
+        case .modified: .theme(.fileStatusModified)
+        case .added, .copied: .theme(.fileStatusAdded)
+        case .deleted: .theme(.fileStatusDeleted)
+        case .renamed: .theme(.fileStatusRenamed)
+        }
+    }
+}
+
+/// Окно диффа файла PR/MR (только просмотр); одно на панель, файл меняется.
+@MainActor
+final class PullRequestDiffWindowController: NSWindowController {
+    let viewer: DiffViewerController
+
+    init(reader: any DiffReading) {
+        viewer = DiffViewerController(reader: reader)
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.isRestorable = false
+        window.tabbingMode = .disallowed
+        window.backgroundColor = .theme(.windowBackground)
+        window.contentView = viewer.view
+        window.setFrameAutosaveName("pullRequestDiff")
+        super.init(window: window)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    /// Показать дифф и вывести окно вперёд.
+    func show(_ source: DiffSource, number: Int?) {
+        window?.title = number.map { "#\($0): \(source.path.rawValue)" } ?? source.path.rawValue
+        viewer.show(source)
+        if window?.isVisible != true { window?.center() }
+        showWindow(nil)
+        window?.makeKeyAndOrderFront(nil)
+    }
+}

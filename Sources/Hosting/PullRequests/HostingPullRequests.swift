@@ -93,11 +93,11 @@ public struct HostingPullRequests: HostedRepositoryReading, PullRequestCreating 
         return ["draft:", "[draft]", "(draft)"].contains { lower.hasPrefix($0) }
     }
 
-    private func github(_ connection: HostingConnection) -> GitHubAPI {
+    func github(_ connection: HostingConnection) -> GitHubAPI {
         GitHubAPI(target: connection.target, token: connection.token, transport: transport)
     }
 
-    private func gitlab(_ connection: HostingConnection) -> GitLabAPI {
+    func gitlab(_ connection: HostingConnection) -> GitLabAPI {
         GitLabAPI(target: connection.target, token: connection.token, transport: transport)
     }
 }
