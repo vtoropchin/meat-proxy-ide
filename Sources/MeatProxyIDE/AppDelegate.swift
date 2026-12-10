@@ -37,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         windows.attach(workspace)
         NSApp.mainMenu = MainMenu.make(product: product, windows: windows)
+        TerminalComposition.installCommands(windows: windows)
         hosting.installMenuItem()
         windowManager = windows
         self.workspace = workspace
