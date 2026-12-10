@@ -6,32 +6,67 @@ enum LogParser {
     static let format = "--format=%H%x00%P%x00%an%x00%ae%x00%at%x00%cn%x00%ce%x00%ct%x00%s%x00%b%x00"
     private static let fieldCount = 10
 
+    /// Разбор без промежуточных массивов полей (на 100 000 коммитов это сотни тысяч копий),
+    /// с общими строками для повторяющихся значений: хеш родителя и хеш самого коммита, имена
+    /// и почты авторов — одна строка на значение, а не по копии на коммит (бюджет памяти лога).
     static func parse(_ output: [UInt8]) throws -> [Commit] {
-        var fields = GitText.nulFields(output)
-        // Хвост после последнего коммита — перевод строки.
-        if let last = fields.last, last.allSatisfy({ $0 == UInt8(ascii: "\n") }) { fields.removeLast() }
-        guard fields.count % fieldCount == 0 else {
-            throw GitError(kind: .unexpectedOutput, arguments: ["log"], message: "log: \(fields.count) fields")
-        }
         var commits: [Commit] = []
-        commits.reserveCapacity(fields.count / fieldCount)
-        var index = 0
-        while index < fields.count {
-            var hash = fields[index]
-            if hash.first == UInt8(ascii: "\n") { hash.removeFirst() }
-            let f = { (offset: Int) in fields[index + offset].utf8String }
-            var body = f(9)
-            while body.hasSuffix("\n") { body.removeLast() }
-            commits.append(
-                Commit(
-                    id: ObjectID(hash.utf8String),
-                    parents: f(1).split(separator: " ").map { ObjectID(String($0)) },
-                    author: Signature(name: f(2), email: f(3), timestamp: Int64(f(4)) ?? 0),
-                    committer: Signature(name: f(5), email: f(6), timestamp: Int64(f(7)) ?? 0),
-                    subject: f(8), body: body))
-            index += fieldCount
+        var pool = StringPool()
+        var fields: [Range<Int>] = []
+        fields.reserveCapacity(fieldCount)
+        var fieldCountSeen = 0
+        try output.withUnsafeBufferPointer { buffer in
+            func string(_ range: Range<Int>) -> String {
+                String(decoding: UnsafeBufferPointer(rebasing: buffer[range]), as: UTF8.self)
+            }
+            var start = 0
+            for index in 0..<buffer.count where buffer[index] == 0 {
+                var range = start..<index
+                start = index + 1
+                fieldCountSeen += 1
+                // Коммиты разделены `\n`: он стоит в начале хеша следующего коммита.
+                if fields.isEmpty, range.lowerBound < range.upperBound, buffer[range.lowerBound] == UInt8(ascii: "\n") {
+                    range = (range.lowerBound + 1)..<range.upperBound
+                }
+                fields.append(range)
+                guard fields.count == fieldCount else { continue }
+                var body = string(fields[9])
+                while body.hasSuffix("\n") { body.removeLast() }
+                let parents = buffer[fields[1]].split(separator: UInt8(ascii: " ")).map {
+                    ObjectID(pool.intern(String(decoding: UnsafeBufferPointer(rebasing: $0), as: UTF8.self)))
+                }
+                commits.append(
+                    Commit(
+                        id: ObjectID(pool.intern(string(fields[0]))),
+                        parents: parents,
+                        author: Signature(
+                            name: pool.intern(string(fields[2])), email: pool.intern(string(fields[3])),
+                            timestamp: Int64(string(fields[4])) ?? 0),
+                        committer: Signature(
+                            name: pool.intern(string(fields[5])), email: pool.intern(string(fields[6])),
+                            timestamp: Int64(string(fields[7])) ?? 0),
+                        subject: string(fields[8]), body: body))
+                fields.removeAll(keepingCapacity: true)
+            }
+            // Хвост после последнего NUL — только перевод строки; иначе это неполное поле.
+            let tail = buffer[start...]
+            if !tail.allSatisfy({ $0 == UInt8(ascii: "\n") }) { fieldCountSeen += 1 }
+        }
+        guard fields.isEmpty, fieldCountSeen % fieldCount == 0 else {
+            throw GitError(kind: .unexpectedOutput, arguments: ["log"], message: "log: \(fieldCountSeen) fields")
         }
         return commits
+    }
+}
+
+/// Общие строки для повторяющихся значений при разборе: равная строка берётся из пула.
+struct StringPool {
+    private var strings: Set<String> = []
+
+    mutating func intern(_ string: String) -> String {
+        if let existing = strings.firstIndex(of: string) { return strings[existing] }
+        strings.insert(string)
+        return string
     }
 }
 

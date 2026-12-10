@@ -149,12 +149,19 @@ private final class Execution: @unchecked Sendable {
     }
 
     private func drain(_ handle: FileHandle, stdout isStdout: Bool) {
+        // availableData отдаёт autorelease-объект, а у потока GCD пул освобождается только по
+        // окончании блока: без своего пула все порции вывода (буферы много больше прочитанного)
+        // живут до конца процесса — 6 МБ вывода `git log` стоили ~150 МБ памяти.
         while true {
-            let chunk = handle.availableData
-            if chunk.isEmpty { break }
-            lock.withLock {
-                if isStdout { stdout += chunk } else { stderr += chunk }
+            let more: Bool = autoreleasepool {
+                let chunk = handle.availableData
+                if chunk.isEmpty { return false }
+                lock.withLock {
+                    if isStdout { stdout += chunk } else { stderr += chunk }
+                }
+                return true
             }
+            if !more { break }
         }
         lock.withLock {
             if isStdout { stdoutDone = true } else { stderrDone = true }

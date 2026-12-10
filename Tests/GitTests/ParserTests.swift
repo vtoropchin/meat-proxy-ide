@@ -185,6 +185,32 @@ private func bytes(_ text: String) -> [UInt8] { Array(text.utf8) }
         #expect(try LogParser.parse([]).isEmpty)
     }
 
+    /// Бюджет памяти лога: хеш родителя и коммита, почта автора — одна строка, а не копии.
+    @Test func repeatedValuesShareStorage() throws {
+        let child = String(repeating: "c", count: 40)
+        let parent = String(repeating: "p", count: 40)
+        let email = "someone.with.long.address@example.invalid"
+        let commit1 = [child, parent, "Ann", email, "100", "Ann", email, "200", "Subject", ""]
+        let commit2 = [parent, "", "Ann", email, "50", "Ann", email, "60", "Root", ""]
+        let output = commit1.map { $0 + "\0" }.joined() + "\n" + commit2.map { $0 + "\0" }.joined() + "\n"
+        let commits = try LogParser.parse(bytes(output))
+        func storage(_ string: String) -> UnsafeRawPointer? {
+            string.utf8.withContiguousStorageIfAvailable { UnsafeRawPointer($0.baseAddress) } ?? nil
+        }
+        #expect(commits.map(\.id) == [ObjectID(child), ObjectID(parent)])
+        #expect(storage(commits[0].parents[0].hex) == storage(commits[1].id.hex))
+        #expect(storage(commits[0].author.email) == storage(commits[1].committer.email))
+        #expect(commits[1].author.email == email)
+    }
+
+    @Test func incompleteLogOutputThrows() throws {
+        #expect(throws: GitError.self) { try LogParser.parse(bytes("aaa\0bbb\0")) }
+        #expect(throws: GitError.self) {
+            try LogParser.parse(bytes(Array(repeating: "x\0", count: 10).joined() + "\nextra"))
+        }
+        #expect(try LogParser.parse(bytes(Array(repeating: "x\0", count: 10).joined())).count == 1)
+    }
+
     @Test func parsesRefsWithTrackingAndPeeledTags() throws {
         let lines = [
             ["refs/heads/main", "aaa", "", "refs/remotes/origin/main", "ahead 1, behind 2", "*", ""],
