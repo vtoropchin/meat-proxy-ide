@@ -124,8 +124,9 @@ App, File, Edit, View, Navigate, Git, Window, Help (пустые не показ
 решает доступность пункта (`validateMenuItem`). Новая панель с файлами подключается так же:
 реализует `ChangeActions` и `NSMenuItemValidation`.
 
-- Дифф вне панели коммита — `ChangeDiffWindows.show(path, in: context)`: окно с общим
-  `DiffViewerController`, по одному на окно проекта; файл без изменений — `false`.
+- Дифф вне панели коммита — `ChangeDiffWindows.show(path, in: context, projectWindow:)`: окно с
+  общим `DiffViewerController`, по одному на окно проекта, закрывается вместе с ним; файл без
+  изменений — `false`.
 - Rollback — вариант использования `RollbackChanges` (Core): кандидаты по статусу
   (`RollbackPlan`: индекс снимается, файлы из HEAD восстанавливаются; неотслеживаемые и
   конфликты не трогаются), подтверждение со списком файлов, затем git. Диалог —

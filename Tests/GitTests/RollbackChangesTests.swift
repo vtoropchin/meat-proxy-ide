@@ -6,7 +6,7 @@ import Testing
 /// Rollback (⌥⌘Z) на настоящем git: изменённый и staged файлы возвращаются к HEAD только после
 /// подтверждения, неотслеживаемый файл не трогается, отказ ничего не меняет.
 @MainActor
-@Suite struct RollbackChangesTests {
+@Suite(.serialized) struct RollbackChangesTests {
     private struct Scenario {
         let repo: TestRepository
         let repository: Repository
@@ -76,5 +76,18 @@ import Testing
         }
         #expect(count == 0)
         #expect(!asked)
+    }
+}
+
+@MainActor
+@Suite struct RollbackChangesEntriesTests {
+    @Test func renameMatchesSelectedDirectoryByEitherPath() {
+        let status = WorkingTreeStatus(
+            branch: BranchStatus(name: "main"),
+            entries: [StatusEntry(path: "new/a.swift", originalPath: "old/a.swift", index: .renamed)])
+        #expect(RollbackChanges.entries(for: ["old"], in: status).count == 1)
+        #expect(RollbackChanges.entries(for: ["new"], in: status).count == 1)
+        #expect(RollbackChanges.entries(for: ["other"], in: status).isEmpty)
+        #expect(RollbackChanges.entries(for: ["ne"], in: status).isEmpty)
     }
 }

@@ -413,7 +413,7 @@ extension ProjectTreeView: ChangeActions, NSMenuItemValidation {
 
     @objc func showDiff(_ sender: Any?) {
         guard let path = diffPath else { return }
-        ChangeDiffWindows.show(path, in: context)
+        ChangeDiffWindows.show(path, in: context, projectWindow: window)
     }
 
     @objc func rollbackSelected(_ sender: Any?) {

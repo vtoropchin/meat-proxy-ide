@@ -377,7 +377,7 @@ extension EditorPane: NSMenuItemValidation {
 
     @objc func showDiff(_ sender: Any?) {
         guard let context = projectContext else { return }
-        ChangeDiffWindows.show(document.path, in: context)
+        ChangeDiffWindows.show(document.path, in: context, projectWindow: window)
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {

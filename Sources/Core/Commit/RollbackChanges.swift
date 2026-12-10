@@ -11,8 +11,10 @@ public enum RollbackChanges {
         let wanted = paths.map(\.rawValue)
         return (status?.entries ?? []).filter { entry in
             guard let kind = CommitFileStatus(entry), kind != .untracked, kind != .conflicted else { return false }
+            // Переименование относится к выбору и по новому, и по исходному пути: план трогает оба.
+            let touched = [entry.path, entry.originalPath].compactMap { $0?.rawValue }
             return wanted.contains { selected in
-                selected.isEmpty || entry.path.rawValue == selected || entry.path.rawValue.hasPrefix(selected + "/")
+                touched.contains { selected.isEmpty || $0 == selected || $0.hasPrefix(selected + "/") }
             }
         }
     }

@@ -336,6 +336,26 @@ private func eventually(_ condition: () -> Bool) async {
         #expect(!view.validateMenuItem(menuItem(#selector(ProjectTreeView.showDiff(_:)))))
     }
 
+    @Test func diffWindowClosesWithProjectWindowAndIsNotReusedByAnotherProject() async {
+        let (_, context) = await makeView()
+        let projectWindow = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 200, height: 200), styleMask: [.titled, .closable],
+            backing: .buffered, defer: true)
+        projectWindow.isReleasedWhenClosed = false
+        #expect(ChangeDiffWindows.show("changed.txt", in: context, projectWindow: projectWindow))
+        let diff = ChangeDiffWindows.controller(for: context)
+        #expect(diff?.window?.isVisible == true)
+        projectWindow.close()
+        #expect(diff?.window?.isVisible == false)
+        #expect(ChangeDiffWindows.controller(for: context) == nil)
+
+        // Тот же адрес у нового контекста не получает окно старого проекта.
+        #expect(ChangeDiffWindows.show("changed.txt", in: context, projectWindow: nil))
+        let reopened = ChangeDiffWindows.controller(for: context)
+        #expect(reopened !== diff && reopened?.context === context)
+        reopened?.close()
+    }
+
     @Test func rollbackAsksWithChangedFilesAndCancelLeavesThem() async {
         let (view, _) = await makeView()
         var asked: [RepoPath] = []

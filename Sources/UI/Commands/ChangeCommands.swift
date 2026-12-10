@@ -41,12 +41,26 @@ public enum ChangeDiffWindows {
     }
 
     /// Показать дифф файла окна проекта. Возвращает `false`, если у файла нет изменений.
+    /// Окно диффа закрывается вместе с окном проекта `projectWindow`.
     @discardableResult
-    public static func show(_ path: RepoPath, in context: ProjectContext) -> Bool {
+    public static func show(_ path: RepoPath, in context: ProjectContext, projectWindow: NSWindow?) -> Bool {
         guard let source = source(for: path, in: context.repository.status) else { return false }
+        // Окна ушедших проектов: их контекст освобождён, а адрес мог достаться новому.
+        for (key, controller) in windows where controller.context == nil {
+            windows[key] = nil
+            controller.close()
+        }
         let key = ObjectIdentifier(context)
-        let controller = windows[key] ?? ChangeDiffWindowController(context: context) { windows[key] = nil }
-        windows[key] = controller
+        let controller: ChangeDiffWindowController
+        if let existing = windows[key], existing.context === context {
+            controller = existing
+        } else {
+            controller = ChangeDiffWindowController(context: context, projectWindow: projectWindow) { [weak context] in
+                guard let context, windows[ObjectIdentifier(context)]?.context === context else { return }
+                windows[ObjectIdentifier(context)] = nil
+            }
+            windows[key] = controller
+        }
         controller.show(source)
         return true
     }
@@ -60,10 +74,15 @@ public enum ChangeDiffWindows {
 @MainActor
 final class ChangeDiffWindowController: NSWindowController, NSWindowDelegate {
     let viewer: DiffViewerController
+    private(set) weak var context: ProjectContext?
     private let onClose: () -> Void
+    private var projectWindowObserver: (any NSObjectProtocol)?
+    /// Сохранённой рамки нет: первый показ — по центру, дальше рамка пользователя.
+    private var needsCentering: Bool
 
-    init(context: ProjectContext, onClose: @escaping () -> Void) {
+    init(context: ProjectContext, projectWindow: NSWindow?, onClose: @escaping () -> Void) {
         viewer = DiffViewerController(reader: context.repository.reader)
+        self.context = context
         self.onClose = onClose
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
@@ -73,9 +92,18 @@ final class ChangeDiffWindowController: NSWindowController, NSWindowDelegate {
         window.tabbingMode = .disallowed
         window.backgroundColor = .theme(.windowBackground)
         window.contentView = viewer.view
-        window.setFrameAutosaveName("changeDiff:\(context.project.path)")
+        let frameName = "changeDiff:\(context.project.path)"
+        needsCentering = !window.setFrameUsingName(frameName)
+        window.setFrameAutosaveName(frameName)
         super.init(window: window)
         window.delegate = self
+        if let projectWindow {
+            projectWindowObserver = NotificationCenter.default.addObserver(
+                forName: NSWindow.willCloseNotification, object: projectWindow, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.close() }
+            }
+        }
     }
 
     @available(*, unavailable)
@@ -86,12 +114,17 @@ final class ChangeDiffWindowController: NSWindowController, NSWindowDelegate {
     func show(_ source: DiffSource) {
         window?.title = "Diff: \(source.path.rawValue)"
         viewer.show(source)
-        if window?.isVisible != true { window?.center() }
+        if needsCentering {
+            window?.center()
+            needsCentering = false
+        }
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
     }
 
     func windowWillClose(_ notification: Notification) {
+        if let projectWindowObserver { NotificationCenter.default.removeObserver(projectWindowObserver) }
+        projectWindowObserver = nil
         onClose()
     }
 }
