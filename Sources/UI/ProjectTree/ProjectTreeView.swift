@@ -286,6 +286,8 @@ final class ProjectTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         outlineView.target = self
         outlineView.doubleAction = #selector(doubleClickAction(_:))
         outlineView.onOpen = { [weak self] in self?.openAction(nil) }
+        outlineView.onCopyPath = { [weak self] in self?.copyPath(nil) }
+        outlineView.onCopyRelativePath = { [weak self] in self?.copyRelativePath(nil) }
         let menu = NSMenu()
         menu.delegate = self
         outlineView.menu = menu
@@ -308,9 +310,12 @@ final class ProjectTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
     }
 }
 
-/// Outline с открытием файла с клавиатуры: Return/Enter и ⌘↓ (Jump to Source).
+/// Outline с командами с клавиатуры: Return/Enter и ⌘↓ (Jump to Source) открывают файл,
+/// ⇧⌘C и ⌥⇧⌘C копируют путь (как в контекстном меню).
 final class ProjectOutlineView: NSOutlineView {
     var onOpen: () -> Void = {}
+    var onCopyPath: () -> Void = {}
+    var onCopyRelativePath: () -> Void = {}
 
     override func keyDown(with event: NSEvent) {
         let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
@@ -319,6 +324,22 @@ final class ProjectOutlineView: NSOutlineView {
             onOpen()
         default:
             super.keyDown(with: event)
+        }
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard window?.firstResponder === self else { return super.performKeyEquivalent(with: event) }
+        let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        guard event.charactersIgnoringModifiers?.lowercased() == "c" else { return super.performKeyEquivalent(with: event) }
+        switch modifiers {
+        case [.command, .shift]:
+            onCopyPath()
+            return true
+        case [.command, .shift, .option]:
+            onCopyRelativePath()
+            return true
+        default:
+            return super.performKeyEquivalent(with: event)
         }
     }
 }

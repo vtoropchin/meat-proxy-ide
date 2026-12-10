@@ -12,7 +12,8 @@ public struct DiskDirectoryLister: DirectoryListing {
     }
 
     static func list(_ path: String) throws -> [DirectoryEntry] {
-        let directory = URL(fileURLWithPath: path, isDirectory: true)
+        // Каталог за символической ссылкой: перечисление по ссылке пустое, нужна её цель.
+        let directory = URL(fileURLWithPath: path, isDirectory: true).resolvingSymlinksInPath()
         let keys: [URLResourceKey] = [.isDirectoryKey, .isSymbolicLinkKey]
         let urls: [URL]
         do {
@@ -29,7 +30,8 @@ public struct DiskDirectoryLister: DirectoryListing {
                 let target = try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isDirectoryKey])
                 isDirectory = target?.isDirectory ?? false
             }
-            return DirectoryEntry(name: url.lastPathComponent, isDirectory: isDirectory)
+            return DirectoryEntry(
+                name: url.lastPathComponent, isDirectory: isDirectory, isSymbolicLink: values?.isSymbolicLink == true)
         }
     }
 }

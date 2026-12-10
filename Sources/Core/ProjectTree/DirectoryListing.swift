@@ -3,10 +3,14 @@ public struct DirectoryEntry: Hashable, Sendable {
     public var name: String
     /// Каталог (симлинк на каталог тоже считается каталогом).
     public var isDirectory: Bool
+    /// Символическая ссылка: VCS не заходит за неё (правила игнорирования для её содержимого
+    /// не проверяются).
+    public var isSymbolicLink: Bool
 
-    public init(name: String, isDirectory: Bool) {
+    public init(name: String, isDirectory: Bool, isSymbolicLink: Bool = false) {
         self.name = name
         self.isDirectory = isDirectory
+        self.isSymbolicLink = isSymbolicLink
     }
 }
 

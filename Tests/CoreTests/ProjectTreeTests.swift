@@ -8,10 +8,14 @@ private actor FakeDirectories: DirectoryListing {
     var directories: [String: [DirectoryEntry]] = [:]
     var reads: [String] = []
 
+    var failing = false
+
     func set(_ path: String, _ entries: [DirectoryEntry]) { directories[path] = entries }
+    func set(failing: Bool) { self.failing = failing }
 
     func entries(atPath path: String) async throws -> [DirectoryEntry] {
         reads.append(path)
+        if failing { throw GitError(kind: .commandFailed) }
         return directories[path] ?? []
     }
 }
@@ -115,6 +119,27 @@ private func names(_ tree: ProjectTree, _ node: ProjectTreeNode) -> [String]? {
         await tree.load(modules)
         #expect(tree.children(of: modules)!.allSatisfy { $0.isIgnored })
         #expect(await rules.calls.count == 1)
+    }
+
+    @Test func symlinkedDirectoryIsCheckedWithoutSlashAndItsContentIsNot() async {
+        await disk.set("/r", [DirectoryEntry(name: "link", isDirectory: true, isSymbolicLink: true), dir("build")])
+        await disk.set("/r/link", [file("a")])
+        let tree = makeTree()
+        await tree.load(tree.rootNode)
+        #expect(await rules.calls == [["build/", "link"]])
+        let link = tree.children(of: tree.rootNode)!.first { $0.name == "link" }!
+        await tree.load(link)
+        #expect(names(tree, link) == ["a"])
+        #expect(await rules.calls.count == 1)
+    }
+
+    @Test func failedReadKeepsLoadedContent() async {
+        await disk.set("/r", [file("a")])
+        let tree = makeTree()
+        await tree.load(tree.rootNode)
+        await disk.set(failing: true)
+        #expect(await tree.reload(tree.rootNode) == false)
+        #expect(names(tree, tree.rootNode) == ["a"])
     }
 
     @Test func absolutePaths() async {

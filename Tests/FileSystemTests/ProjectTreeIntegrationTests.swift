@@ -94,6 +94,28 @@ private struct TreeSandbox {
         #expect(tree.children(of: build)?.map(\.isIgnored) == [true])
     }
 
+    /// Ссылка на каталог рядом с игнорируемым: git отверг бы `link/` («beyond a symbolic
+    /// link») вместе со всем запросом, и пометки игнорирования пропали бы.
+    @Test func symlinkedDirectoryKeepsIgnoreMarks() async throws {
+        let sandbox = try TreeSandbox()
+        defer { sandbox.remove() }
+        try sandbox.write(".gitignore", "build/\n")
+        try sandbox.write("build/out.o")
+        try sandbox.write("real/a.txt")
+        try FileManager.default.createSymbolicLink(
+            atPath: sandbox.url.appendingPathComponent("link").path, withDestinationPath: "real")
+
+        let tree = sandbox.makeTree()
+        await tree.load(tree.rootNode)
+        let children = try #require(tree.children(of: tree.rootNode))
+        #expect(children.map(\.name) == ["build", "link", "real", ".gitignore"])
+        #expect(children.map(\.isIgnored) == [true, false, false, false])
+        let link = children[1]
+        #expect(link.isSymbolicLink && link.isDirectory)
+        await tree.load(link)
+        #expect(tree.children(of: link)?.map(\.name) == ["a.txt"])
+    }
+
     /// Приёмка: репозиторий на 50k файлов открывается без задержек — дерево читает только
     /// корень, раскрытие каталога читает только его. Генерация 50k файлов долгая, поэтому
     /// тест включается переменной `MEATPROXYIDE_TREE_50K=1`.

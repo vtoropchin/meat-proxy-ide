@@ -8,16 +8,22 @@ public final class ProjectTreeNode {
     public let path: RepoPath
     public let name: String
     public let isDirectory: Bool
+    /// Символическая ссылка.
+    public let isSymbolicLink: Bool
     /// Игнорируется правилами VCS (.gitignore и др.).
     public internal(set) var isIgnored: Bool
     public private(set) weak var parent: ProjectTreeNode?
     /// Все элементы каталога, включая игнорируемые; `nil` — ещё не загружены.
     var loadedChildren: [ProjectTreeNode]?
 
-    init(path: RepoPath, name: String, isDirectory: Bool, isIgnored: Bool, parent: ProjectTreeNode?) {
+    init(
+        path: RepoPath, name: String, isDirectory: Bool, isSymbolicLink: Bool = false, isIgnored: Bool,
+        parent: ProjectTreeNode?
+    ) {
         self.path = path
         self.name = name
         self.isDirectory = isDirectory
+        self.isSymbolicLink = isSymbolicLink
         self.isIgnored = isIgnored
         self.parent = parent
     }
@@ -25,6 +31,16 @@ public final class ProjectTreeNode {
     public var isRoot: Bool { parent == nil }
     /// Содержимое каталога уже прочитано.
     public var isLoaded: Bool { loadedChildren != nil }
+
+    /// Узел — символическая ссылка или лежит за ней: VCS туда не заходит.
+    var isBeyondSymbolicLink: Bool {
+        var node: ProjectTreeNode? = self
+        while let current = node {
+            if current.isSymbolicLink { return true }
+            node = current.parent
+        }
+        return false
+    }
 
     /// Путь дочернего элемента с именем `name`.
     func childPath(_ name: String) -> RepoPath {
@@ -186,16 +202,27 @@ public final class ProjectTree {
     }
 
     private func read(_ node: ProjectTreeNode) async -> Bool {
-        let entries = ((try? await listing.entries(atPath: absolutePath(of: node))) ?? [])
-            .filter { $0.name != Self.metadataDirectoryName && $0.name != "." && $0.name != ".." }
+        let listed: [DirectoryEntry]
+        do {
+            listed = try await listing.entries(atPath: absolutePath(of: node))
+        } catch {
+            // Сбой чтения (нет прав, каталог подменяют) — прежнее содержимое остаётся.
+            if node.isLoaded { return false }
+            listed = []
+        }
+        let entries = listed.filter { $0.name != Self.metadataDirectoryName && $0.name != "." && $0.name != ".." }
         let ignored: Set<RepoPath>
         if node.isIgnored {
             ignored = Set(entries.map { node.childPath($0.name) })
-        } else if entries.isEmpty {
+        } else if entries.isEmpty || node.isBeyondSymbolicLink {
+            // За символической ссылкой git правила не проверяет (pathspec beyond a symbolic link).
             ignored = []
         } else {
             // Каталог для правил — с `/` на конце: шаблоны вида `build/` подходят только к каталогам.
-            let queries = entries.map { RepoPath(node.childPath($0.name).rawValue + ($0.isDirectory ? "/" : "")) }
+            // Ссылка на каталог — без `/`: git не идёт за ссылку и отверг бы весь запрос.
+            let queries = entries.map {
+                RepoPath(node.childPath($0.name).rawValue + ($0.isDirectory && !$0.isSymbolicLink ? "/" : ""))
+            }
             let result = (try? await ignore.ignoredPaths(queries)) ?? []
             ignored = Set(result.map { RepoPath($0.rawValue.hasSuffix("/") ? String($0.rawValue.dropLast()) : $0.rawValue) })
         }
@@ -208,12 +235,14 @@ public final class ProjectTree {
         for entry in entries {
             let path = node.childPath(entry.name)
             let isIgnored = ignored.contains(path)
-            if let child = existing[entry.name], child.isDirectory == entry.isDirectory {
+            if let child = existing[entry.name], child.isDirectory == entry.isDirectory,
+               child.isSymbolicLink == entry.isSymbolicLink {
                 child.isIgnored = isIgnored
                 children.append(child)
             } else {
                 children.append(ProjectTreeNode(
-                    path: path, name: entry.name, isDirectory: entry.isDirectory, isIgnored: isIgnored, parent: node))
+                    path: path, name: entry.name, isDirectory: entry.isDirectory,
+                    isSymbolicLink: entry.isSymbolicLink, isIgnored: isIgnored, parent: node))
             }
         }
         children.sort(by: Self.precedes)
