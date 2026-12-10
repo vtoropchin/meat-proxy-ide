@@ -60,7 +60,7 @@ public struct CommitGraph: Equatable, Sendable {
     }
 
     public static func layout(_ commits: [Commit]) -> CommitGraph {
-        layout(commits, checkpointInterval: 64)
+        layout(commits, checkpointInterval: 32)
     }
 
     /// `checkpointInterval` — через сколько строк хранить состояние раскладки (для тестов).
@@ -122,7 +122,7 @@ public struct CommitGraph: Equatable, Sendable {
             precondition(commits.indices.contains(index), "row index out of range")
             let first = index / interval * interval
             var builder = checkpoints[index / interval]
-            for skipped in first..<index { _ = builder.add(commits[skipped]) }
+            for skipped in first..<index { builder.advance(commits[skipped]) }
             return builder.add(commits[index])
         }
     }
@@ -183,6 +183,28 @@ public struct CommitGraph: Equatable, Sendable {
             }
             trimTrailingFreeLanes()
             return GraphRow(lane: UInt16(clamping: lane), color: UInt16(clamping: nodeColor), edges: edges)
+        }
+
+        /// То же изменение дорожек, что у `add`, без построения отрезков: повтор раскладки до
+        /// запрошенной строки (`Replay`).
+        mutating func advance(_ commit: Commit) {
+            var lane = -1
+            for j in lanes.indices where lanes[j] == commit.id {
+                if lane < 0 { lane = j } else { lanes[j] = nil }
+            }
+            if lane < 0 {
+                lane = firstFreeLane()
+                occupy(lane, with: commit.id)
+            }
+            lanes[lane] = nil
+            for (index, parent) in commit.parents.enumerated() where !lanes.contains(parent) {
+                if index == 0 {
+                    lanes[lane] = parent
+                } else {
+                    occupy(firstFreeLane(), with: parent)
+                }
+            }
+            trimTrailingFreeLanes()
         }
 
         private func firstFreeLane() -> Int {
