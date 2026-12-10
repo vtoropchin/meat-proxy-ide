@@ -318,4 +318,33 @@ private func untracked(_ status: WorkingTreeStatus?) -> Set<String> {
         #expect(update == .deleted("src/a.swift"))
         watcher.stop()
     }
+
+    /// Коммит внутри подмодуля пишет только в .git/modules/<имя>: статус подмодуля в
+    /// основном репозитории всё равно обновляется.
+    @Test func commitInsideSubmoduleRefreshesSuperproject() async throws {
+        let sandbox = try Sandbox()
+        defer { sandbox.remove() }
+        let library = sandbox.base.appendingPathComponent("lib")
+        try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
+        try sandbox.git(["init", "-q"], in: library)
+        try Data("x".utf8).write(to: library.appendingPathComponent("f.txt"))
+        try sandbox.git(["add", "f.txt"], in: library)
+        try sandbox.git(["commit", "-qm", "lib"], in: library)
+        try sandbox.git(["-c", "protocol.file.allow=always", "submodule", "add", "-q", library.path, "sub"])
+        try sandbox.git(["commit", "-qm", "sub"])
+
+        let client = sandbox.client
+        let repository = Repository(root: sandbox.root, git: client)
+        await repository.refresh()
+        #expect(repository.status?.entries.isEmpty == true)
+        let watcher = WorkspaceWatcher(
+            root: sandbox.root, watching: FSEventsWatcher(), ignore: client, layout: client, repository: repository)
+        try await watcher.start()
+        try await Task.sleep(for: .milliseconds(200))
+
+        try sandbox.git(["commit", "-q", "--allow-empty", "-m", "inside"], in: sandbox.url.appendingPathComponent("sub"))
+
+        #expect(await waitFor { repository.status?.entries.contains { $0.path == "sub" } == true } != nil)
+        watcher.stop()
+    }
 }

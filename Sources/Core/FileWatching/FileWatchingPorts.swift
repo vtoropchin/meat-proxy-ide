@@ -47,6 +47,10 @@ public struct MetadataLayout: Equatable, Sendable {
     public var nestedMarker: String?
     /// Шумовые подкаталоги служебного каталога (первый компонент относительного пути).
     public var noiseSubdirectories: Set<String>
+    /// Подкаталоги со служебными каталогами вложенных репозиториев (подмодулей): внутри них
+    /// шум — шумовые подкаталоги и имена на любой глубине, остальное (HEAD, ссылки, индекс
+    /// подмодуля) значимо — меняет статус подмодуля в основном репозитории.
+    public var nestedContainers: Set<String>
     /// Шумовые файлы в корне служебного каталога.
     public var noiseRootFiles: Set<String>
     /// Шумовые имена файлов на любой глубине: по префиксу и суффиксу.
@@ -55,11 +59,12 @@ public struct MetadataLayout: Equatable, Sendable {
 
     public init(
         directories: [String], nestedMarker: String? = nil, noiseSubdirectories: Set<String> = [],
-        noiseRootFiles: Set<String> = [], noiseNamePrefixes: [String] = [], noiseNameSuffixes: [String] = []
+        nestedContainers: Set<String> = [], noiseRootFiles: Set<String> = [], noiseNamePrefixes: [String] = [], noiseNameSuffixes: [String] = []
     ) {
         self.directories = directories
         self.nestedMarker = nestedMarker
         self.noiseSubdirectories = noiseSubdirectories
+        self.nestedContainers = nestedContainers
         self.noiseRootFiles = noiseRootFiles
         self.noiseNamePrefixes = noiseNamePrefixes
         self.noiseNameSuffixes = noiseNameSuffixes
@@ -68,10 +73,15 @@ public struct MetadataLayout: Equatable, Sendable {
     /// Значим ли файл служебного каталога (`relative` — путь от этого каталога).
     public func isSignificant(_ relative: String) -> Bool {
         if relative.isEmpty { return true }
-        let components = relative.split(separator: "/")
-        if let first = components.first, noiseSubdirectories.contains(String(first)) { return false }
-        let name = components.last.map(String.init) ?? relative
-        if components.count == 1, noiseRootFiles.contains(name) { return false }
+        let components = relative.split(separator: "/").map(String.init)
+        let name = components.last ?? relative
+        if let first = components.first, nestedContainers.contains(first) {
+            if components.dropFirst().contains(where: noiseSubdirectories.contains) { return false }
+            if noiseRootFiles.contains(name) { return false }
+        } else {
+            if let first = components.first, noiseSubdirectories.contains(first) { return false }
+            if components.count == 1, noiseRootFiles.contains(name) { return false }
+        }
         if noiseNamePrefixes.contains(where: name.hasPrefix) { return false }
         if noiseNameSuffixes.contains(where: name.hasSuffix) { return false }
         return true

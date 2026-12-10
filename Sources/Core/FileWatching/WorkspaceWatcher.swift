@@ -22,6 +22,8 @@ public final class WorkspaceWatcher {
     private var pending: [FileSystemEvent] = []
     private var classifier: FileEventClassifier?
     private var consumer: Task<Void, Never>?
+    /// Идущий запуск: параллельный `start()` дожидается его результата.
+    private var starting: Task<Void, Error>?
     private var processor: Task<Void, Never>?
     /// Поколение наблюдения: `stop()` делает задачи прежнего поколения безвредными, даже
     /// если они ещё не завершились.
@@ -50,17 +52,17 @@ public final class WorkspaceWatcher {
     /// наблюдение запущено; не удалось прочитать раскладку репозитория — ошибка, наблюдение
     /// не запущено (без неё не отличить служебный шум от изменений).
     public func start() async throws {
+        if let starting { return try await starting.value }
         guard consumer == nil else { return }
-        // Отметка до await: параллельный второй start не запустит второе наблюдение.
-        consumer = Task {}
+        let task = Task { try await self.launch() }
+        starting = task
+        defer { if starting == task { starting = nil } }
+        try await task.value
+    }
+
+    private func launch() async throws {
         let started = generation
-        let layout: MetadataLayout
-        do {
-            layout = try await self.layout.metadataLayout()
-        } catch {
-            if generation == started { consumer = nil }
-            throw error
-        }
+        let layout = try await self.layout.metadataLayout()
         guard generation == started else { return }  // stop() во время подготовки
         let classifier = FileEventClassifier(root: root.path, layout: layout)
         self.classifier = classifier
@@ -76,6 +78,7 @@ public final class WorkspaceWatcher {
     /// Остановить наблюдение и завершить потоки подписчиков.
     public func stop() {
         generation += 1
+        starting = nil
         consumer?.cancel()
         consumer = nil
         processor?.cancel()

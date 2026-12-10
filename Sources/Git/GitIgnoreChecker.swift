@@ -79,7 +79,8 @@ extension GitRepositoryClient: MetadataLayoutReading {
     static func layout(directories: [String]) -> MetadataLayout {
         MetadataLayout(
             directories: directories, nestedMarker: ".git",
-            noiseSubdirectories: ["objects", "logs", "hooks", "lfs", "fsmonitor--daemon", "modules", "worktrees"],
+            noiseSubdirectories: ["objects", "logs", "hooks", "lfs", "fsmonitor--daemon", "worktrees"],
+            nestedContainers: ["modules"],
             noiseRootFiles: ["FETCH_HEAD", "COMMIT_EDITMSG", "ORIG_HEAD", "gc.pid", "gc.log", "description"],
             noiseNamePrefixes: ["tmp_"], noiseNameSuffixes: [".lock", ".tmp"])
     }

@@ -134,7 +134,7 @@ private struct CountingGit: GitClient {
 private func testLayout(_ directories: [String]) -> MetadataLayout {
     MetadataLayout(
         directories: directories, nestedMarker: ".git",
-        noiseSubdirectories: ["objects", "logs", "hooks", "lfs", "modules", "worktrees"],
+        noiseSubdirectories: ["objects", "logs", "hooks", "lfs", "worktrees"], nestedContainers: ["modules"],
         noiseRootFiles: ["FETCH_HEAD", "COMMIT_EDITMSG", "ORIG_HEAD"],
         noiseNamePrefixes: ["tmp_"], noiseNameSuffixes: [".lock", ".tmp"])
 }
@@ -195,8 +195,15 @@ private func event(_ path: String, directory: Bool = false, rescan: Bool = false
     }
 
     @Test func submoduleAndOtherWorktreeMetadataIsNoise() {
-        for path in ["/wt/.git/modules/sub/objects/aa", "/wt/.git/modules/sub/FETCH_HEAD", "/wt/.git/worktrees/other/HEAD"] {
+        for path in [
+            "/wt/.git/modules/sub/objects/aa", "/wt/.git/modules/sub/FETCH_HEAD", "/wt/.git/modules/a/b/logs/HEAD",
+            "/wt/.git/modules/sub/index.lock", "/wt/.git/worktrees/other/HEAD",
+        ] {
             #expect(!classifier.classify([event(path)]).gitMetadataChanged, "\(path)")
+        }
+        // Коммит или checkout в подмодуле меняет его статус в основном репозитории.
+        for path in ["/wt/.git/modules/sub/HEAD", "/wt/.git/modules/sub/refs/heads/main", "/wt/.git/modules/sub/index"] {
+            #expect(classifier.classify([event(path)]).gitMetadataChanged, "\(path)")
         }
         // Свой каталог связанного worktree стоит раньше общего — он значим.
         #expect(classifier.classify([event("/wt/.git/worktrees/r/index")]).gitMetadataChanged)
@@ -345,6 +352,23 @@ private func event(_ path: String, directory: Bool = false, rescan: Bool = false
         let watcher = WorkspaceWatcher(root: root, watching: FakeWatching(), ignore: FakeIgnore(), layout: layout)
         await #expect(throws: GitError.self) { try await watcher.start() }
         #expect(!watcher.isRunning)
+    }
+
+    @Test func concurrentStartWaitsForTheFirst() async throws {
+        let watching = FakeWatching()
+        let watcher = WorkspaceWatcher(root: root, watching: watching, ignore: FakeIgnore(), layout: FakeIgnore())
+        async let first: Void = watcher.start()
+        async let second: Void = watcher.start()
+        _ = try await (first, second)
+        #expect(watcher.isRunning)
+        #expect(watching.watchedPaths == ["/r"])
+
+        let failing = WorkspaceWatcher(root: root, watching: FakeWatching(), ignore: FakeIgnore(), layout: FailingLayout())
+        let a = Task { try await failing.start() }
+        let b = Task { try await failing.start() }
+        await #expect(throws: GitError.self) { try await a.value }
+        await #expect(throws: GitError.self) { try await b.value }
+        #expect(!failing.isRunning)
     }
 
     @Test func changesArriveAfterRepositoryRefresh() async throws {
