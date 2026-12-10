@@ -264,7 +264,7 @@ private final class NoLayoutStore: WindowLayoutStore {
         split.layoutSubtreeIfNeeded()
         NotificationCenter.default.post(
             name: NSSplitView.didResizeSubviewsNotification, object: split,
-            userInfo: ["NSSplitViewDividerIndex": 0])
+            userInfo: ["NSSplitViewDividerIndex": 0, GitLogViewController.userResizeKey: 1])
     }
 
     @Test func filesListWidthFollowsDividerWithLongPathsAndIsRemembered() async {
@@ -298,6 +298,40 @@ private final class NoLayoutStore: WindowLayoutStore {
         let (again, reopened) = await makePanel(count: 10, defaults: defaults)
         defer { again.close() }
         #expect(abs(reopened.detailsSplit.arrangedSubviews[0].frame.width - 333) <= 1)
+    }
+
+    /// Настоящее изменение размера окна и сдвиг разделителя таблицы (AppKit присылает
+    /// `didResizeSubviews` с номером разделителя) не перезаписывают ширину пользователя.
+    @Test func windowAndTableResizeDoNotOverwriteUserFilesWidth() async {
+        let defaults = Self.freshDefaults()
+        let (window, panel) = await makePanel(count: 10, defaults: defaults)
+        defer { window.close() }
+        let details = panel.detailsSplit.arrangedSubviews[0]
+        drag(panel, filesWidth: 450)
+        #expect(defaults.double(forKey: GitLogViewController.filesWidthKey) == 450)
+
+        var indexedResizes = 0
+        let observer = NotificationCenter.default.addObserver(
+            forName: NSSplitView.didResizeSubviewsNotification, object: panel.detailsSplit, queue: nil
+        ) { note in
+            if note.userInfo?["NSSplitViewDividerIndex"] != nil { indexedResizes += 1 }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+
+        // Окно уже: таблица дошла до минимума, список файлов ужат (дифф — тоже до минимума).
+        window.setContentSize(NSSize(width: 900, height: 400))
+        window.contentView?.layoutSubtreeIfNeeded()
+        #expect(details.frame.width < 450, "сужение окна действительно меняет ширину списка")
+        // Сдвиг разделителя таблицы вправо ужимает правую часть.
+        window.setContentSize(NSSize(width: 1400, height: 400))
+        window.contentView?.layoutSubtreeIfNeeded()
+        panel.splitView.setPosition(1000, ofDividerAt: 0)
+        panel.splitView.layoutSubtreeIfNeeded()
+        panel.detailsSplit.layoutSubtreeIfNeeded()
+        await settle()
+
+        print("log files width: indexed resize notifications \(indexedResizes)")
+        #expect(defaults.double(forKey: GitLogViewController.filesWidthKey) == 450, "сохранена ширина пользователя")
     }
 
     private func makeContext() -> ProjectContext {
