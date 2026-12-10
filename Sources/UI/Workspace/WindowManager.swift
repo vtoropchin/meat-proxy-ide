@@ -7,13 +7,15 @@ import SwiftUI
 @MainActor
 public final class WindowManager: NSObject, WorkspacePresenter {
     private let product: ProductInfo
+    private let projectEnvironment: ProjectWindowEnvironment
     private var workspace: Workspace?
     private var projectWindows: [ProjectLocation: MainWindowController] = [:]
     private let welcomeModel = WelcomeModel()
     private lazy var welcomeWindow: NSWindow = makeWelcomeWindow()
 
-    public init(product: ProductInfo) {
+    public init(product: ProductInfo, projectEnvironment: ProjectWindowEnvironment) {
         self.product = product
+        self.projectEnvironment = projectEnvironment
         super.init()
         welcomeModel.onOpen = { [weak self] in self?.chooseAndOpen() }
         welcomeModel.onOpenRecent = { [weak self] project in self?.run { await $0.open(path: project.path) } }
@@ -44,7 +46,7 @@ public final class WindowManager: NSObject, WorkspacePresenter {
     // MARK: WorkspacePresenter
 
     public func showProjectWindow(for project: ProjectLocation) {
-        let controller = MainWindowController(project: project)
+        let controller = MainWindowController(project: project, environment: projectEnvironment)
         controller.onClose = { [weak self] in
             guard let self else { return }
             workspace?.projectWindowClosed(project)
@@ -55,6 +57,16 @@ public final class WindowManager: NSObject, WorkspacePresenter {
         }
         projectWindows[project] = controller
         controller.showWindow(nil)
+    }
+
+    /// Окно открытого проекта (для команд меню и keymap, действующих на окно).
+    public func projectWindow(for project: ProjectLocation) -> MainWindowController? {
+        projectWindows[project]
+    }
+
+    /// Окно проекта, которое сейчас ключевое (цель команд меню и keymap); `nil` — не окно проекта.
+    public var keyProjectWindow: MainWindowController? {
+        NSApp.keyWindow?.windowController as? MainWindowController
     }
 
     public func focusProjectWindow(for project: ProjectLocation) {
