@@ -33,7 +33,7 @@ public struct CommitMessageHistory: Equatable, Sendable {
 
 /// Хранилище истории сообщений между запусками, по проекту. Реализация — в Main.
 @MainActor
-public protocol CommitMessageHistoryStore: AnyObject {
+public protocol CommitMessageHistoryStore: AnyObject, Sendable {
     func loadMessages(for root: RepositoryRoot) -> [String]
     func saveMessages(_ messages: [String], for root: RepositoryRoot)
 }

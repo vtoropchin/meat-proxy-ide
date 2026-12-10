@@ -38,6 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         windows.attach(workspace)
         NSApp.mainMenu = MainMenu.make(product: product, windows: windows)
         hosting.installMenuItem()
+        if let mainMenu = NSApp.mainMenu { CommitCommands.installMenuItems(in: mainMenu) }
         windowManager = windows
         self.workspace = workspace
         NSApp.activate()
