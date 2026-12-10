@@ -82,8 +82,9 @@ App, File, Edit, View, Navigate, Git, Window, Help (пустые не показ
 | Update Project… | `updateProject` | ⌘T | заглушка (задача синхронизации) |
 | Show Diff | `showDiff` | ⌘D | заглушка (задача diff) |
 | Rollback… | `rollback` | ⌥⌘Z | заглушка (задача коммита) |
-| Search Everywhere | `searchEverywhere` | ⇧⇧ | заглушка (задача поиска) |
-| Recent Files | `recentFiles` | ⌘E | заглушка (задача редактора/поиска) |
+| Search Everywhere | `searchEverywhere` | ⇧⇧ | попап поиска файлов (`UI/FileSearch`) |
+| Go to File… | `goToFile` | ⇧⌘O | тот же попап поиска файлов |
+| Recent Files | `recentFiles` | ⌘E | попап недавних файлов |
 | Find in Files… | `findInFiles` | ⇧⌘F | открывает панель Find |
 | Project / Commit / Find / Git / Terminal | `projectToolWindow`, `commitToolWindow`, `findToolWindow`, `gitToolWindow`, `terminalToolWindow` | ⌘1 / ⌘0 / ⌘3 / ⌘9 / ⌥F12 | открыть панель или спрятать её зону |
 | Open…, Clone Repository…, Welcome Screen | `openProject`, `cloneRepository`, `welcomeScreen` | ⌘O / — / — | окна рабочего пространства |
@@ -98,3 +99,13 @@ App, File, Edit, View, Navigate, Git, Window, Help (пустые не показ
 а срабатывание ловит локальный монитор клавиатуры `CommandController` через
 `DoubleTapDetector`: модификатор нажат один, без других клавиш, оба нажатия и пауза между
 ними — не дольше 0,4 с. Монитор включается, только если какой-то команде назначен жест.
+
+## Поиск файлов (⇧⇧, ⇧⌘O, ⌘E)
+
+`FileSearchController` (`Sources/UI/FileSearch`) держит попап на окно проекта. Список файлов —
+порт `ProjectFileListing` (в приложении `git ls-files`: отслеживаемые и неотслеживаемые без
+игнорируемых и удалённых), перечитывается при каждом показе попапа; поиск нечёткий
+(`FileSearchIndex` в Core), каждый следующий символ уточняет прошлый результат. Выбранный файл
+открывается через `ProjectContext.openFile` и записывается в недавние (`RecentFiles`, по
+проекту в UserDefaults, ключ `recentFiles:<путь>`). Пустой запрос показывает недавние файлы.
+Сейчас в недавние попадают только файлы, открытые из попапа.

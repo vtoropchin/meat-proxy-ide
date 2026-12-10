@@ -29,6 +29,9 @@ enum AppCommands {
         // Синхронизация (push, update):
 
         // Поиск:
+
+        // Поиск файлов:
+        var fileSearch: FileSearchController
     }
 
     static func registry(_ dependencies: Dependencies) -> CommandRegistry {
@@ -64,5 +67,8 @@ enum AppCommands {
 
         // Поиск (Search Everywhere ⇧⇧, Find in Files ⌘⇧F):
         // registry.register(...)
+
+        // Поиск файлов (Search Everywhere ⇧⇧, Go to File ⇧⌘O, Recent Files ⌘E):
+        registry.register(dependencies.fileSearch.commands)
     }
 }
