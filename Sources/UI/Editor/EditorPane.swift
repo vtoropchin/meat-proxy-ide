@@ -152,6 +152,10 @@ final class EditorPane: NSView, NSTextViewDelegate {
         view.translatesAutoresizingMaskIntoConstraints = false
         addSubview(view)
         pin(view)
+        // Скрытый текст не должен оставаться в фокусе: ⌘F/⌘L ушли бы ему.
+        if let window, let responder = window.firstResponder as? NSView, responder.isDescendant(of: scrollView) {
+            window.makeFirstResponder(nil)
+        }
         scrollView.isHidden = true
         placeholder = view
     }
@@ -244,29 +248,25 @@ final class EditorPane: NSView, NSTextViewDelegate {
     // MARK: - Команды клавиатуры
 
     /// ⌘S — сохранить всё; ⌘F — поиск, ⌘R — замена, ⌘L — переход на строку (keymap JetBrains macOS).
-    override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        guard flags == .command, let key = event.charactersIgnoringModifiers?.lowercased() else {
-            return super.performKeyEquivalent(with: event)
-        }
-        let textHasFocus = window?.firstResponder === textView && placeholder == nil
-        switch key {
-        case "s":
-            guard let session else { return false }
-            Task { await session.saveAll() }
-            return true
-        case "f" where textHasFocus:
-            runFinder(.showFindInterface)
-            return true
-        case "r" where textHasFocus && textView.isEditable:
-            runFinder(.showReplaceInterface)
-            return true
-        case "l" where textHasFocus:
-            askGoToLine()
-            return true
-        default:
-            return super.performKeyEquivalent(with: event)
-        }
+    // MARK: - Команды (реестр команд: EditorCommands)
+
+    // Действия цепочки ответчиков: панель в ней, только пока фокус в тексте вкладки,
+    // поэтому ⌘F/⌘R/⌘L недоступны вне редактора и у заглушек.
+
+    @objc func editorFind(_ sender: Any?) {
+        guard placeholder == nil else { return }
+        runFinder(.showFindInterface)
+    }
+
+    /// Замена; у файла только для чтения — поиск.
+    @objc func editorReplace(_ sender: Any?) {
+        guard placeholder == nil else { return }
+        runFinder(textView.isEditable ? .showReplaceInterface : .showFindInterface)
+    }
+
+    @objc func editorGoToLine(_ sender: Any?) {
+        guard placeholder == nil else { return }
+        askGoToLine()
     }
 
     private func runFinder(_ action: NSTextFinder.Action) {

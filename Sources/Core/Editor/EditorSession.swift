@@ -176,13 +176,18 @@ public final class EditorSession {
         document.saveError = nil
         document.isDeletedOnDisk = false
         document.content = .text(text, encoding: encoding, readOnly: false)
-        // Правки, сделанные во время записи, остаются несохранёнными.
-        let unchangedSinceSnapshot = document.currentText == text
-        if unchangedSinceSnapshot, document.hasUnsavedChanges {
-            document.hasUnsavedChanges = false
-            observer?.editorDidChangeUnsavedState(path, hasUnsavedChanges: false)
-        }
+        // Наблюдатель узнаёт о записи первым: монитор сбрасывает у себя флаг правок.
         observer?.editorDidSave(path, content: bytes)
+        // Правки, сделанные во время записи, остаются несохранёнными — и у наблюдателя тоже.
+        let unchangedSinceSnapshot = document.currentText == text
+        if unchangedSinceSnapshot {
+            if document.hasUnsavedChanges {
+                document.hasUnsavedChanges = false
+                observer?.editorDidChangeUnsavedState(path, hasUnsavedChanges: false)
+            }
+        } else if document.hasUnsavedChanges {
+            observer?.editorDidChangeUnsavedState(path, hasUnsavedChanges: true)
+        }
         return true
     }
 
@@ -278,10 +283,10 @@ public final class EditorSession {
         document.baseline = await headText
         openFailure = nil
         documents.append(document)
+        // Слишком большой файл (заглушка) наблюдателю не сообщается: сверка читала бы его
+        // целиком при каждом событии.
         if case .content(let bytes) = result {
             observer?.editorDidOpen(path, diskContent: bytes)
-        } else {
-            observer?.editorDidOpen(path, diskContent: nil)
         }
         await updateChangeMarkers(path)
     }

@@ -109,12 +109,13 @@ registry.setEditorArea { context in NSHostingView(rootView: EditorAreaView(conte
 |---|---|
 | Дерево проекта, Find in Files, коммит — открыть файл | `await context.editor.open(path, at: TextPosition(line: 12, column: 5))`; позиция необязательна, уже открытый файл выбирается |
 | Подсветка синтаксиса (tree-sitter) | реализовать порт `SyntaxHighlighting` (спаны в UTF-16 + `SyntaxKind` → токены `syntax*`) и передать в `EditorSession(files:baseline:highlighter:)` в `makeEditor`; без него текст одним цветом |
-| Сверка с диском (FSEvents) | адаптер `OpenDocumentsObserver` → `OpenFilesMonitor` (`editorDidOpen` → `track`, `editorDidClose` → `untrack`, `editorDidChangeUnsavedState` → `setUnsavedChanges`, `editorDidSave` → `didSave`), передаётся в `EditorSession(…, observer:)` в `makeEditor` (или `editor.observer`); сессию хранить слабо. Обратно: `reload(path, bytes)` → `editor.reloadFromDisk(path, content:)`, `deleted(path)` → `editor.fileDeletedOnDisk(path)` |
-| Баннер внешних изменений | над редактором в слоте Main: `NSHostingView(rootView: VStack(spacing: 0) { баннер; EditorAreaView(context: context) })` |
+| Сверка с диском (FSEvents) | подключена: `ProjectContext` вызывает `editor.connect(to: openFiles)` (адаптер `OpenFilesMonitorObserver`: `editorDidOpen` → `track`, `editorDidClose` → `untrack`, `editorDidChangeUnsavedState` → `setUnsavedChanges`, `editorDidSave` → `didSave`; монитор хранится слабо; вкладки-заглушки «слишком большой» не сверяются), окно проекта до закрытия выполняет `editor.followDiskChanges(of: openFiles)`: `reload` → `reloadFromDisk`, `deleted` → `fileDeletedOnDisk` (чистая вкладка закрывается, с правками — пометка «удалён») |
+| Баннер внешних изменений | `ExternalChangeBanner` для каждого `openFiles.conflicts` сверху `EditorAreaView`; выбор — `editor.resolveConflict(_:_:in:)`: «Перезагрузить» берёт версию с диска, у удалённого файла «Закрыть без сохранения» закрывает вкладку, «Оставить моё» сохраняет правки (у удалённого — пометка, ⌘S создаст файл) |
 
 Правила редактора: UTF-8 (BOM и окончания строк сохраняются); бинарный файл (NUL в первых 8000 байтах)
-и не UTF-8 — заглушка; больше 2 МиБ — только чтение; больше 16 МиБ — заглушка. Клавиши, пока нет
-общего keymap: ⌘S — сохранить всё, ⌘F — поиск, ⌘R — замена, ⌘L — переход к строке. Окно с
+и не UTF-8 — заглушка; больше 2 МиБ — только чтение; больше 16 МиБ — заглушка. Команды
+редактора — в реестре команд (`Command.editorCommands`, слот «Редактор» `AppCommands`, см.
+`docs/commands.md`): ⌘S — Save All, ⌘F — Find, ⌘R — Replace, ⌘L — Line/Column. Окно с
 несохранёнными правками перед закрытием и выход (⌘Q) спрашивают «Сохранить?»; решение по ответу — `EditorSession.close(_:resolving:)` / `resolveUnsavedForClosing`. Файл, перетащенный из Finder,
 открывается во вкладке.
 

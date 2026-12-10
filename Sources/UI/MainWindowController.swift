@@ -37,6 +37,8 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     public let context: ProjectContext
     /// Окно закрыто пользователем или приложением; ставит `WindowManager`.
     var onClose: () -> Void = {}
+    /// Указания монитора открытых файлов редактору (перечитать, удалён); до закрытия окна.
+    private var editorDiskSync: Task<Void, Never>?
 
     public init(project: ProjectLocation, environment: ProjectWindowEnvironment) {
         self.project = project
@@ -133,6 +135,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     public func windowWillClose(_ notification: Notification) {
         context.watcher?.stop()
+        editorDiskSync?.cancel()
         onClose()
     }
 
@@ -140,6 +143,10 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// Не запустилось (не прочиталась раскладка репозитория) — остаётся обновление при
     /// возврате к окну.
     private func startWatching() {
+        if let openFiles = context.openFiles {
+            let editor = context.editor
+            editorDiskSync = Task { await editor.followDiskChanges(of: openFiles) }
+        }
         guard let watcher = context.watcher else { return }
         Task { try? await watcher.start() }
     }
