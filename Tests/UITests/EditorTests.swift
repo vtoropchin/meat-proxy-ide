@@ -27,6 +27,13 @@ import Testing
         #expect(index.offset(of: TextPosition(line: 2, column: 99)) == 6)
     }
 
+    @Test func widestLineCountsTabsAndWideCharacters() {
+        #expect(LineIndex("ab\nabcd\r\nx" as NSString).widestLineColumns == 4)
+        #expect(LineIndex("\tx\nабв" as NSString).widestLineColumns == 9)
+        #expect(LineIndex("абв" as NSString).widestLineColumns == 6)
+        #expect(LineIndex("" as NSString).widestLineColumns == 0)
+    }
+
     @Test func emptyAndChunkBoundaries() {
         #expect(LineIndex("" as NSString).starts == [0])
         let long = String(repeating: "x", count: 16_383) + "\n" + "y"
@@ -160,6 +167,54 @@ private struct LetHighlighter: SyntaxHighlighting {
         }
         #expect(pane.textView.selectedRange().location == 9)
         #expect(session.selected?.revealRequest == nil)
+    }
+
+    /// Бюджет памяти: TextKit 2 размечает только видимое, а длинные строки не переносятся.
+    /// Контейнер огромной ширины размечал весь файл (≈ 50 МБ на подсвеченный файл в 2500 строк).
+    @Test func longFileLaysOutOnlyVisibleLinesWithoutWrapping() async throws {
+        let longLine = "    let wide = \"" + String(repeating: "w", count: 400) + "\""
+        let text = Self.tenThousandLines + longLine + "\n"
+        let (_, pane, window) = try await openPane(["big.swift": text], highlighter: LetHighlighter())
+        window.displayIfNeeded()
+        let layoutManager = try #require(pane.textView.textLayoutManager)
+        func census() -> (laidOut: Int, wrapped: Int) {
+            var laidOut = 0
+            var wrapped = 0
+            layoutManager.enumerateTextLayoutFragments(from: layoutManager.documentRange.location, options: []) { fragment in
+                if fragment.state != .none {
+                    laidOut += 1
+                    // Пустая строка после последнего перевода строки — не перенос.
+                    if fragment.textLineFragments.filter({ $0.characterRange.length > 0 }).count > 1 { wrapped += 1 }
+                }
+                return true
+            }
+            return (laidOut, wrapped)
+        }
+        let initial = census()
+        #expect(initial.laidOut < 1_000, "laid out \(initial.laidOut) of 10 001 lines")
+        #expect(initial.wrapped == 0)
+        let font = try #require(pane.textView.font)
+        let lineWidth = (longLine as NSString).size(withAttributes: [.font: font]).width
+        #expect(pane.textView.frame.width > lineWidth, "text width \(pane.textView.frame.width) < line \(lineWidth)")
+
+        // Прокрутка к длинной строке в конце: она размечена одной строкой, без переноса.
+        pane.textView.scrollRangeToVisible(NSRange(location: (text as NSString).length - 2, length: 0))
+        window.displayIfNeeded()
+        let scrolled = census()
+        #expect(scrolled.wrapped == 0)
+        #expect(scrolled.laidOut < 2_000)
+
+        // Программная прокрутка за оценённый конец документа не раскладывает весь файл.
+        let clip = try #require(pane.textView.enclosingScrollView?.contentView)
+        clip.scroll(to: NSPoint(x: 0, y: pane.textView.frame.height * 3))
+        #expect(clip.bounds.minY < pane.textView.frame.maxY, "прокрутка за концом документа")
+        window.displayIfNeeded()
+        #expect(census().laidOut < 2_000)
+
+        // Вью шире видимой области не сжимается меньше неё и растёт при правке длинной строки.
+        let before = pane.textView.frame.width
+        pane.textView.insertText(String(repeating: "z", count: 600), replacementRange: NSRange(location: 0, length: 0))
+        #expect(pane.textView.frame.width > before)
     }
 
     /// Приёмка: файл в 10 000 строк открывается и прокручивается плавно. Проверяется время

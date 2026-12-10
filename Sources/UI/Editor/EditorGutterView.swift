@@ -74,8 +74,13 @@ final class EditorGutterView: NSRulerView {
             .font: Self.numberFont(for: font), .foregroundColor: NSColor.theme(.editorLineNumber),
         ]
         let documentStart = contentManager.documentRange.location
+        // Начало — видимая строка; если она ещё не размечена (прыжок прокруткой), то начало
+        // области просмотра TextKit 2, но не начало документа: `.ensuresLayout` от него
+        // разметил бы весь файл до видимого места.
         let start = layoutManager.textLayoutFragment(for: CGPoint(x: 0, y: visible.minY - origin.y))?
-            .rangeInElement.location ?? documentStart
+            .rangeInElement.location
+            ?? layoutManager.textViewportLayoutController.viewportRange?.location
+            ?? documentStart
         var lastLine = -1
         var lastBottom: CGFloat = 0
 
