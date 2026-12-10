@@ -4,11 +4,6 @@ import Core
 /// Диалоги редактора: переход на строку, несохранённые правки.
 @MainActor
 enum EditorDialogs {
-    /// Ответ на вопрос о несохранённых правках.
-    enum UnsavedChoice {
-        case save, discard, cancel
-    }
-
     /// ⌘L: «строка[:колонка]». Неверный ввод — диалог закрывается без перехода.
     static func askGoToLine(current: String, in window: NSWindow, completion: @escaping (TextPosition) -> Void) {
         let alert = NSAlert()
@@ -55,7 +50,7 @@ enum EditorDialogs {
 }
 
 extension EditorSession {
-    /// Закрыть вкладку; с правками — после вопроса «Сохранить?». Ошибка сохранения оставляет вкладку.
+    /// Закрыть вкладку; с правками — после вопроса «Сохранить?». Решение по ответу — в Core.
     @MainActor
     public func closeAsking(_ path: RepoPath, in window: NSWindow?) {
         guard let document = document(for: path) else { return }
@@ -64,16 +59,7 @@ extension EditorSession {
             return
         }
         EditorDialogs.askAboutUnsaved(fileNames: [document.title], in: window) { choice in
-            switch choice {
-            case .save:
-                Task { @MainActor in
-                    if await self.save(path) { self.close(path) }
-                }
-            case .discard:
-                self.close(path)
-            case .cancel:
-                break
-            }
+            Task { @MainActor in await self.close(path, resolving: choice) }
         }
     }
 
@@ -81,20 +67,13 @@ extension EditorSession {
     /// `completion(true)` — закрывать.
     @MainActor
     public func confirmClosingWindow(_ window: NSWindow?, completion: @escaping (Bool) -> Void) {
-        let dirty = documents.filter(\.hasUnsavedChanges)
+        let dirty = unsavedDocuments
         guard !dirty.isEmpty else {
             completion(true)
             return
         }
         EditorDialogs.askAboutUnsaved(fileNames: dirty.map(\.path.rawValue), in: window) { choice in
-            switch choice {
-            case .save:
-                Task { @MainActor in completion(await self.saveAll()) }
-            case .discard:
-                completion(true)
-            case .cancel:
-                completion(false)
-            }
+            Task { @MainActor in completion(await self.resolveUnsavedForClosing(choice)) }
         }
     }
 }

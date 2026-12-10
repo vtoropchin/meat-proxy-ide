@@ -20,6 +20,13 @@ import Testing
         #expect(index.offset(of: TextPosition(line: 4, column: 99)) == 10)
     }
 
+    @Test func crlfLineEndExcludesCarriageReturn() {
+        let index = LineIndex("ab\r\ncd\r\n" as NSString)
+        #expect(index.starts == [0, 4, 8])
+        #expect(index.offset(of: TextPosition(line: 1, column: 99)) == 2)
+        #expect(index.offset(of: TextPosition(line: 2, column: 99)) == 6)
+    }
+
     @Test func emptyAndChunkBoundaries() {
         #expect(LineIndex("" as NSString).starts == [0])
         let long = String(repeating: "x", count: 16_383) + "\n" + "y"
@@ -78,6 +85,24 @@ private struct LetHighlighter: SyntaxHighlighting {
         pane.textView.insertText("x", replacementRange: NSRange(location: 0, length: 0))
         #expect(session.selected?.hasUnsavedChanges == true)
         #expect(session.selected?.textSource?() == "xlet a = 1\n")
+    }
+
+    @Test func eachTabHasItsOwnUndoStack() async throws {
+        let session = EditorSession(files: MemoryFiles(files: ["a": "a", "b": "b"]), baseline: nil)
+        await session.open("a")
+        await session.open("b")
+        let first = EditorPane(document: try #require(session.document(for: "a")), session: session)
+        let second = EditorPane(document: try #require(session.document(for: "b")), session: session)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = first
+        first.textView.insertText("x", replacementRange: NSRange(location: 0, length: 0))
+        window.contentView = second
+        let firstUndo = try #require(first.textView.undoManager)
+        let secondUndo = try #require(second.textView.undoManager)
+        #expect(firstUndo !== secondUndo)
+        #expect(firstUndo !== window.undoManager)
+        #expect(!secondUndo.canUndo)
+        #expect(firstUndo.canUndo)
     }
 
     @Test func binaryFileShowsPlaceholder() async throws {

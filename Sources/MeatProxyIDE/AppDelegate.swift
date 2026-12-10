@@ -47,6 +47,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await workspace.start() }
     }
 
+    /// ⌘Q при несохранённых правках в редакторе: спросить, сохранить ли их, до выхода.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let windowManager, windowManager.hasUnsavedChanges else { return .terminateNow }
+        windowManager.confirmTermination { proceed in
+            NSApp.reply(toApplicationShouldTerminate: proceed)
+        }
+        return .terminateLater
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         workspace?.prepareForTermination()
     }

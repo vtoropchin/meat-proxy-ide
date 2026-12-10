@@ -99,13 +99,13 @@ registry.setEditorArea { context in NSHostingView(rootView: EditorAreaView(conte
 |---|---|
 | Дерево проекта, Find in Files, коммит — открыть файл | `await context.editor.open(path, at: TextPosition(line: 12, column: 5))`; позиция необязательна, уже открытый файл выбирается |
 | Подсветка синтаксиса (tree-sitter) | реализовать порт `SyntaxHighlighting` (спаны в UTF-16 + `SyntaxKind` → токены `syntax*`) и передать в `EditorSession(files:baseline:highlighter:)` в `makeEditor`; без него текст одним цветом |
-| Сверка с диском (FSEvents) | адаптер `OpenDocumentsObserver` → `OpenFilesMonitor` (`editorDidOpen` → `track`, `editorDidClose` → `untrack`, `editorDidChangeUnsavedState` → `setUnsavedChanges`, `editorDidSave` → `didSave`), ставится в `editor.observer` в `makeEditor`; сессию хранить слабо. Обратно: `reload(path, bytes)` → `editor.reloadFromDisk(path, content:)`, `deleted(path)` → `editor.fileDeletedOnDisk(path)` |
+| Сверка с диском (FSEvents) | адаптер `OpenDocumentsObserver` → `OpenFilesMonitor` (`editorDidOpen` → `track`, `editorDidClose` → `untrack`, `editorDidChangeUnsavedState` → `setUnsavedChanges`, `editorDidSave` → `didSave`), передаётся в `EditorSession(…, observer:)` в `makeEditor` (или `editor.observer`); сессию хранить слабо. Обратно: `reload(path, bytes)` → `editor.reloadFromDisk(path, content:)`, `deleted(path)` → `editor.fileDeletedOnDisk(path)` |
 | Баннер внешних изменений | над редактором в слоте Main: `NSHostingView(rootView: VStack(spacing: 0) { баннер; EditorAreaView(context: context) })` |
 
 Правила редактора: UTF-8 (BOM и окончания строк сохраняются); бинарный файл (NUL в первых 8000 байтах)
 и не UTF-8 — заглушка; больше 2 МиБ — только чтение; больше 16 МиБ — заглушка. Клавиши, пока нет
 общего keymap: ⌘S — сохранить всё, ⌘F — поиск, ⌘R — замена, ⌘L — переход к строке. Окно с
-несохранёнными правками перед закрытием спрашивает «Сохранить?». Файл, перетащенный из Finder,
+несохранёнными правками перед закрытием и выход (⌘Q) спрашивают «Сохранить?»; решение по ответу — `EditorSession.close(_:resolving:)` / `resolveUnsavedForClosing`. Файл, перетащенный из Finder,
 открывается во вкладке.
 
 ## Команды окна (меню, keymap)

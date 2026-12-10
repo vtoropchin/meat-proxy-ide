@@ -64,6 +64,28 @@ public final class WindowManager: NSObject, WorkspacePresenter {
         projectWindows[project]
     }
 
+    /// Есть ли несохранённые правки в редакторе какого-либо окна проекта.
+    public var hasUnsavedChanges: Bool {
+        projectWindows.values.contains { $0.context.editor.hasUnsavedChanges }
+    }
+
+    /// Перед выходом из приложения: окна с несохранёнными правками по очереди спрашивают
+    /// «Сохранить?». `completion(false)` — пользователь отменил или запись не удалась.
+    public func confirmTermination(completion: @escaping (Bool) -> Void) {
+        let pending = projectWindows.values.filter { $0.context.editor.hasUnsavedChanges }
+        func ask(_ rest: ArraySlice<MainWindowController>) {
+            guard let controller = rest.first else {
+                completion(true)
+                return
+            }
+            controller.window?.makeKeyAndOrderFront(nil)
+            controller.context.editor.confirmClosingWindow(controller.window) { proceed in
+                if proceed { ask(rest.dropFirst()) } else { completion(false) }
+            }
+        }
+        ask(pending[...])
+    }
+
     /// Окно проекта, которое сейчас ключевое (цель команд меню и keymap); `nil` — не окно проекта.
     public var keyProjectWindow: MainWindowController? {
         NSApp.keyWindow?.windowController as? MainWindowController

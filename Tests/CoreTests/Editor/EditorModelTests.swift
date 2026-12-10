@@ -178,3 +178,19 @@ struct SplitMix {
         #expect(root.relativePath(ofFile: "/Users/me/repo/../x") == nil)
     }
 }
+
+@Suite struct LineChangeMarkersLineEndingTests {
+    @Test func crlfLinesAreSeparateLines() {
+        let base = (1...100).map { "line \($0)" }.joined(separator: "\r\n")
+        var lines = (1...100).map { "line \($0)" }
+        lines[49] = "changed"
+        let markers = LineChangeMarkers.compute(base: base, current: lines.joined(separator: "\r\n"))
+        #expect(markers == [LineChangeMarker(kind: .modified, lines: 49..<50)])
+    }
+
+    @Test func lfBaseAgainstCrlfBufferMarksEveryLine() {
+        // autocrlf: HEAD с LF, буфер с CRLF — строки различаются (\r входит в строку), но их число совпадает.
+        let markers = LineChangeMarkers.compute(base: "a\nb\nc", current: "a\r\nb\r\nc")
+        #expect(markers == [LineChangeMarker(kind: .modified, lines: 0..<2)])
+    }
+}

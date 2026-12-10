@@ -18,12 +18,14 @@ final class EditorPane: NSView, NSTextViewDelegate {
     let gutter: EditorGutterView
     private(set) var placeholder: NSView?
 
+    /// Свой стек отмены у каждой вкладки: иначе NSTextView берёт общий `window.undoManager`,
+    /// и ⌘Z в одной вкладке отменяет правку в скрытой другой.
+    private let undoStack = UndoManager()
     private var lineIndex = LineIndex()
     private var lineIndexIsStale = false
     private var installedVersion = -1
     private var pendingEdit: Task<Void, Never>?
     private var highlightTask: Task<Void, Never>?
-    private var highlightGeneration = 0
 
     init(document: EditorDocument, session: EditorSession) {
         self.document = document
@@ -38,7 +40,8 @@ final class EditorPane: NSView, NSTextViewDelegate {
         addSubview(scrollView)
         pin(scrollView)
         gutter.lineIndex = { [weak self] in self?.currentLineIndex() ?? LineIndex() }
-        document.textSource = { [weak self] in self?.textView.string ?? "" }
+        // Панель освобождена — nil: модель возьмёт снимок, а не пустую строку.
+        document.textSource = { [weak self] in self?.textView.string }
         track()
     }
 
@@ -132,7 +135,8 @@ final class EditorPane: NSView, NSTextViewDelegate {
             removePlaceholder()
             textView.string = text
             textView.isEditable = !readOnly
-            textView.undoManager?.removeAllActions(withTarget: textView)
+            // Действия отмены относятся к прежнему тексту.
+            undoStack.removeAllActions()
             textView.setSelectedRange(NSRange(location: 0, length: 0))
             invalidateLines()
             scheduleHighlight()
@@ -159,6 +163,10 @@ final class EditorPane: NSView, NSTextViewDelegate {
     }
 
     // MARK: - Правка
+
+    func undoManager(for view: NSTextView) -> UndoManager? {
+        undoStack
+    }
 
     func textDidChange(_ notification: Notification) {
         session?.markEdited(document.path)
@@ -189,15 +197,12 @@ final class EditorPane: NSView, NSTextViewDelegate {
     // MARK: - Подсветка (точка подключения tree-sitter)
 
     private func scheduleHighlight() {
-        guard let highlighter = session?.highlighter, document.loadedText != nil else { return }
+        guard let session, session.highlighter != nil, document.loadedText != nil else { return }
         highlightTask?.cancel()
-        highlightGeneration += 1
-        let generation = highlightGeneration
-        let text = textView.string
         let path = document.path
+        let text = textView.string
         highlightTask = Task { [weak self] in
-            let spans = await Task.detached(priority: .utility) { await highlighter.highlight(text, path: path) }.value
-            guard !Task.isCancelled, let self, self.highlightGeneration == generation,
+            guard let spans = await session.highlights(for: path), !Task.isCancelled, let self,
                 self.textView.string == text
             else { return }
             self.applyHighlight(spans)

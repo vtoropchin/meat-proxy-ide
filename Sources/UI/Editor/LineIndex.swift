@@ -6,6 +6,8 @@ import Foundation
 struct LineIndex: Equatable {
     /// Смещение начала каждой строки; первая строка начинается с 0.
     private(set) var starts: [Int] = [0]
+    /// Строки, оканчивающиеся на `\r\n` (индексы): их конец — перед `\r`.
+    private(set) var crlfLines: Set<Int> = []
     private(set) var length = 0
 
     init() {}
@@ -13,6 +15,8 @@ struct LineIndex: Equatable {
     init(_ string: NSString) {
         length = string.length
         var starts = [0]
+        var crlf: Set<Int> = []
+        var previous: unichar = 0
         let chunk = 16_384
         var buffer = [unichar](repeating: 0, count: chunk)
         var location = 0
@@ -20,13 +24,19 @@ struct LineIndex: Equatable {
             let count = min(chunk, length - location)
             buffer.withUnsafeMutableBufferPointer { pointer in
                 string.getCharacters(pointer.baseAddress!, range: NSRange(location: location, length: count))
-                for index in 0..<count where pointer[index] == 0x0A {
-                    starts.append(location + index + 1)
+                for index in 0..<count {
+                    let character = pointer[index]
+                    if character == 0x0A {
+                        if previous == 0x0D { crlf.insert(starts.count - 1) }
+                        starts.append(location + index + 1)
+                    }
+                    previous = character
                 }
             }
             location += count
         }
         self.starts = starts
+        crlfLines = crlf
     }
 
     var lineCount: Int { starts.count }
@@ -46,7 +56,8 @@ struct LineIndex: Equatable {
     func offset(of position: TextPosition) -> Int {
         let line = min(position.line, lineCount) - 1
         let start = starts[line]
-        let end = line + 1 < lineCount ? starts[line + 1] - 1 : length
+        // Конец строки — перед переводом строки (`\n` или `\r\n`): каретка не встаёт внутрь CRLF.
+        let end = line + 1 < lineCount ? starts[line + 1] - (crlfLines.contains(line) ? 2 : 1) : length
         return min(start + position.column - 1, max(start, end))
     }
 }

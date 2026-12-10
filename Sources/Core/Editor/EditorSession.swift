@@ -1,17 +1,8 @@
 import Observation
 
-/// Наблюдатель открытых файлов — точка подключения сверки с диском (задача FSEvents).
-///
-/// Методы соответствуют `track`/`untrack`/`setUnsavedChanges`/`didSave` монитора открытых
-/// файлов. Обратное направление — `EditorSession.reloadFromDisk` и `fileDeletedOnDisk`.
-/// Адаптер хранит сессию слабой ссылкой: сессия держит наблюдателя сильной.
-@MainActor
-public protocol OpenDocumentsObserver: AnyObject {
-    /// Файл открыт; `diskContent` — прочитанные байты (у заглушек «слишком большой» — `nil`).
-    func editorDidOpen(_ path: RepoPath, diskContent: [UInt8]?)
-    func editorDidClose(_ path: RepoPath)
-    func editorDidChangeUnsavedState(_ path: RepoPath, hasUnsavedChanges: Bool)
-    func editorDidSave(_ path: RepoPath, content: [UInt8])
+/// Ответ пользователя о несохранённых правках при закрытии вкладки или окна.
+public enum UnsavedChoice: Sendable {
+    case save, discard, cancel
 }
 
 /// Ошибка открытия файла (вкладка не создана).
@@ -51,13 +42,15 @@ public final class EditorSession {
     /// - Parameters:
     ///   - files: чтение и запись файлов рабочего дерева.
     ///   - baseline: источник версии HEAD для отметок на полях; `nil` — без отметок.
+    ///   - observer: сверка открытых файлов с диском (задача FSEvents); можно задать и позже.
     public init(
         files: any TextFileAccess, baseline: (any DiffReading)?, highlighter: (any SyntaxHighlighting)? = nil,
-        policy: TextDecodingPolicy = .default
+        observer: (any OpenDocumentsObserver)? = nil, policy: TextDecodingPolicy = .default
     ) {
         self.files = files
         self.baseline = baseline
         self.highlighter = highlighter
+        self.observer = observer
         self.policy = policy
     }
 
@@ -71,6 +64,10 @@ public final class EditorSession {
 
     public var hasUnsavedChanges: Bool {
         documents.contains { $0.hasUnsavedChanges }
+    }
+
+    public var unsavedDocuments: [EditorDocument] {
+        documents.filter(\.hasUnsavedChanges)
     }
 
     // MARK: - Вкладки
@@ -105,6 +102,34 @@ public final class EditorSession {
             selectedPath = documents.isEmpty ? nil : documents[min(index, documents.count - 1)].path
         }
         observer?.editorDidClose(path)
+    }
+
+    /// Закрыть вкладку по ответу на вопрос о несохранённых правках (вкладку без правок —
+    /// сразу). `save` закрывает, только если запись удалась. `true` — вкладка закрыта.
+    @discardableResult
+    public func close(_ path: RepoPath, resolving choice: UnsavedChoice) async -> Bool {
+        guard let document = document(for: path) else { return true }
+        if document.hasUnsavedChanges {
+            switch choice {
+            case .cancel: return false
+            // Правки, набранные во время записи, не теряются: вкладка остаётся открытой.
+            case .save: guard await save(path), !document.hasUnsavedChanges else { return false }
+            case .discard: break
+            }
+        }
+        close(path)
+        return true
+    }
+
+    /// Можно ли закрыть окно по ответу о несохранённых правках всех вкладок: `save` — только
+    /// если всё записалось. Вкладки не закрываются: окно закрывается целиком.
+    public func resolveUnsavedForClosing(_ choice: UnsavedChoice) async -> Bool {
+        guard hasUnsavedChanges else { return true }
+        switch choice {
+        case .cancel: return false
+        case .discard: return true
+        case .save: return await saveAll() && !hasUnsavedChanges
+        }
     }
 
     public func dismissOpenFailure() {
@@ -169,6 +194,19 @@ public final class EditorSession {
             if await !save(document.path) { succeeded = false }
         }
         return succeeded
+    }
+
+    // MARK: - Подсветка
+
+    /// Раскраска текущего текста вкладки; `nil` — подсветки нет, вкладка закрыта, заглушка или
+    /// пришёл более поздний запрос (устаревший результат не нужен).
+    public func highlights(for path: RepoPath) async -> [SyntaxSpan]? {
+        guard let highlighter, let document = document(for: path), let text = document.currentText else { return nil }
+        document.highlightGeneration += 1
+        let generation = document.highlightGeneration
+        let spans = await Task.detached(priority: .utility) { await highlighter.highlight(text, path: path) }.value
+        guard document.highlightGeneration == generation, self.document(for: path) === document else { return nil }
+        return spans
     }
 
     // MARK: - Отметки на полях

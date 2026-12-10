@@ -25,8 +25,11 @@ public enum LineChangeMarkers {
 
     public static func compute(base: String, current: String, maxEdits: Int = defaultMaxEdits) -> [LineChangeMarker] {
         var interner: [Substring: Int] = [:]
+        // Деление по байту \n, а не по Character: для Swift "\r\n" — одна графема, и файл с CRLF
+        // при split(separator: "\n") оказался бы одной строкой. \r остаётся в конце строки.
         func ids(_ text: String) -> [Int] {
-            text.split(separator: "\n", omittingEmptySubsequences: false).map { line in
+            text.utf8.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: false).map { bytes in
+                let line = Substring(bytes)
                 if let id = interner[line] { return id }
                 let id = interner.count
                 interner[line] = id

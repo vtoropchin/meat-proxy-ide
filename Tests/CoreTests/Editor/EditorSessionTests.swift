@@ -35,6 +35,13 @@ private struct FakeHead: DiffReading {
     }
 }
 
+/// Подсветка: весь текст — один спан.
+private struct EchoHighlighter: SyntaxHighlighting {
+    func highlight(_ text: String, path: RepoPath) async -> [SyntaxSpan] {
+        [SyntaxSpan(range: 0..<text.utf16.count, kind: .keyword)]
+    }
+}
+
 @MainActor
 private final class RecordingObserver: OpenDocumentsObserver {
     var events: [String] = []
@@ -192,6 +199,60 @@ private final class RecordingObserver: OpenDocumentsObserver {
         #expect(document.loadedText == "disk")
         #expect(document.contentVersion == 1)
         #expect(!document.hasUnsavedChanges)
+    }
+
+    @Test func closeResolvingUnsavedChoice() async throws {
+        await files.set("a.txt", "old")
+        let editor = session()
+        await editor.open("a.txt")
+        let document = try #require(editor.selected)
+        document.textSource = { "new" }
+        editor.markEdited("a.txt")
+        #expect(await editor.close("a.txt", resolving: .cancel) == false)
+        #expect(editor.documents.count == 1)
+        await files.setWriteFailure(EditorFileError(kind: .other, message: "диск"))
+        #expect(await editor.close("a.txt", resolving: .save) == false)
+        #expect(editor.documents.count == 1)
+        await files.setWriteFailure(nil)
+        #expect(await editor.close("a.txt", resolving: .save))
+        #expect(editor.documents.isEmpty)
+        #expect(await files.files["a.txt"] == Array("new".utf8))
+    }
+
+    @Test func discardClosesWithoutWriting() async throws {
+        await files.set("a.txt", "old")
+        let editor = session()
+        await editor.open("a.txt")
+        editor.selected?.textSource = { "new" }
+        editor.markEdited("a.txt")
+        #expect(await editor.close("a.txt", resolving: .discard))
+        #expect(await files.writes.isEmpty)
+    }
+
+    @Test func windowClosePolicy() async throws {
+        await files.set("a.txt", "a")
+        await files.set("b.txt", "b")
+        let editor = session()
+        await editor.open("a.txt")
+        await editor.open("b.txt")
+        editor.document(for: "b.txt")?.textSource = { "B" }
+        editor.markEdited("b.txt")
+        #expect(editor.unsavedDocuments.map(\.path) == ["b.txt"])
+        #expect(await editor.resolveUnsavedForClosing(.cancel) == false)
+        #expect(await editor.resolveUnsavedForClosing(.discard))
+        #expect(await editor.resolveUnsavedForClosing(.save))
+        #expect(editor.hasUnsavedChanges == false)
+    }
+
+    @Test func highlightsUseHighlighterAndCurrentText() async throws {
+        await files.set("a.txt", "let")
+        let editor = EditorSession(files: files, baseline: nil, highlighter: EchoHighlighter())
+        await editor.open("a.txt")
+        editor.selected?.textSource = { "let x" }
+        #expect(await editor.highlights(for: "a.txt") == [SyntaxSpan(range: 0..<5, kind: .keyword)])
+        let plain = session()
+        await plain.open("a.txt")
+        #expect(await plain.highlights(for: "a.txt") == nil)
     }
 
     @Test func deletionClosesCleanTabAndMarksDirtyOne() async {

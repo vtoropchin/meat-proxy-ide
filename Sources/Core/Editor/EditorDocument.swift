@@ -28,12 +28,15 @@ public final class EditorDocument: Identifiable {
     /// сбрасывает через `EditorSession.didReveal`.
     public internal(set) var revealRequest: RevealRequest?
 
-    /// Текст буфера. Подключает UI при показе вкладки; без него — загруженный снимок.
-    @ObservationIgnored public var textSource: (@MainActor () -> String)?
+    /// Текст буфера. Подключает UI при показе вкладки; `nil` от источника или нет источника —
+    /// загруженный снимок. Сознательный компромисс: модель берёт текст у UI по запросу
+    /// (сохранение, отметки, подсветка), чтобы не копировать буфер на каждое нажатие.
+    @ObservationIgnored public var textSource: (@MainActor () -> String?)?
 
     /// Текст HEAD для отметок на полях.
     @ObservationIgnored var baseline: String?
     @ObservationIgnored var markersGeneration = 0
+    @ObservationIgnored var highlightGeneration = 0
 
     init(path: RepoPath, content: EditorContent) {
         self.path = path
@@ -62,7 +65,7 @@ public final class EditorDocument: Identifiable {
     /// Текущий текст: буфер, если подключён, иначе снимок.
     var currentText: String? {
         guard loadedText != nil else { return nil }
-        return textSource?() ?? loadedText
+        return (textSource?() ?? nil) ?? loadedText
     }
 }
 
