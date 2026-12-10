@@ -1,0 +1,9 @@
+.env
+.env.*
+.claude/worktrees/
+.claude/settings.local.json
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+.DS_Store

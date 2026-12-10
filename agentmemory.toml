@@ -1,0 +1,37 @@
+# Конфиг AgentMemory для проекта MeatProxyIDE (DESIGN.md §13).
+#
+# Агентское приложение поднимает MCP-сервер memo из сгенерированного
+# рядом MCP-конфига и передаёт ему этот файл флагом -config.
+
+[store]
+# Общий файл БД на все проекты (DESIGN.md §2.1: один файл, изоляция через scope).
+# Каталог создаётся автоматически при первом старте (store.Open).
+path = "~/.agentmemory/memory.db"
+
+[embedder]
+# Локальный ollama (dim определяется автоматически пробным эмбеддингом).
+# Если ollama недоступен — memo стартует, recall падает на чистый FTS5 (§15).
+provider = "ollama"
+base_url = "http://localhost:11434"
+model    = "bge-m3:latest"
+
+[reasoner]
+# Чат-модель Ollama для суммаризации и консолидации.
+provider = "ollama"
+base_url = "http://localhost:11434"
+model    = "qwen3.5:9b"
+
+[recall]
+default_token_budget = 800
+weights = { relevance = 1.0, importance = 0.5, recency = 0.4, access = 0.2 }
+
+[maint]
+decay_interval    = "24h"
+consolidate_after = "168h"                 # неделя episodic → semantic
+
+[scope]
+# Домашнее пространство project:MeatProxyIDE, поверх него в recall всегда добавляется
+# общий слой user:*. memory_save без явного scope пишет в project:MeatProxyIDE;
+# общие привычки — явно scope="user:*".
+project = "MeatProxyIDE"
+shared  = ["user:*"]

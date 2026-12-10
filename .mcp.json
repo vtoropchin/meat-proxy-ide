@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "memo": {
+      "command": "/Users/vladimir/.local/bin/memo",
+      "args": [
+        "-config",
+        "${CLAUDE_PROJECT_DIR:-.}/agentmemory.toml"
+      ],
+      "env": {}
+    }
+  }
+}
