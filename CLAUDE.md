@@ -19,19 +19,21 @@
 |---|---|---|---|
 | `Core` | `Sources/Core` | модель и правила, порты | только стандартную библиотеку Swift (Foundation — только типы данных при необходимости) |
 | `Git` | `Sources/Git` | адаптер git CLI, реализует порты `Core` | `Core`, Foundation |
+| `Hosting` | `Sources/Hosting` | адаптер хостингов: токены gh/glab и Keychain, HTTP API GitHub/GitLab | `Core`, Foundation, Security, CryptoKit |
 | `UI` | `Sources/UI` | окна, вью AppKit/SwiftUI | `Core`, AppKit, SwiftUI |
 | `MeatProxyIDE` | `Sources/MeatProxyIDE` | Main: composition root, точка входа | всё |
 
-Тесты: `Tests/CoreTests`, `Tests/GitTests`, `Tests/UITests`. Info.plist бандла — `Support/Info.plist`
+Тесты: `Tests/CoreTests`, `Tests/GitTests`, `Tests/HostingTests`, `Tests/UITests`. Info.plist бандла — `Support/Info.plist`
 (единственный источник имени и версии).
 
 ## Dependency Rule
 
-Зависимости только внутрь: `MeatProxyIDE → UI, Git → Core`.
+Зависимости только внутрь: `MeatProxyIDE → UI, Git, Hosting → Core`.
 
 - `Core` не импортирует AppKit, SwiftUI, Cocoa, Combine, `Git`, `UI`.
 - `Git` не импортирует AppKit/SwiftUI и `UI`.
-- `UI` не импортирует `Git`: адаптеры передаются в UI через порты `Core` из Main.
+- `Hosting` не импортирует AppKit/SwiftUI, `UI` и `Git`.
+- `UI` не импортирует `Git` и `Hosting`: адаптеры передаются в UI через порты `Core` из Main.
 - Время, процессы, файловая система, сеть — через порты `Core`, реализации во внешних модулях.
 
 Граф целей в `Package.swift` запрещает лишние зависимости компилятором (Makefile передаёт
@@ -78,3 +80,23 @@ make clean      # удалить .build и build
   хуков, LFS, credential helper) и передаёт его в UI как `RepositoryLocating`.
 - Тесты адаптера — на временных репозиториях с изолированным конфигом
   (`Tests/GitTests/TestRepository.swift`); Core-тесты — с фейковым `GitClient`.
+
+## Хостинги (порты Core, адаптер Hosting)
+
+Модель, правила и порты — `Sources/Core/Hosting`, адаптер — `Sources/Hosting`, окно аккаунтов —
+`Sources/UI/Hosting`, сборка и настройки (UserDefaults) — `Sources/MeatProxyIDE/HostingComposition.swift`.
+
+- Хостинг remote: `RemoteURLParser` → `HostingDetector` (github.com, gitlab.com, вид из настроек,
+  «gitlab»/«github» в имени хоста), иначе `HostingAccountsService` спрашивает источники токенов.
+  API — всегда https. Состояние remote — `RemoteHostingStatus`; хостинг и токен для запросов —
+  `HostingAccountsService.connection(for:)` (`HostingConnection`).
+- Токены: цепочка `HostingTokenChain` — `gh auth token --hostname`, `glab config get token --host`,
+  затем PAT пользователя в Keychain (`KeychainTokenStore`). Токен (`HostingToken.value`) не логируется,
+  не попадает в описания/ошибки/URL; переменные `GH_*TOKEN`/`GITLAB_TOKEN` отдаются CLI только для
+  github.com/gitlab.com. Тесты — только фейковые gh/glab и транспорт-заглушка; Keychain и сеть в
+  тестах не трогать.
+- Самоподписанный сертификат self-hosted: только закреплённый пользователем SHA-256 сертификата
+  (`HostingSettings.pinnedCertificates`).
+- Клиенты API (`GitHubAPI` REST+GraphQL, `GitLabAPI` REST v4) — внутренности адаптера: новые
+  функции (PR/MR) добавляют свои порты в Core с моделями Core, принимающие `HostingConnection`,
+  и реализуют их в `Hosting`; UI и Main клиентов API не вызывают.
