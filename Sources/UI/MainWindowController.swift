@@ -8,14 +8,19 @@ public struct ProjectWindowEnvironment {
     public var panels: PanelRegistry
     public var layoutStore: any WindowLayoutStore
     public var makeRepository: @MainActor (ProjectLocation) -> Repository
+    /// Вкладки редактора окна (адаптер файлов и подсветка подключаются в Main);
+    /// `nil` — редактор без доступа к файлам.
+    public var makeEditor: (@MainActor (Repository) -> EditorSession)?
 
     public init(
         panels: PanelRegistry, layoutStore: any WindowLayoutStore,
-        makeRepository: @escaping @MainActor (ProjectLocation) -> Repository
+        makeRepository: @escaping @MainActor (ProjectLocation) -> Repository,
+        makeEditor: (@MainActor (Repository) -> EditorSession)? = nil
     ) {
         self.panels = panels
         self.layoutStore = layoutStore
         self.makeRepository = makeRepository
+        self.makeEditor = makeEditor
     }
 }
 
@@ -33,7 +38,9 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         self.project = project
         let registry = environment.panels
         let layout = ProjectLayout(project: project, panels: registry.panelIDsByZone, store: environment.layoutStore)
-        context = ProjectContext(project: project, repository: environment.makeRepository(project), layout: layout)
+        let repository = environment.makeRepository(project)
+        context = ProjectContext(
+            project: project, repository: repository, layout: layout, editor: environment.makeEditor?(repository))
 
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
@@ -102,6 +109,17 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     private var layoutController: MainLayoutViewController? {
         window?.contentViewController as? MainLayoutViewController
+    }
+
+    /// Несохранённые правки в редакторе: спросить, сохранить ли их, до закрытия окна.
+    public func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard context.editor.hasUnsavedChanges else { return true }
+        context.editor.confirmClosingWindow(sender) { [weak sender] shouldClose in
+            guard shouldClose, let sender else { return }
+            // close() не спрашивает windowShouldClose повторно; windowWillClose сообщит WindowManager.
+            sender.close()
+        }
+        return false
     }
 
     public func windowWillClose(_ notification: Notification) {

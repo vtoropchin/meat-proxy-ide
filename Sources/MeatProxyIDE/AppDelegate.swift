@@ -26,6 +26,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 makeRepository: { project in
                     let root = RepositoryRoot(path: project.path)
                     return Repository(root: root, git: git.client(for: root))
+                },
+                makeEditor: { repository in
+                    EditorSession(files: DiskTextFileStore(root: repository.root), baseline: repository.reader)
                 }
             )
         )

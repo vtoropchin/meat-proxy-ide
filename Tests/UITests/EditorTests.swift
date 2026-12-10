@@ -1,0 +1,145 @@
+import AppKit
+import Core
+import Testing
+@testable import UI
+
+@Suite struct LineIndexTests {
+    @Test func linesAndOffsets() {
+        let index = LineIndex("ab\ncd\n\nxyz" as NSString)
+        #expect(index.starts == [0, 3, 6, 7])
+        #expect(index.lineCount == 4)
+        #expect(index.line(containing: 0) == 0)
+        #expect(index.line(containing: 2) == 0)
+        #expect(index.line(containing: 3) == 1)
+        #expect(index.line(containing: 6) == 2)
+        #expect(index.line(containing: 10) == 3)
+        #expect(index.offset(of: TextPosition(line: 2, column: 2)) == 4)
+        // Колонка за концом строки — конец строки; строка за концом файла — последняя.
+        #expect(index.offset(of: TextPosition(line: 1, column: 99)) == 2)
+        #expect(index.offset(of: TextPosition(line: 99, column: 2)) == 8)
+        #expect(index.offset(of: TextPosition(line: 4, column: 99)) == 10)
+    }
+
+    @Test func emptyAndChunkBoundaries() {
+        #expect(LineIndex("" as NSString).starts == [0])
+        let long = String(repeating: "x", count: 16_383) + "\n" + "y"
+        #expect(LineIndex(long as NSString).starts == [0, 16_384])
+    }
+}
+
+/// Файлы в памяти для UI-тестов.
+private struct MemoryFiles: TextFileAccess {
+    let files: [RepoPath: String]
+
+    func read(_ path: RepoPath, maxBytes: Int) async throws(EditorFileError) -> FileReadResult {
+        guard let text = files[path] else { throw EditorFileError(kind: .notFound, message: "нет") }
+        return .content(Array(text.utf8))
+    }
+
+    func write(_ bytes: [UInt8], to path: RepoPath) async throws(EditorFileError) {}
+}
+
+/// Подсветка-заглушка: все вхождения `let` — ключевое слово.
+private struct LetHighlighter: SyntaxHighlighting {
+    func highlight(_ text: String, path: RepoPath) async -> [SyntaxSpan] {
+        let utf16 = Array(text.utf16)
+        let needle = Array("let".utf16)
+        guard utf16.count >= needle.count else { return [] }
+        return (0...(utf16.count - needle.count)).compactMap { start in
+            Array(utf16[start..<(start + needle.count)]) == needle
+                ? SyntaxSpan(range: start..<(start + needle.count), kind: .keyword) : nil
+        }
+    }
+}
+
+@MainActor
+@Suite(.serialized) struct EditorPaneTests {
+    private static let tenThousandLines = (1...10_000)
+        .map { "    let value\($0) = compute(\($0)) // line \($0) of a long generated file" }
+        .joined(separator: "\n") + "\n"
+
+    private func openPane(_ files: [RepoPath: String], highlighter: (any SyntaxHighlighting)? = nil) async throws
+        -> (EditorSession, EditorPane, NSWindow)
+    {
+        let session = EditorSession(files: MemoryFiles(files: files), baseline: nil, highlighter: highlighter)
+        await session.open(try #require(files.keys.first))
+        let document = try #require(session.selected)
+        let pane = EditorPane(document: document, session: session)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = pane
+        window.layoutIfNeeded()
+        return (session, pane, window)
+    }
+
+    @Test func bufferIsExposedToModelAndEditsMarkDocumentDirty() async throws {
+        let (session, pane, _) = try await openPane(["a.swift": "let a = 1\n"])
+        #expect(pane.textView.string == "let a = 1\n")
+        #expect(pane.textView.isEditable)
+        pane.textView.insertText("x", replacementRange: NSRange(location: 0, length: 0))
+        #expect(session.selected?.hasUnsavedChanges == true)
+        #expect(session.selected?.textSource?() == "xlet a = 1\n")
+    }
+
+    @Test func binaryFileShowsPlaceholder() async throws {
+        let (_, pane, _) = try await openPane(["bin": "a\u{0}b"])
+        #expect(pane.placeholder != nil)
+    }
+
+    @Test func highlighterColorsSpans() async throws {
+        let (_, pane, _) = try await openPane(["a.swift": "let a = 1\n"], highlighter: LetHighlighter())
+        for _ in 0..<100 where pane.textView.textStorage?.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor
+            != NSColor.theme(.syntaxKeyword)
+        {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let color = pane.textView.textStorage?.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor
+        #expect(color == NSColor.theme(.syntaxKeyword))
+    }
+
+    @Test func revealMovesCaretToLine() async throws {
+        let (session, pane, _) = try await openPane(["a.txt": "one\ntwo\nthree\n"])
+        session.reveal(TextPosition(line: 3, column: 2), in: "a.txt")
+        for _ in 0..<100 where session.selected?.revealRequest != nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(pane.textView.selectedRange().location == 9)
+        #expect(session.selected?.revealRequest == nil)
+    }
+
+    /// Приёмка: файл в 10 000 строк открывается и прокручивается плавно. Проверяется время
+    /// открытия и время каждого шага прокрутки с раскладкой видимой области и полем номеров.
+    @Test func tenThousandLineFileOpensAndScrollsFast() async throws {
+        let clock = ContinuousClock()
+        var opened: (EditorSession, EditorPane, NSWindow)?
+        let openTime = try await clock.measure {
+            opened = try await openPane(["big.swift": Self.tenThousandLines])
+            opened?.2.displayIfNeeded()
+        }
+        let (_, pane, window) = try #require(opened)
+        #expect(pane.textView.isEditable)
+        print("editor-acceptance: open 10k lines \(openTime)")
+        // Запас на параллельный прогон тестов; в одиночку — около 0,3 с.
+        #expect(openTime < .seconds(1), "open: \(openTime)")
+
+        let scrollView = try #require(pane.textView.enclosingScrollView)
+        let documentHeight = pane.textView.bounds.height
+        #expect(documentHeight > 10_000 * 10, "height: \(documentHeight)")
+        var worst: Duration = .zero
+        for step in 0...40 {
+            let y = documentHeight * CGFloat(step) / 40
+            let frame = clock.measure {
+                scrollView.contentView.scroll(to: NSPoint(x: 0, y: y))
+                scrollView.reflectScrolledClipView(scrollView.contentView)
+                window.displayIfNeeded()
+            }
+            worst = max(worst, frame)
+        }
+        print("editor-acceptance: worst scroll step \(worst)")
+        // 60 кадров в секунду — 16 мс на кадр; прыжки через весь файл — с запасом.
+        #expect(worst < .milliseconds(50), "worst scroll step: \(worst)")
+        pane.gutter.updateThickness()
+        #expect(pane.gutter.ruleThickness > 30)
+        // Без обрезки заливка поля номеров закрашивала текст (dirtyRect шире линейки).
+        #expect(pane.gutter.clipsToBounds)
+    }
+}
