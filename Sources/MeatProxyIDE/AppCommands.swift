@@ -42,7 +42,7 @@ enum AppCommands {
         registry.register(dependencies.hosting.accountsCommand)
 
         // Терминал (⌥F12 уже переключает панель Terminal):
-        // registry.register(...)
+        registry.register(TerminalComposition.toggleCommand)
 
         // Редактор (Recent Files ⌘E):
         // registry.register(...)

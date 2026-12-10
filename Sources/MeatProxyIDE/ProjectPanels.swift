@@ -21,7 +21,7 @@ enum ProjectPanels {
         // registry.register(.commitPanel)
 
         // Терминал (снизу):
-        // registry.register(.terminalPanel)
+        registry.register(.terminalPanel(launch: TerminalComposition.launch(in:)))
 
         // Git log (снизу):
         registry.register(.gitLogPanel)
