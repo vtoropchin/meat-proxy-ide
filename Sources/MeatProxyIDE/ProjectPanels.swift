@@ -26,8 +26,8 @@ enum ProjectPanels {
         // Git log (снизу):
         registry.register(.gitLogPanel)
 
-        // Find in Files (снизу):
-        // registry.register(.findPanel)
+        // Find in Files (снизу): ripgrep, если установлен, иначе git grep.
+        registry.register(.findPanel(makeSearcher: FindComposition.makeSearcher))
 
         // Редактор (центр):
         registry.setEditorArea { context in EditorAreaView.make(context: context) }

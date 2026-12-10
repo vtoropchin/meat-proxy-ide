@@ -85,7 +85,7 @@ App, File, Edit, View, Navigate, Git, Window, Help (пустые не показ
 | Rollback… | `rollback` | ⌥⌘Z | заглушка (задача коммита) |
 | Search Everywhere | `searchEverywhere` | ⇧⇧ | заглушка (задача поиска) |
 | Recent Files | `recentFiles` | ⌘E | заглушка (задача редактора/поиска) |
-| Find in Files… | `findInFiles` | ⇧⌘F | открывает панель Find |
+| Find in Files… | `findInFiles` | ⇧⌘F | открывает панель Find и ставит фокус в поле запроса (`Command.findInFilesCommand`) |
 | Project / Commit / Find / Git / Terminal | `projectToolWindow`, `commitToolWindow`, `findToolWindow`, `gitToolWindow`, `terminalToolWindow` | ⌘1 / ⌘0 / ⌘3 / ⌘9 / ⌥F12 | открыть панель или спрятать её зону |
 | Open…, Clone Repository…, Welcome Screen | `openProject`, `cloneRepository`, `welcomeScreen` | ⌘O / — / — | окна рабочего пространства |
 | Undo, Redo, Cut, Copy, Paste, Select All, Close Window, Minimize, Hide, Quit | … | стандартные macOS | цепочка ответчиков |

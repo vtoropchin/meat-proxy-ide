@@ -63,7 +63,7 @@ enum AppCommands {
         registry.register(Command.branchSyncCommands)
 
         // Поиск (Search Everywhere ⇧⇧, Find in Files ⌘⇧F):
-        // registry.register(...)
+        registry.register(Command.findInFilesCommand)
     }
 }
 
