@@ -236,10 +236,15 @@ public final class GitLogViewController: NSObject {
         didApplyInitialLayout = true
     }
 
-    /// Ширина списка файлов запоминается, только когда пользователь тянет разделитель
-    /// (в userInfo есть номер разделителя); изменение ширины окна её не меняет.
+    /// Признак перетаскивания разделителя пользователем в userInfo `didResizeSubviews`.
+    /// Номер разделителя (`NSSplitViewDividerIndex`) AppKit присылает и при изменении
+    /// размера окна или сплита, поэтому он не годится.
+    static let userResizeKey = "NSSplitViewUserResizeKey"
+
+    /// Ширина списка файлов запоминается, только когда пользователь тянет разделитель;
+    /// изменение ширины окна, зоны или сдвиг разделителя таблицы её не меняют.
     @objc private func splitViewDidResize(_ notification: Notification) {
-        guard didApplyInitialLayout, notification.userInfo?["NSSplitViewDividerIndex"] != nil,
+        guard didApplyInitialLayout, (notification.userInfo?[Self.userResizeKey] as? NSNumber)?.boolValue == true,
               let files = detailsSplit.arrangedSubviews.first
         else { return }
         let width = files.frame.width
