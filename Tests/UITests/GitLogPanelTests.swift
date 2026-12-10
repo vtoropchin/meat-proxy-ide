@@ -104,6 +104,31 @@ private struct HistoryGit: GitClient {
         #expect(panel.branchPopUp.itemTitles.contains("main"))
     }
 
+    @Test func subjectCellIsOneTruncatedLineWithFullMessageTooltip() {
+        let signature = Signature(name: "Dev", email: "dev@example.com", timestamp: 0)
+        let commit = Commit(
+            id: ObjectID("abc"), parents: [], author: signature, committer: signature,
+            subject: "fix: first line of a long subject\nsecond line", body: "Body line 1\nBody line 2")
+        let refs = (0..<12).map {
+            Ref(fullName: "refs/heads/claude/orch-mvp1-branch-\($0)", kind: .localBranch, target: ObjectID("abc"))
+        }
+        let cell = SubjectCellView(identifier: NSUserInterfaceItemIdentifier("subject"))
+        cell.frame = NSRect(x: 0, y: 0, width: 300, height: GitLogViewController.rowHeight)
+        cell.configure(commit: commit, graphRow: nil, graphWidth: 0, refs: refs)
+        cell.layoutSubtreeIfNeeded()
+
+        let label = cell.subviews.compactMap { $0 as? NSTextField }.first!
+        #expect(!label.stringValue.contains("\n"), "в ячейке только первая строка")
+        #expect(label.stringValue.hasSuffix("fix: first line of a long subject"))
+        #expect(label.maximumNumberOfLines == 1)
+        #expect(label.cell?.wraps == false)
+        #expect(label.frame.maxX <= cell.bounds.maxX, "длинная строка обрезается, а не растягивает ячейку")
+        #expect(label.frame.height < GitLogViewController.rowHeight, "текст не переносится на вторую строку")
+        let style = label.attributedStringValue.attribute(.paragraphStyle, at: 0, effectiveRange: nil)
+        #expect((style as? NSParagraphStyle)?.lineBreakMode == .byTruncatingTail)
+        #expect(cell.toolTip == "fix: first line of a long subject\nsecond line\n\nBody line 1\nBody line 2")
+    }
+
     @Test func filterNarrowsRowsAndHidesGraph() async {
         let (window, panel) = await makePanel(count: 100)
         defer { window.close() }

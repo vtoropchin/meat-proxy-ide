@@ -387,7 +387,7 @@ extension GitLogViewController: NSTableViewDataSource, NSTableViewDelegate, NSMe
 }
 
 /// Строка «граф + метки ссылок + заголовок».
-private final class SubjectCellView: NSTableCellView {
+final class SubjectCellView: NSTableCellView {
     private let graph = GraphCellView()
     private let label = NSTextField(labelWithString: "")
     private var graphWidth: NSLayoutConstraint!
@@ -395,8 +395,14 @@ private final class SubjectCellView: NSTableCellView {
     init(identifier: NSUserInterfaceItemIdentifier) {
         super.init(frame: .zero)
         self.identifier = identifier
+        // Одна строка: метки ссылок и заголовок не переносятся, хвост обрезается многоточием,
+        // высота строки таблицы не меняется.
         label.lineBreakMode = .byTruncatingTail
+        label.usesSingleLineMode = true
+        label.maximumNumberOfLines = 1
+        label.cell?.wraps = false
         label.cell?.truncatesLastVisibleLine = true
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         for view in [graph, label] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
@@ -421,6 +427,17 @@ private final class SubjectCellView: NSTableCellView {
         graph.isMerge = commit.isMerge
         graph.isHidden = graphRow == nil
         self.graphWidth.constant = graphWidth
+        label.attributedStringValue = Self.title(commit: commit, refs: refs)
+        // Полное сообщение — системной подсказкой при наведении и удержании мыши.
+        toolTip = commit.fullMessage
+        label.toolTip = toolTip
+    }
+
+    /// Метки ссылок и первая строка заголовка. Без стиля абзаца attributed string
+    /// переносится по словам — стиль задаёт обрезку хвоста.
+    static func title(commit: Commit, refs: [Ref]) -> NSAttributedString {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineBreakMode = .byTruncatingTail
         let text = NSMutableAttributedString()
         for ref in refs.sorted(by: Self.refOrder) {
             let token: ThemeToken = ref.isHead ? .accent : ref.kind == .tag ? .statusWarning
@@ -429,11 +446,11 @@ private final class SubjectCellView: NSTableCellView {
                 .font: NSFont.systemFont(ofSize: 11, weight: .semibold), .foregroundColor: NSColor.theme(token),
             ]))
         }
-        text.append(NSAttributedString(string: commit.subject, attributes: [
+        text.append(NSAttributedString(string: commit.summaryLine, attributes: [
             .font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.theme(.textPrimary),
         ]))
-        label.attributedStringValue = text
-        toolTip = nil
+        text.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: text.length))
+        return text
     }
 
     private static func refOrder(_ lhs: Ref, _ rhs: Ref) -> Bool {
