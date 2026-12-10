@@ -171,8 +171,8 @@ private func bytes(_ text: String) -> [UInt8] { Array(text.utf8) }
 
 @Suite struct HistoryParserTests {
     @Test func parsesCommitsWithParentsAndMultilineBody() throws {
-        let commit1 = ["aaa", "bbb ccc", "Ann", "ann@x", "100", "Bob", "bob@x", "200", "Merge", "line 1\nline 2\n"]
-        let commit2 = ["bbb", "", "Ann", "ann@x", "50", "Ann", "ann@x", "60", "Root", ""]
+        let commit1 = ["aaa", "bbb ccc", "Ann", "ann@x", "100", "Bob", "bob@x", "200", "Merge", "line 1\nline 2\n", "Merge\n\nline 1\nline 2\n"]
+        let commit2 = ["bbb", "", "Ann", "ann@x", "50", "Ann", "ann@x", "60", "Root", "", "Root\n"]
         let output = commit1.map { $0 + "\0" }.joined() + "\n" + commit2.map { $0 + "\0" }.joined() + "\n"
         let commits = try LogParser.parse(bytes(output))
         #expect(commits.count == 2)
@@ -182,7 +182,19 @@ private func bytes(_ text: String) -> [UInt8] { Array(text.utf8) }
         #expect(commits[0].committer == Signature(name: "Bob", email: "bob@x", timestamp: 200))
         #expect(commits[0].body == "line 1\nline 2")
         #expect(commits[1].parents.isEmpty)
+        #expect(commits[0].subjectParagraph == nil, "однострочный заголовок не хранится второй раз")
         #expect(try LogParser.parse([]).isEmpty)
+    }
+
+    @Test func subjectParagraphKeepsLinesOfMultilineFirstParagraph() {
+        func paragraph(_ raw: String) -> String? {
+            Array(raw.utf8).withUnsafeBufferPointer { LogParser.subjectParagraph($0) }
+        }
+        #expect(paragraph("fix: first line\nsecond line\n\nbody\n") == "fix: first line\nsecond line")
+        #expect(paragraph("\n\none  \ntwo\nthree\n   \nbody") == "one\ntwo\nthree")
+        #expect(paragraph("single\n\nbody\nmore\n") == nil)
+        #expect(paragraph("single\n") == nil)
+        #expect(paragraph("") == nil)
     }
 
     /// Бюджет памяти лога: хеш родителя и коммита, почта автора — одна строка, а не копии.
@@ -190,8 +202,8 @@ private func bytes(_ text: String) -> [UInt8] { Array(text.utf8) }
         let child = String(repeating: "c", count: 40)
         let parent = String(repeating: "p", count: 40)
         let email = "someone.with.long.address@example.invalid"
-        let commit1 = [child, parent, "Ann", email, "100", "Ann", email, "200", "Subject", ""]
-        let commit2 = [parent, "", "Ann", email, "50", "Ann", email, "60", "Root", ""]
+        let commit1 = [child, parent, "Ann", email, "100", "Ann", email, "200", "Subject", "", "Subject\n"]
+        let commit2 = [parent, "", "Ann", email, "50", "Ann", email, "60", "Root", "", "Root\n"]
         let output = commit1.map { $0 + "\0" }.joined() + "\n" + commit2.map { $0 + "\0" }.joined() + "\n"
         let commits = try LogParser.parse(bytes(output))
         func storage(_ string: String) -> UnsafeRawPointer? {
@@ -206,9 +218,9 @@ private func bytes(_ text: String) -> [UInt8] { Array(text.utf8) }
     @Test func incompleteLogOutputThrows() throws {
         #expect(throws: GitError.self) { try LogParser.parse(bytes("aaa\0bbb\0")) }
         #expect(throws: GitError.self) {
-            try LogParser.parse(bytes(Array(repeating: "x\0", count: 10).joined() + "\nextra"))
+            try LogParser.parse(bytes(Array(repeating: "x\0", count: 11).joined() + "\nextra"))
         }
-        #expect(try LogParser.parse(bytes(Array(repeating: "x\0", count: 10).joined())).count == 1)
+        #expect(try LogParser.parse(bytes(Array(repeating: "x\0", count: 11).joined())).count == 1)
     }
 
     @Test func parsesRefsWithTrackingAndPeeledTags() throws {

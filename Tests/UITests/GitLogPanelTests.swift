@@ -108,7 +108,8 @@ private struct HistoryGit: GitClient {
         let signature = Signature(name: "Dev", email: "dev@example.com", timestamp: 0)
         let commit = Commit(
             id: ObjectID("abc"), parents: [], author: signature, committer: signature,
-            subject: "fix: first line of a long subject\nsecond line", body: "Body line 1\nBody line 2")
+            subject: "fix: first line of a long subject second line", body: "Body line 1\nBody line 2",
+            subjectParagraph: "fix: first line of a long subject\nsecond line")
         let refs = (0..<12).map {
             Ref(fullName: "refs/heads/claude/orch-mvp1-branch-\($0)", kind: .localBranch, target: ObjectID("abc"))
         }

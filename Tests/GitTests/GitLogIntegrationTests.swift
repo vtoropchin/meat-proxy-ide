@@ -26,6 +26,25 @@ import Testing
         #expect(try await repo.client.inProgressOperation() == .none)
     }
 
+    /// Многострочный первый абзац: git `%s` склеивает его строки, в колонку Subject идёт только
+    /// первая физическая строка, полное сообщение сохраняет переводы строк.
+    @Test func multilineFirstParagraphKeepsFirstLineAndFullMessage() async throws {
+        let repo = try TestRepository()
+        try repo.write("a.txt", "base\n")
+        try repo.commitAll("fix: first line\nsecond line\n\nBody line 1\nBody line 2")
+        try repo.write("a.txt", "next\n")
+        try repo.commitAll("plain subject\n\nplain body")
+
+        let commits = try await repo.client.log(LogQuery())
+        #expect(commits.map(\.subject) == ["plain subject", "fix: first line second line"], "семантика %s прежняя")
+        #expect(commits[1].summaryLine == "fix: first line")
+        #expect(commits[1].fullMessage == "fix: first line\nsecond line\n\nBody line 1\nBody line 2")
+        #expect(commits[1].body == "Body line 1\nBody line 2")
+        #expect(commits[0].subjectParagraph == nil)
+        #expect(commits[0].summaryLine == "plain subject")
+        #expect(commits[0].fullMessage == "plain subject\n\nplain body")
+    }
+
     @Test func mergeCommitIsRevertedAgainstFirstParent() async throws {
         let repo = try TestRepository()
         try repo.write("a.txt", "base\n")

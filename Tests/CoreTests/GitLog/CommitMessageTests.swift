@@ -19,7 +19,7 @@ import Testing
         let signature = Signature(name: "Dev", email: "dev@example.com", timestamp: 0)
         let commit = Commit(
             id: ObjectID("a"), parents: [], author: signature, committer: signature,
-            subject: "feat: title\ncontinued", body: "line 1\nline 2")
+            subject: "feat: title continued", body: "line 1\nline 2", subjectParagraph: "feat: title\ncontinued")
         #expect(commit.summaryLine == "feat: title")
         #expect(commit.fullMessage == "feat: title\ncontinued\n\nline 1\nline 2")
         let bare = Commit(id: ObjectID("b"), parents: [], author: signature, committer: signature, subject: "only")

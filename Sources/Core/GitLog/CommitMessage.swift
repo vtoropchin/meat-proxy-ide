@@ -17,9 +17,9 @@ public enum CommitMessage {
 }
 
 extension Commit {
-    /// Одна строка для колонки Subject лога: первая строка заголовка.
-    public var summaryLine: String { CommitMessage.firstLine(of: subject) }
+    /// Одна строка для колонки Subject лога: первая физическая строка сообщения.
+    public var summaryLine: String { CommitMessage.firstLine(of: subjectParagraph ?? subject) }
 
-    /// Полное сообщение коммита (заголовок и тело).
-    public var fullMessage: String { CommitMessage.full(subject: subject, body: body) }
+    /// Полное сообщение коммита с исходными переводами строк (первый абзац и тело).
+    public var fullMessage: String { CommitMessage.full(subject: subjectParagraph ?? subject, body: body) }
 }
