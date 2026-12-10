@@ -146,6 +146,29 @@ import Testing
         #expect(transport.requests.isEmpty)
     }
 
+    @Test func forkPullRequestsAreMarked() throws {
+        let fork = try HostingPullRequests.gitHubListItem([
+            "number": 1, "html_url": "https://github.com/o/r/pull/1",
+            "head": ["ref": "main", "repo": ["full_name": "someone/r"]], "base": ["ref": "main", "repo": ["full_name": "o/r"]],
+        ])
+        #expect(!fork.isFromSameRepository)
+        let same = try HostingPullRequests.gitHubListItem([
+            "number": 2, "html_url": "https://github.com/o/r/pull/2",
+            "head": ["ref": "f", "repo": ["full_name": "O/R"]], "base": ["ref": "main", "repo": ["full_name": "o/r"]],
+        ])
+        #expect(same.isFromSameRepository)
+        let deletedFork = try HostingPullRequests.gitHubListItem([
+            "number": 3, "html_url": "https://github.com/o/r/pull/3",
+            "head": ["ref": "f", "repo": NSNull()], "base": ["ref": "main", "repo": ["full_name": "o/r"]],
+        ])
+        #expect(!deletedFork.isFromSameRepository)
+        let gitLabFork = try HostingPullRequests.gitLabListItem([
+            "iid": 4, "web_url": "https://gitlab.com/g/r/-/merge_requests/4", "source_branch": "main",
+            "target_branch": "main", "source_project_id": 10, "target_project_id": 20,
+        ])
+        #expect(!gitLabFork.isFromSameRepository)
+    }
+
     @Test func gitLabStates() {
         #expect(HostingPullRequests.gitLabState("canceled") == .canceled)
         #expect(HostingPullRequests.gitLabState("waiting_for_resource") == .pending)

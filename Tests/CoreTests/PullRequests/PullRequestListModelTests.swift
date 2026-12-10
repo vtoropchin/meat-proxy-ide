@@ -245,7 +245,46 @@ private func item(
         let model = makeModel()
         await model.load()
         await model.select(3)
+        // Без базы от хостинга локальная ветка цели могла отстать: сначала fetch.
+        #expect(await state.fetches.count == 1)
         #expect(await state.diffTargets == [.range(base: ObjectID(upstreamSHA), head: ObjectID(headSHA))])
+    }
+
+    @Test func forkPullRequestWithSameBranchNameIsNotCurrentBranch() async {
+        hosting.items = [item(5, source: "feature", author: "someone")]
+        hosting.items[0].isFromSameRepository = false
+        let model = makeModel()
+        await model.load()
+        #expect(model.currentBranchItem == nil)
+        #expect(model.currentBranchCommit == ObjectID("1111111111111111111111111111111111111111"))
+        #expect(!hosting.ciRequests.contains(headSHA))
+    }
+
+    @Test func renamedFileDiffKeepsOldPath() async {
+        await state.setObjectsPresent()
+        hosting.items = [item(7, source: "other")]
+        let model = makeModel()
+        await model.load()
+        await model.select(7)
+        let source = model.diffSource(for: .init(path: "new.swift", oldPath: "old.swift", change: .renamed))
+        #expect(source == .range(base: ObjectID(baseSHA), head: ObjectID(headSHA), "new.swift", oldPath: "old.swift"))
+        #expect(source?.path == "new.swift")
+    }
+
+    @Test func failedFilesAreNotRefetchedOnRefreshWithSameHead() async {
+        await state.failFetch(GitError(kind: .networkUnavailable, message: "offline"))
+        hosting.items = [item(7, source: "other")]
+        let model = makeModel()
+        await model.load()
+        await model.select(7)
+        #expect(await state.fetches.count == 1)
+        await model.load()
+        await model.load()
+        #expect(await state.fetches.count == 1)
+        // Голова сменилась (новый push) — файлы перечитываются.
+        hosting.items = [item(7, source: "other", head: String(repeating: "d", count: 40))]
+        await model.load()
+        #expect(await state.fetches.count == 2)
     }
 
     @Test func fetchFailureAndInvalidHeadAreReported() async {
@@ -263,6 +302,17 @@ private func item(
         #expect(model.files == .failed("The server did not report the commits of this PR."))
         #expect(model.selectedCI == nil)
         #expect(!hosting.ciRequests.contains("--output=/tmp/pwn"))
+    }
+
+    @Test func targetBranchFromServerCannotWriteRefs() async {
+        var malicious = item(7, source: "other", base: nil)
+        malicious.pullRequest.targetBranch = "x:refs/heads/main"
+        hosting.items = [malicious]
+        let model = makeModel()
+        await model.load()
+        await model.select(7)
+        #expect(await state.fetches.isEmpty)
+        #expect(model.files == .failed("The target branch name \"x:refs/heads/main\" is not a valid branch name."))
     }
 
     @Test func showSelectsCreatedPullRequestAndSwitchesFilter() async {

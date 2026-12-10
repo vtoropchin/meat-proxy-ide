@@ -13,16 +13,19 @@ public struct PullRequestListItem: Equatable, Sendable, Identifiable {
     /// Коммит целевой ветки, от которого считается дифф (GitHub `base.sha`); `nil` —
     /// берётся ветка цели на remote.
     public var baseSHA: String?
+    /// Ветка PR/MR в этом же проекте, а не в форке.
+    public var isFromSameRepository: Bool
 
     public init(
         pullRequest: PullRequest, author: String, reviewers: [String] = [], headSHA: String? = nil,
-        baseSHA: String? = nil
+        baseSHA: String? = nil, isFromSameRepository: Bool = true
     ) {
         self.pullRequest = pullRequest
         self.author = author
         self.reviewers = reviewers
         self.headSHA = headSHA
         self.baseSHA = baseSHA
+        self.isFromSameRepository = isFromSameRepository
     }
 
     public var id: Int { pullRequest.number }

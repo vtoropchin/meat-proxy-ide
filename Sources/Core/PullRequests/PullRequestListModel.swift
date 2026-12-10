@@ -80,6 +80,9 @@ public final class PullRequestListModel {
     /// Номер выбора: устаревшие загрузки выбора не применяются.
     @ObservationIgnored private var selectionGeneration = 0
     @ObservationIgnored private var loadGeneration = 0
+    /// Голова PR/MR, для которой последний раз загружались файлы выбора (удачно или нет):
+    /// автообновление перечитывает файлы, только когда голова сменилась.
+    @ObservationIgnored private var attemptedHead: ObjectID?
 
     /// Интервал автообновления, пока CI идёт, и без идущего CI.
     public static let activeRefreshInterval: Duration = .seconds(30)
@@ -115,7 +118,8 @@ public final class PullRequestListModel {
     /// Открытый PR/MR текущей ветки.
     public var currentBranchItem: PullRequestListItem? {
         guard let currentBranch else { return nil }
-        return items.first { $0.pullRequest.sourceBranch == currentBranch }
+        // PR из форка с тем же именем ветки (`someone:main`) — не PR текущей ветки.
+        return items.first { $0.isFromSameRepository && $0.pullRequest.sourceBranch == currentBranch }
     }
 
     /// Пауза до следующего автообновления: короче, пока какой-то показанный CI идёт.
@@ -156,7 +160,7 @@ public final class PullRequestListModel {
         self.remote = remote
         self.connection = connection
 
-        await loadUser(connection)
+        await loadUser(connection, generation: generation)
         let loaded: [PullRequestListItem]
         do {
             loaded = try await listing.openPullRequests(on: connection)
@@ -211,10 +215,12 @@ public final class PullRequestListModel {
         selectedNumber = number
         selectedCI = nil
         diffRange = nil
+        attemptedHead = nil
         guard let item = selectedItem, let connection, let remote else {
             files = nil
             return
         }
+        attemptedHead = item.headSHA.flatMap(ObjectID.fullHex)
         files = .loading
         async let ci = Self.readCI(item.headSHA, listing: listing, connection: connection)
         let filesResult = await loadFiles(item, remote: remote, kind: connection.target.kind)
@@ -233,7 +239,7 @@ public final class PullRequestListModel {
     /// Источник diff-вьюера для файла выбранного PR/MR.
     public func diffSource(for file: ChangedFile) -> DiffSource? {
         guard let diffRange else { return nil }
-        return .range(base: diffRange.base, head: diffRange.head, file.path)
+        return .range(base: diffRange.base, head: diffRange.head, file.path, oldPath: file.oldPath)
     }
 
     // MARK: - Правила
@@ -281,6 +287,9 @@ public final class PullRequestListModel {
     }
 
     private func resetForNewProject() {
+        // Загрузка выбора старого проекта, если идёт, не применится.
+        selectionGeneration += 1
+        attemptedHead = nil
         items = []
         user = nil
         userServer = nil
@@ -293,11 +302,13 @@ public final class PullRequestListModel {
         failure = nil
     }
 
-    private func loadUser(_ connection: HostingConnection) async {
+    private func loadUser(_ connection: HostingConnection, generation: Int) async {
         var server = connection.target
         server.projectPath = ""
         guard userServer != server || user == nil else { return }
-        if let account = try? await accounts.account(on: connection.target, token: connection.token) {
+        let account = try? await accounts.account(on: connection.target, token: connection.token)
+        guard generation == loadGeneration else { return }
+        if let account {
             user = account.username
             userServer = server
         }
@@ -324,7 +335,7 @@ public final class PullRequestListModel {
             return
         }
         guard let connection else { return }
-        if let head = item.headSHA.flatMap(ObjectID.fullHex), diffRange?.head != head {
+        if item.headSHA.flatMap(ObjectID.fullHex) != attemptedHead {
             await select(number)
             return
         }
@@ -347,7 +358,8 @@ public final class PullRequestListModel {
     }
 
     /// Файлы PR/MR — дифф `base...head` из локального репозитория. Нет коммитов локально —
-    /// `git fetch <remote> <ref PR/MR> refs/heads/<цель>` (без новых ссылок) и повтор.
+    /// `git fetch <remote> <ref PR/MR> refs/heads/<цель>` (без новых ссылок; remote-ветка цели
+    /// обновляется — от неё считается база, если хостинг её не дал) и повтор.
     private func loadFiles(_ item: PullRequestListItem, remote: Remote, kind: HostingKind) async
         -> Result<((base: ObjectID, head: ObjectID), [ChangedFile]), FilesFailure>
     {
@@ -355,8 +367,15 @@ public final class PullRequestListModel {
             return .failure(FilesFailure(text: "The server did not report the commits of this \(kind.pullRequestAbbreviation)."))
         }
         let target = item.pullRequest.targetBranch
-        if let base = baseCommit(item, remote: remote), let changed = try? await changedFiles(base: base, head: head) {
+        // Без базы от хостинга локальная remote-ветка цели может отстать (лишние файлы в
+        // диффе) — тогда сначала fetch.
+        if item.baseSHA.flatMap(ObjectID.fullHex) != nil, let base = baseCommit(item, remote: remote),
+            let changed = try? await changedFiles(base: base, head: head) {
             return .success(((base, head), changed))
+        }
+        // Имя цели приходит с сервера и попадает в refspec: `:` или `*` создали бы ссылки.
+        guard BranchName.problem(with: target) == nil else {
+            return .failure(FilesFailure(text: "The target branch name \"\(target)\" is not a valid branch name."))
         }
         do {
             try await repository.fetch(

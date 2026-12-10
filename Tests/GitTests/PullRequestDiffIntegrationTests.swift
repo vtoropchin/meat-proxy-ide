@@ -49,6 +49,25 @@ import Testing
         #expect(fromMoved.map(\.path) == ["a.txt"])
     }
 
+    @Test func renamedFileDiffNeedsOldPath() async throws {
+        let repo = try TestRepository()
+        let lines = (1...30).map { "line \($0)" }.joined(separator: "\n") + "\n"
+        try repo.write("A.swift", lines)
+        try repo.commitAll("add")
+        let base = try repo.head()
+        try repo.git(["mv", "A.swift", "B.swift"])
+        try repo.write("B.swift", lines.replacingOccurrences(of: "line 5\n", with: "line five\n"))
+        try repo.commitAll("rename")
+        let head = try repo.head()
+        let source = DiffSource.range(base: ObjectID(base), head: ObjectID(head), "B.swift", oldPath: "A.swift")
+        guard case .document(let document) = try await DiffLoader.load(source, using: repo.client) else {
+            Issue.record("expected a document")
+            return
+        }
+        #expect(document.diff.change == .renamed)
+        #expect(document.diff.oldPath == "A.swift")
+    }
+
     @Test func rangeRejectsAbbreviatedOrOptionLikeIDs() async throws {
         let repo = try TestRepository()
         await #expect(throws: GitError.self) {

@@ -61,7 +61,16 @@ extension HostingPullRequests: PullRequestListing {
             author: (object["user"] as? [String: Any])?["login"] as? String ?? "",
             reviewers: (object["requested_reviewers"] as? [[String: Any]] ?? []).compactMap { $0["login"] as? String },
             headSHA: (object["head"] as? [String: Any])?["sha"] as? String,
-            baseSHA: (object["base"] as? [String: Any])?["sha"] as? String)
+            baseSHA: (object["base"] as? [String: Any])?["sha"] as? String,
+            isFromSameRepository: isSameGitHubRepository(head: object["head"], base: object["base"]))
+    }
+
+    /// `head.repo` и `base.repo` — один репозиторий. Удалённый форк (`head.repo: null`) — не тот же.
+    static func isSameGitHubRepository(head: Any?, base: Any?) -> Bool {
+        let name = { (side: Any?) in ((side as? [String: Any])?["repo"] as? [String: Any])?["full_name"] as? String }
+        guard let base = name(base) else { return true }
+        guard let head = name(head) else { return false }
+        return head.lowercased() == base.lowercased()
     }
 
     static func gitHubCheckRun(_ object: [String: Any]) -> CICheck {
@@ -128,7 +137,8 @@ extension HostingPullRequests: PullRequestListing {
             author: (object["author"] as? [String: Any])?["username"] as? String ?? "",
             reviewers: (object["reviewers"] as? [[String: Any]] ?? []).compactMap { $0["username"] as? String },
             headSHA: object["sha"] as? String,
-            baseSHA: (object["diff_refs"] as? [String: Any])?["base_sha"] as? String)
+            baseSHA: (object["diff_refs"] as? [String: Any])?["base_sha"] as? String,
+            isFromSameRepository: (object["source_project_id"] as? Int).map { $0 == object["target_project_id"] as? Int } ?? true)
     }
 
     /// Статус пайплайна или job GitLab. `manual` (ждёт ручного запуска) — пропущен: сам не

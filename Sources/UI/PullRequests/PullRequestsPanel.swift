@@ -48,7 +48,15 @@ final class PullRequestsPanelView: NSView {
             hosting.topAnchor.constraint(equalTo: topAnchor),
             hosting.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
-        context.openPullRequest = { [weak self] pullRequest in self?.show(pullRequest) }
+        // Панели нет (окно пересобрано) — как стандартный обработчик: запомнить и открыть панель.
+        context.openPullRequest = { [weak self, weak context] pullRequest in
+            if let self {
+                self.show(pullRequest)
+            } else {
+                context?.pendingPullRequest = pullRequest
+                context?.layout.showPanel(.pullRequests)
+            }
+        }
         if let pending = context.pendingPullRequest {
             context.pendingPullRequest = nil
             show(pending)
@@ -251,7 +259,7 @@ struct PullRequestListView: View {
                     get: { model.selectedNumber },
                     set: { number in Task { await model.select(number) } })
             ) { item in
-                PullRequestRow(item: item, isCurrentBranch: item.pullRequest.sourceBranch == model.currentBranch)
+                PullRequestRow(item: item, isCurrentBranch: item.id == model.currentBranchItem?.id)
                     .tag(item.pullRequest.number)
                     .contextMenu {
                         Button("Open in Browser") { BrowserLink.open(item.pullRequest.webURL) }
