@@ -53,3 +53,24 @@ make clean      # удалить .build и build
 
 Отдельный модуль: `swift build --target Core` (`Git`, `UI`). Проверку импортов делает только полная
 сборка (`make build`/`make test`), сборка одной цели её не выполняет.
+
+## Ядро git (порты Core, адаптер Git)
+
+Модель и порты — `Sources/Core/Repository`, адаптер git CLI — `Sources/Git`. UI и другие
+панели работают только через порты; процесс git запускает только модуль `Git`.
+
+- `Repository` (`@MainActor @Observable`) — единый источник состояния открытого репозитория:
+  `status`, `refs`, `operation`, `refreshError`, `revision`. `refresh()` склеивает частые
+  вызовы (FSEvents); изменяющие методы (`stage`, `commit`, `push`, `checkout`, `merge`…) сами
+  вызывают `refresh()`. Дифф, лог и содержимое файлов читаются через `repository.git`.
+- Порты (срезы по потребителям): `RepositoryStatusReading`, `DiffReading`, `HistoryReading`,
+  `IndexWriting`, `CommitWriting`, `RemoteSyncing`, `BranchOperating`; полный набор —
+  `GitClient`; поиск репозитория и создание клиента — `RepositoryLocating`.
+- Частичный коммит: `PatchBuilder.patch(for:selecting:direction:)` строит патч из выбранных
+  строк диффа (`.stage` из `DiffTarget.workingTree`, `.unstage` из `.staged`), применяется
+  `applyToIndex`. Только изменённые текстовые файлы; остальные — `stage`/`unstage` целиком.
+- Ошибки — `GitError` с `kind`; отмена задачи Swift останавливает git (`CancellationError`).
+- Main создаёт `GitCLI(environment: .loginShell())` (PATH и переменные login-оболочки для
+  хуков, LFS, credential helper) и передаёт его в UI как `RepositoryLocating`.
+- Тесты адаптера — на временных репозиториях с изолированным конфигом
+  (`Tests/GitTests/TestRepository.swift`); Core-тесты — с фейковым `GitClient`.
