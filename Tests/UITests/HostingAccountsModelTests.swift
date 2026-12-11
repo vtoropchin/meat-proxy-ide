@@ -1,3 +1,4 @@
+import AppKit
 import Core
 import Foundation
 import Testing
@@ -88,7 +89,7 @@ import UI
         let settings = MemorySettings()
         let model = makeModel(store: store, settings: settings)
         await model.reload()
-        #expect(model.rows.map(\.status) == ["Not connected: run gh auth login or enter a token", "Hosting not recognized: choose GitHub or GitLab"])
+        #expect(model.rows.map(\.status) == ["Not connected: run gh auth login or set a token", "Hosting not recognized: choose GitHub or GitLab"])
 
         await model.saveToken("pat-1", for: HostingTarget(kind: .github, host: "github.com", projectPath: "octo/repo"))
         #expect(model.rows[0].status == "@user-of-github.com · via Keychain")
@@ -136,6 +137,29 @@ import UI
         await model.reload()
         #expect(model.rows.isEmpty)
         #expect(model.errorMessage?.hasPrefix("Cannot read remotes") == true)
+    }
+}
+
+@MainActor
+@Suite struct RemotesWindowTests {
+    @Test func titleNamesTheProjectAndWindowClosesWithProjectWindow() {
+        let store = MemoryTokenStore()
+        let model = HostingAccountsModel(
+            title: "repo", remotes: { [] },
+            service: HostingAccountsService(tokens: store, accounts: EchoAccounts(), settings: { HostingSettings() }),
+            tokenStore: store, settings: MemorySettings())
+        let projectWindow = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 100, height: 100), styleMask: [.titled, .closable], backing: .buffered,
+            defer: true)
+        projectWindow.isReleasedWhenClosed = false
+        var closed = 0
+        let controller = HostingAccountsWindowController(model: model, projectWindow: projectWindow) { closed += 1 }
+        #expect(controller.window?.title == "Remotes — repo")
+        controller.present()
+        #expect(controller.window?.isVisible == true)
+        projectWindow.close()
+        #expect(closed == 1)
+        #expect(controller.window?.isVisible == false)
     }
 }
 

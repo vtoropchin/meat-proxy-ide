@@ -182,7 +182,7 @@ private func item(
             Issue.record("expected unavailable")
             return
         }
-        #expect(message.contains("Hosting Accounts"))
+        #expect(message.contains("Git → Remotes…"))
         #expect(hosting.listCalls == 0)
     }
 

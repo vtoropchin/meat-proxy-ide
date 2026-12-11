@@ -70,7 +70,7 @@
 App, File, Edit, View, Navigate, Git, Window, Help (пустые не показываются); своё меню
 `MenuID("Tools")` встаёт перед Window. Группы внутри меню разделяются разделителем
 (по возрастанию `group`), команды в группе — по `order`, затем по ID. Стандартные команды
-идут шагом 100; группа 9 — конец меню (Quit, Close Window, Hosting Accounts).
+идут шагом 100; группа 9 — конец меню (Quit, Close Window, Remotes).
 `{app}` в названии заменяется названием продукта.
 
 ## Команды и сочетания MVP
@@ -83,6 +83,7 @@ App, File, Edit, View, Navigate, Git, Window, Help (пустые не показ
 | Fetch | `branchesFetch` | — | fetch всех remote |
 | Create Pull Request… | `createPullRequest` | — | лист создания PR (GitHub) / MR (GitLab) из текущей ветки |
 | Resolve Conflicts… | `conflictsResolve` | — | панель Conflicts (только во время merge/rebase/cherry-pick/revert) |
+| Remotes… | `hostingAccounts` | — | окно Remotes текущего окна проекта: хостинг и аккаунт каждого remote, «Set Token…» (PAT в Keychain); без окна проекта недоступна |
 | Show Diff | `showDiff` | ⌘D | дифф выбранного файла активной панели: коммит (окно с флажками строк), дерево проекта, вкладка редактора |
 | Rollback… | `rollback` | ⌥⌘Z | вернуть выбранные файлы к HEAD после диалога со списком: панель коммита, дерево проекта (каталог — изменения внутри); неотслеживаемые не трогаются |
 | Search Everywhere | `searchEverywhere` | ⇧⇧ | попап поиска файлов (`UI/FileSearch`) |
@@ -94,7 +95,7 @@ App, File, Edit, View, Navigate, Git, Window, Help (пустые не показ
 | Line/Column… | `editorGoToLine` | ⌘L | переход к строке и столбцу во вкладке (цепочка ответчиков) |
 | Project / Commit / Find / Git / Terminal | `projectToolWindow`, `commitToolWindow`, `findToolWindow`, `gitToolWindow`, `terminalToolWindow` | ⌘1 / ⌘0 / ⌘3 / ⌘9 / ⌥F12 | открыть панель или спрятать её зону |
 | Open…, Clone Repository…, Welcome Screen | `openProject`, `cloneRepository`, `welcomeScreen` | ⌘O / — / — | окна рабочего пространства |
-| Close Tab (в остальных окнах — Close Window) | `closeTab` | ⌘W | окно проекта: закрывает выбранную вкладку редактора (файл — с вопросом о несохранённых правках, дифф коммита — сразу), где бы ни стоял фокус; вкладок нет — сигнал, окно остаётся. Другие окна (Welcome, диффы, аккаунты): закрывает окно |
+| Close Tab (в остальных окнах — Close Window) | `closeTab` | ⌘W | окно проекта: закрывает выбранную вкладку редактора (файл — с вопросом о несохранённых правках, дифф коммита — сразу), где бы ни стоял фокус; вкладок нет — сигнал, окно остаётся. Другие окна (Welcome, диффы, Remotes): закрывает окно |
 | Close Project | `closeProject` | ⇧⌘W | закрывает окно проекта (`performClose`: вопрос о несохранённых правках, как у кнопки закрытия) |
 | Undo, Redo, Cut, Copy, Paste, Select All, Minimize, Hide, Quit | … | стандартные macOS | цепочка ответчиков |
 

@@ -153,7 +153,7 @@ public final class PullRequestListModel {
         }
         guard let connection = await connect(remote) else {
             return unavailable(
-                "Remote \(remote.name) is not connected to GitHub or GitLab. Check Git → Hosting Accounts…", generation)
+                "Remote \(remote.name) is not connected to GitHub or GitLab. Check Git → Remotes…", generation)
         }
         guard generation == loadGeneration else { return }
         if self.connection?.target != connection.target { resetForNewProject() }
@@ -271,7 +271,7 @@ public final class PullRequestListModel {
         case .notFound: return "The project was not found on the server\(details)"
         case .rateLimited: return "The API rate limit is exhausted; try again later\(details)"
         case .networkUnavailable: return "The server is unreachable\(details)"
-        case .untrustedCertificate: return "The server certificate is not trusted. Pin it in Git → Hosting Accounts…"
+        case .untrustedCertificate: return "The server certificate is not trusted. Pin it in Git → Remotes…"
         case .rejected, .unexpectedResponse: return "Unexpected response from the server\(details)"
         }
     }

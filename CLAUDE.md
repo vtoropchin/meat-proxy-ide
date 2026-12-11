@@ -138,7 +138,7 @@ make clean      # удалить .build и build
 
 ## Хостинги (порты Core, адаптер Hosting)
 
-Модель, правила и порты — `Sources/Core/Hosting`, адаптер — `Sources/Hosting`, окно аккаунтов —
+Модель, правила и порты — `Sources/Core/Hosting`, адаптер — `Sources/Hosting`, окно Remotes —
 `Sources/UI/Hosting`, сборка и настройки (UserDefaults) — `Sources/MeatProxyIDE/HostingComposition.swift`.
 
 - Хостинг remote: `RemoteURLParser` → `HostingDetector` (github.com, gitlab.com, вид из настроек,
@@ -150,6 +150,12 @@ make clean      # удалить .build и build
   не попадает в описания/ошибки/URL; переменные `GH_*TOKEN`/`GITLAB_TOKEN` отдаются CLI только для
   github.com/gitlab.com. Тесты — только фейковые gh/glab и транспорт-заглушка; Keychain и сеть в
   тестах не трогать.
+- Окно Remotes (Git ▸ Remotes…, `Command.remotes`, ID `hostingAccounts`): remote окна проекта (key),
+  читаются через `repository.reader`; без окна проекта пункт недоступен, выбора папки нет. Одно окно
+  на окно проекта (`HostingComposition.showRemotes`), закрывается вместе с ним; заголовок
+  «Remotes — <проект>». Remote без токена или с отклонённым — кнопка «Set Token…»: PAT уходит в
+  Keychain через `HostingTokenSaving` (`HostingAccountsModel.saveToken`) и в поле не остаётся.
+  Пароль и SSH-ключ не поддерживаются.
 - Самоподписанный сертификат self-hosted: только закреплённый пользователем SHA-256 сертификата
   (`HostingSettings.pinnedCertificates`).
 - Клиенты API (`GitHubAPI` REST+GraphQL, `GitLabAPI` REST v4) — внутренности адаптера: новые

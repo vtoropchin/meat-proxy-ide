@@ -5,7 +5,7 @@ import Git
 import Hosting
 import UI
 
-/// Сборка адаптеров хостингов и команда «Hosting Accounts…» (Main).
+/// Сборка адаптеров хостингов и команда «Remotes…» (Main).
 @MainActor
 final class HostingComposition: NSObject {
     let settings = UserDefaultsHostingSettings()
@@ -25,54 +25,52 @@ final class HostingComposition: NSObject {
             accounts: HostingAPIAccountReader(transport: transport),
             settings: { settings.load() })
     }()
-    private let git: any RepositoryLocating
     private let gitEnvironment: GitEnvironment
-    private var windows: [HostingAccountsWindowController] = []
+    /// Открытые окна Remotes по окну проекта; запись удаляется при закрытии окна.
+    private var windows: [ObjectIdentifier: RemotesWindow] = [:]
 
-    init(git: any RepositoryLocating, environment: GitEnvironment) {
-        self.git = git
+    private struct RemotesWindow {
+        weak var context: ProjectContext?
+        let controller: HostingAccountsWindowController
+    }
+
+    init(environment: GitEnvironment) {
         gitEnvironment = environment
     }
 
-    /// Команда «Hosting Accounts…» в меню Git.
-    var accountsCommand: Command {
-        Command(id: .hostingAccounts, title: "Hosting Accounts…", menu: MenuPlacement(.git, group: 9, order: 100)) {
-            [weak self] _ in self?.showHostingAccounts()
+    /// Команда «Remotes…» в меню Git: окно remote текущего окна проекта.
+    var remotesCommand: Command {
+        .remotes { [weak self] context, projectWindow in
+            self?.showRemotes(for: context, projectWindow: projectWindow)
         }
     }
 
-    private func showHostingAccounts() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        panel.prompt = "Show Accounts"
-        panel.message = "Choose a git repository"
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        Task { await open(path: url.path) }
-    }
-
-    func open(path: String) async {
-        do {
-            let root = try await git.repositoryRoot(containing: path)
-            let client = git.client(for: root)
-            let model = HostingAccountsModel(
-                title: root.name, remotes: { try await client.remotes() }, service: service, tokenStore: tokenStore,
-                settings: settings)
-            let controller = HostingAccountsWindowController(model: model)
-            windows.append(controller)
-            controller.showWindow(nil)
-        } catch {
-            let alert = NSAlert()
-            alert.messageText = "Not a git repository"
-            alert.informativeText = path
-            alert.runModal()
+    /// Окно Remotes проекта: одно на окно проекта, повторный вызов поднимает его и перечитывает.
+    func showRemotes(for context: ProjectContext, projectWindow: NSWindow?) {
+        let key = ObjectIdentifier(context)
+        if let existing = windows[key], existing.context === context {
+            existing.controller.present()
+            Task { await existing.controller.model.reload() }
+            return
         }
+        let reader = context.repository.reader
+        let model = HostingAccountsModel(
+            title: context.project.name, remotes: { try await reader.remotes() }, service: service,
+            tokenStore: tokenStore, settings: settings)
+        let controller = HostingAccountsWindowController(model: model, projectWindow: projectWindow) {
+            [weak self, weak context] in
+            // Адрес ушедшего контекста мог достаться новому: удаляем только свою запись.
+            // Запись снимается после выхода из `close()`: контроллер владеет закрывающимся окном.
+            Task { @MainActor in
+                guard let self, let entry = self.windows[key], entry.context == nil || entry.context === context else {
+                    return
+                }
+                self.windows[key] = nil
+            }
+        }
+        windows[key] = RemotesWindow(context: context, controller: controller)
+        controller.present()
     }
-}
-
-extension CommandID {
-    static let hostingAccounts: CommandID = "hostingAccounts"
 }
 
 /// Настройки хостингов в UserDefaults (JSON под одним ключом).

@@ -88,6 +88,34 @@ import Testing
         #expect(controller.perform(.commit) == false)
     }
 
+    @Test func remotesIsDisabledWithoutProjectWindow() throws {
+        var opened = 0
+        let registry = CommandRegistry.standard.registering([.remotes { _, _ in opened += 1 }])
+        let controller = makeController(registry)
+        let menu = controller.makeMainMenu(appName: "App")
+        let menuItem = try #require(item(menu, .hostingAccounts))
+        #expect(menuItem.title == "Remotes…")
+        #expect(menuItem.menu?.title == "Git")
+        #expect(controller.validateMenuItem(menuItem) == false)
+        #expect(controller.perform(.hostingAccounts) == false)
+        #expect(opened == 0)
+    }
+
+    @Test func remotesOpensForTheProjectWindowWithoutChoosingAFolder() async {
+        let window = makeWindow()
+        var openedFor: [(ProjectContext, NSWindow?)] = []
+        let registry = CommandRegistry.standard.registering([.remotes { openedFor.append(($0, $1)) }])
+        let controller = makeController(registry, window: window)
+        let menu = controller.makeMainMenu(appName: "App")
+        #expect(controller.validateMenuItem(item(menu, .hostingAccounts)!))
+        #expect(controller.perform(.hostingAccounts))
+        #expect(openedFor.count == 1)
+        #expect(openedFor.first?.0 === window.context)
+        #expect(openedFor.first?.1 === window.window)
+        await settle()
+        window.close()
+    }
+
     @Test func toolWindowShortcutsDriveTheProjectWindow() async {
         let window = makeWindow()
         let controller = makeController(window: window)
