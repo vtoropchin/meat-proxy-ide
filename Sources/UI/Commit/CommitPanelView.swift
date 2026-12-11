@@ -236,8 +236,8 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
         toolbar.edgeInsets = NSEdgeInsets(top: 2, left: 6, bottom: 2, right: 6)
         for (symbol, help, action) in [
             ("arrow.clockwise", "Refresh", #selector(refreshChanges(_:))),
-            ("arrow.uturn.backward", "Rollback…", #selector(rollbackSelected(_:))),
-            ("plusminus", "Show Diff (⌘D)", #selector(showDiff(_:))),
+            ("arrow.uturn.backward", ButtonTooltip.text("Rollback…", command: .rollback), #selector(rollbackSelected(_:))),
+            ("plusminus", ButtonTooltip.text("Show Diff", command: .showDiff), #selector(showDiff(_:))),
             ("chevron.down.2", "Expand All", #selector(expandAll(_:))),
             ("chevron.up.2", "Collapse All", #selector(collapseAll(_:))),
         ] as [(String, String, Selector)] {
@@ -293,10 +293,13 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
         amendCheckbox.target = self
         amendCheckbox.action = #selector(amendClicked(_:))
         amendCheckbox.toolTip = "Amend the last commit"
-        historyButton.image = NSImage(systemSymbolName: "clock.arrow.circlepath", accessibilityDescription: "Message history")
+        historyButton.image = NSImage(systemSymbolName: "clock.arrow.circlepath", accessibilityDescription: "Commit Message History")
+        historyButton.title = ""
+        historyButton.imagePosition = .imageOnly
         historyButton.bezelStyle = .accessoryBarAction
         historyButton.isBordered = false
         historyButton.toolTip = "Commit Message History"
+        historyButton.setAccessibilityLabel("Commit Message History")
         historyButton.target = self
         historyButton.action = #selector(showHistory(_:))
         summaryLabel.font = .systemFont(ofSize: 11)

@@ -13,16 +13,34 @@ final class DiffGutterView: NSView {
 
     static let width: CGFloat = 26
 
+    /// Подсказка флажка блока: щелчок включает или исключает блок изменений из коммита.
+    nonisolated static let checkboxToolTip = "Include in Commit"
+
     var blocks: [Block] = [] {
-        didSet { if oldValue != blocks { needsDisplay = true } }
+        didSet {
+            guard oldValue != blocks else { return }
+            needsDisplay = true
+            updateToolTips()
+        }
     }
     var showsCheckboxes = false {
-        didSet { if oldValue != showsCheckboxes { needsDisplay = true } }
+        didSet {
+            guard oldValue != showsCheckboxes else { return }
+            needsDisplay = true
+            updateToolTips()
+        }
     }
     /// Вертикальное смещение прокрутки панелей.
     var scrollOffset: CGFloat = 0 {
-        didSet { if oldValue != scrollOffset { needsDisplay = true } }
+        didSet {
+            guard oldValue != scrollOffset else { return }
+            needsDisplay = true
+            updateToolTips()
+        }
     }
+    /// Прямоугольники флажков с подсказкой (видимые блоки); пересобираются при смене блоков,
+    /// прокрутки и размера.
+    private(set) var checkboxToolTipRects: [NSRect] = []
     var onToggle: ((Int) -> Void)?
     var onMouseDown: (() -> Void)?
 
@@ -40,6 +58,28 @@ final class DiffGutterView: NSView {
     }
 
     override var isFlipped: Bool { true }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        updateToolTips()
+    }
+
+    /// Подсказка под точкой `point` (координаты вью): только над флажком, не над всем жёлобом.
+    func checkboxToolTip(at point: NSPoint) -> String? {
+        checkboxToolTipRects.contains { $0.contains(point) } ? Self.checkboxToolTip : nil
+    }
+
+    private func updateToolTips() {
+        removeAllToolTips()
+        checkboxToolTipRects = []
+        guard showsCheckboxes else { return }
+        for index in blocks.indices {
+            let rect = checkboxRect(forBlock: index)
+            guard rect.maxY > 0, rect.minY < bounds.height else { continue }
+            checkboxToolTipRects.append(rect)
+            addToolTip(rect, owner: self, userData: nil)
+        }
+    }
 
     /// Прямоугольник флажка блока в координатах вью.
     func checkboxRect(forBlock index: Int) -> NSRect {
@@ -112,5 +152,13 @@ final class DiffGutterView: NSView {
             colors.accentForeground.setStroke()
             mark.stroke()
         }
+    }
+}
+
+extension DiffGutterView: NSViewToolTipOwner {
+    nonisolated func view(
+        _ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?
+    ) -> String {
+        Self.checkboxToolTip
     }
 }

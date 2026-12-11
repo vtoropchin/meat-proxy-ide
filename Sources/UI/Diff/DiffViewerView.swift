@@ -197,9 +197,9 @@ public final class DiffViewerView: NSView {
         layoutSegments.selectedSegment = 0
         layoutSegments.target = self
         layoutSegments.action = #selector(layoutSegmentChanged(_:))
-        configure(previousButton, symbol: "arrow.up", tooltip: "Previous Difference (⇧F7)",
+        configure(previousButton, symbol: "arrow.up", title: "Previous Difference", shortcut: "⇧F7",
                   action: #selector(selectPreviousChange(_:)))
-        configure(nextButton, symbol: "arrow.down", tooltip: "Next Difference (F7)",
+        configure(nextButton, symbol: "arrow.down", title: "Next Difference", shortcut: "F7",
                   action: #selector(selectNextChange(_:)))
         for view in [pathLabel, counterLabel, layoutSegments, previousButton, nextButton] as [NSView] {
             header.addSubview(view)
@@ -241,13 +241,16 @@ public final class DiffViewerView: NSView {
         applyDocument()
     }
 
-    private func configure(_ button: NSButton, symbol: String, tooltip: String, action: Selector) {
-        button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: tooltip)
+    /// Кнопка без текста: подсказка «Название (сочетание)» и название для VoiceOver.
+    /// F7 / ⇧F7 обрабатывает вьюер (`keyDown`), в keymap команд их нет.
+    private func configure(_ button: NSButton, symbol: String, title: String, shortcut: String, action: Selector) {
+        button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
         button.imagePosition = .imageOnly
         button.isBordered = false
         button.bezelStyle = .accessoryBarAction
         button.contentTintColor = .theme(.textSecondary)
-        button.toolTip = tooltip
+        button.toolTip = "\(title) (\(shortcut))"
+        button.setAccessibilityLabel(title)
         button.target = self
         button.action = action
     }

@@ -135,7 +135,8 @@ struct EditorTabView: View {
             }
             .buttonStyle(.plain)
             .foregroundStyle(Color.theme(.textSecondary))
-            .help("Закрыть")
+            .help(ButtonTooltip.text("Close Tab", command: isSelected ? .closeTab : nil))
+            .accessibilityLabel("Close Tab")
         }
         .padding(.horizontal, 10)
         .frame(maxHeight: .infinity)
@@ -167,6 +168,8 @@ struct EditorMessageBar: View {
             if let dismiss {
                 Button(action: dismiss) { Image(systemName: "xmark") }.buttonStyle(.plain)
                     .foregroundStyle(Color.theme(.textSecondary))
+                    .help("Dismiss")
+                    .accessibilityLabel("Dismiss")
             }
         }
         .padding(.horizontal, 12)

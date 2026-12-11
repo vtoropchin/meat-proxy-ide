@@ -145,3 +145,14 @@ registry.setEditorArea { context in NSHostingView(rootView: EditorAreaView(conte
 - UI не импортирует `Git`: всё git-специфичное панель получает через `ProjectContext.repository`
   (порты `Core`), а новые адаптеры подключаются в Main.
 - Состояние раскладки меняется только через `ProjectLayout`, не прямыми правками split view.
+- Кнопка без видимого названия (значок, флажок без текста, символьный переключатель вроде «Aa»)
+  обязана иметь подсказку и название для VoiceOver. Подсказка — AppKit `toolTip` /
+  SwiftUI `.help(...)`, по-английски, Title Case, как у одноимённой команды меню; «…» — только
+  если действие открывает диалог или меню. Если у действия есть сочетание в keymap, оно
+  дописывается: «Show Diff (⌘D)»; текст собирает `ButtonTooltip.text(_:command:)` из
+  `Keymap.jetBrainsMacOS`, чтобы подсказка не расходилась с меню; без сочетания — только
+  название. Название для VoiceOver (`setAccessibilityLabel` / `.accessibilityLabel`) — то же
+  без сочетания. Нарисованные вручную флажки (`DiffGutterView`) получают подсказку на каждый
+  флажок через `addToolTip(_:owner:userData:)`, а не одну на всю вью. Защита —
+  `ButtonTooltipAudit` в `Tests/UITests/ButtonTooltipTests.swift`: добавьте вью новой панели в
+  такой тест.

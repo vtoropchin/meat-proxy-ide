@@ -155,6 +155,7 @@ struct PullRequestsView: View {
             }
             .buttonStyle(.borderless)
             .help("Refresh")
+            .accessibilityLabel("Refresh")
             .disabled(model.isRefreshing)
         }
         .padding(.horizontal, 8)
