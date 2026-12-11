@@ -77,11 +77,11 @@ struct BranchesPopover: View {
             TextField("Search branches", text: $model.filter)
                 .textFieldStyle(.roundedBorder)
             HStack(spacing: 4) {
-                actionButton("Update", "arrow.down.to.line", help: "Update Project (⌘T)") { perform(.update) }
+                actionButton("Update", "arrow.down.to.line", help: "Update (⌘T)") { perform(.update) }
                 actionButton("Push", "arrow.up.to.line", help: "Push (⇧⌘K)") { perform(.push) }
-                actionButton("Fetch", "arrow.triangle.2.circlepath", help: "Fetch all remotes") { perform(.fetch) }
+                actionButton("Fetch", "arrow.triangle.2.circlepath", help: "Fetch") { perform(.fetch) }
                 Spacer()
-                actionButton("New Branch…", "plus", help: "New branch from the current HEAD") {
+                actionButton("New Branch…", "plus", help: "New Branch…") {
                     mode = .newBranch(startPoint: nil)
                 }
             }
@@ -166,10 +166,11 @@ struct BranchesPopover: View {
 
     private func actionButton(_ title: String, _ symbol: String, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: symbol).labelStyle(.titleAndIcon)
+            Image(systemName: symbol)
         }
         .buttonStyle(.icon(.fitting(horizontal: 6, vertical: 3)))
         .help(help)
+        .accessibilityLabel(title)
     }
 }
 
