@@ -121,4 +121,26 @@ private struct NoFiles: TextFileAccess {
         await settle()
         #expect(container.shown === container.commitDiffPane)
     }
+
+    /// Щелчок по вкладке диффа на полосе вкладок отдаёт ей фокус: F7 и ⌘W работают сразу.
+    @Test func selectingCommitDiffTabFromTabBarFocusesViewer() async throws {
+        let (session, container, window, field) = makeArea()
+        defer { window.close() }
+        session.showCommitDiff(ObjectID("abc"), "a.swift")
+        await settle()
+        let pane = try #require(container.commitDiffPane)
+        #expect(window.firstResponder !== pane.viewer.view, "открытие из лога фокус не берёт")
+
+        // Уже показанная вкладка — фокус сразу.
+        session.select(.commitDiff)
+        container.focusCommitDiff()
+        #expect(window.firstResponder === pane.viewer.view)
+
+        // Вкладка ещё не показана (выбор применяется асинхронно) — фокус при показе.
+        window.makeFirstResponder(field)
+        session.showCommitDiff(ObjectID("abc"), "b.swift")
+        await settle()
+        container.focusCommitDiff()
+        #expect(window.firstResponder === pane.viewer.view)
+    }
 }

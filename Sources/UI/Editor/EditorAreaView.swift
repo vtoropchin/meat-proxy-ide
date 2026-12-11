@@ -12,6 +12,8 @@ public struct EditorAreaView: View {
     let session: EditorSession
     let repository: Repository
     let openFiles: OpenFilesMonitor?
+    /// Связь полосы вкладок с панелями: выбор вкладки диффа щелчком отдаёт ей фокус.
+    @State private var panes = EditorPanesLink()
 
     public init(context: ProjectContext) {
         session = context.editor
@@ -35,7 +37,7 @@ public struct EditorAreaView: View {
                 }
             }
             if !session.tabs.isEmpty {
-                EditorTabBar(session: session)
+                EditorTabBar(session: session, panes: panes)
             }
             if let failure = session.openFailure {
                 EditorMessageBar(text: failure.error.message, symbol: "exclamationmark.triangle.fill") {
@@ -48,7 +50,7 @@ public struct EditorAreaView: View {
                 EditorMessageBar(text: "Файл удалён с диска; ⌘S создаст его заново", symbol: "trash", dismiss: nil)
             }
             ZStack {
-                EditorPanesRepresentable(session: session, reader: repository.reader)
+                EditorPanesRepresentable(session: session, reader: repository.reader, link: panes)
                 if session.tabs.isEmpty {
                     EmptyEditorView()
                 }
@@ -72,6 +74,7 @@ public struct EditorAreaView: View {
 /// Полоса вкладок.
 struct EditorTabBar: View {
     let session: EditorSession
+    let panes: EditorPanesLink
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -92,7 +95,9 @@ struct EditorTabBar: View {
                         title: diff.title, toolTip: diff.toolTip, isItalic: true, hasUnsavedChanges: false,
                         isSelected: session.selectedTab == .commitDiff
                     ) {
+                        // Щелчок по вкладке — фокус в дифф (F7, ⌘W); открытие из лога фокус не берёт.
                         session.select(.commitDiff)
+                        panes.container?.focusCommitDiff()
                     } close: {
                         session.closeCommitDiff()
                     }
@@ -188,12 +193,21 @@ struct EmptyEditorView: View {
 struct EditorPanesRepresentable: NSViewRepresentable {
     let session: EditorSession
     let reader: any DiffReading
+    let link: EditorPanesLink
 
     func makeNSView(context: Context) -> EditorPanesContainer {
-        EditorPanesContainer(session: session, reader: reader)
+        let container = EditorPanesContainer(session: session, reader: reader)
+        link.container = container
+        return container
     }
 
     func updateNSView(_ nsView: EditorPanesContainer, context: Context) {}
+}
+
+/// Ссылка SwiftUI-полосы вкладок на AppKit-контейнер панелей.
+@MainActor
+final class EditorPanesLink {
+    weak var container: EditorPanesContainer?
 }
 
 @MainActor
@@ -204,6 +218,8 @@ final class EditorPanesContainer: NSView {
     /// Панель диффа коммита: создаётся при первом показе, освобождается с закрытием вкладки.
     private(set) var commitDiffPane: CommitDiffPane?
     private(set) weak var shown: NSView?
+    /// Вкладку диффа выбрали щелчком: фокус в дифф, как только панель покажется.
+    private var wantsCommitDiffFocus = false
 
     init(session: EditorSession, reader: any DiffReading) {
         self.session = session
@@ -232,6 +248,7 @@ final class EditorPanesContainer: NSView {
             pane.removeFromSuperview()
             panes[path] = nil
         }
+        if selectedTab != .commitDiff { wantsCommitDiffFocus = false }
         if let commitDiff {
             if commitDiffPane == nil { commitDiffPane = CommitDiffPane(reader: reader, session: session) }
             commitDiffPane?.show(commitDiff)
@@ -258,7 +275,7 @@ final class EditorPanesContainer: NSView {
         case nil:
             return hideShown()
         }
-        guard pane !== shown else { return }
+        guard pane !== shown else { return applyCommitDiffFocus() }
         shown?.removeFromSuperview()
         pane.translatesAutoresizingMaskIntoConstraints = false
         addSubview(pane)
@@ -270,6 +287,20 @@ final class EditorPanesContainer: NSView {
         ])
         shown = pane
         focus?()
+        applyCommitDiffFocus()
+    }
+
+    /// Отдать фокус вкладке диффа коммита (выбор щелчком по полосе вкладок): сразу, если она
+    /// показана, иначе при показе.
+    func focusCommitDiff() {
+        wantsCommitDiffFocus = true
+        applyCommitDiffFocus()
+    }
+
+    private func applyCommitDiffFocus() {
+        guard wantsCommitDiffFocus, let pane = commitDiffPane, shown === pane, let window else { return }
+        wantsCommitDiffFocus = false
+        window.makeFirstResponder(pane.viewer.view)
     }
 
     private func hideShown() {
