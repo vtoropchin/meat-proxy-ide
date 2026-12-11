@@ -97,6 +97,7 @@ private struct CommitGit: GitClient {
             await git.state.set(WorkingTreeStatus(
                 branch: BranchStatus(head: ObjectID("h0"), name: "main"),
                 entries: [StatusEntry(path: "buffer.txt", workTree: .modified)]))
+            return []
         })
         return (workflow, { saves })
     }
@@ -121,6 +122,62 @@ private struct CommitGit: GitClient {
         await workflow.commit(push: false)
         #expect(saves() == 1)
         #expect(await git.state.commits.map(\.0.paths) == [["buffer.txt"]])
+    }
+
+    /// Редактор с файлом, который не удалось сохранить (`failed`): git видит изменённый файл со старым содержимым.
+    private func makeWorkflowWithFailingSave(
+        _ git: CommitGit, failed: [RepoPath] = ["buffer.txt"]
+    ) async -> CommitWorkflow {
+        await git.state.set(WorkingTreeStatus(
+            branch: BranchStatus(head: ObjectID("h0"), name: "main"),
+            entries: [StatusEntry(path: "buffer.txt", workTree: .modified)]))
+        let repository = Repository(root: RepositoryRoot(path: "/repo"), git: git)
+        await repository.refresh()
+        return CommitWorkflow(
+            repository: repository, historyStore: InMemoryCommitMessageHistoryStore(), saveOpenFiles: { failed })
+    }
+
+    @Test func commitDoesNotCommitStaleDiskContentWhenSaveFails() async {
+        let git = CommitGit()
+        let workflow = await makeWorkflowWithFailingSave(git, failed: ["buffer.txt", "other.txt"])
+        workflow.message = "Stale"
+        await workflow.commit(push: true)
+        #expect(await git.state.commits.isEmpty)
+        #expect(await git.state.pushes.isEmpty)
+        #expect(workflow.outcome == .failed(message: "Could not save buffer.txt, other.txt; commit cancelled"))
+        #expect(workflow.message == "Stale")
+        #expect(!workflow.isBusy)
+    }
+
+    @Test func saveAndRefreshReportsSaveFailure() async {
+        let git = CommitGit()
+        let workflow = await makeWorkflowWithFailingSave(git)
+        await workflow.saveAndRefresh()
+        #expect(workflow.outcome == .failed(message: "Could not save buffer.txt"))
+        // Панель всё равно показывает изменения, найденные git.
+        #expect(workflow.tree.flatMap(\.files) == ["buffer.txt"])
+    }
+
+    @Test func commitIsBlockedWhileSaveAndRefreshIsRunning() async {
+        let git = CommitGit()
+        await git.state.set(WorkingTreeStatus(
+            branch: BranchStatus(head: ObjectID("h0"), name: "main"),
+            entries: [StatusEntry(path: "buffer.txt", workTree: .modified)]))
+        let repository = Repository(root: RepositoryRoot(path: "/repo"), git: git)
+        await repository.refresh()
+        let workflow = CommitWorkflow(
+            repository: repository, historyStore: InMemoryCommitMessageHistoryStore(),
+            saveOpenFiles: { await Task.yield(); return [] })
+        workflow.message = "Concurrent"
+        #expect(workflow.canCommit)
+        let refreshing = Task { await workflow.saveAndRefresh() }
+        await Task.yield()
+        #expect(workflow.isBusy)
+        #expect(!workflow.canCommit)
+        await workflow.commit(push: false)
+        #expect(await git.state.commits.isEmpty)
+        await refreshing.value
+        #expect(!workflow.isBusy)
     }
 
     private let entries = [
