@@ -263,7 +263,11 @@ model:
   reason: <оценка T/риск, роль, правило; эскалация — ref причины>
   cost_rank: <из каталога | null>
   selection: chosen # single_candidate | inherit | user_decision
+  observed: {before: {model, effort}, after: {model, effort}, fixed_by: none} # после bind, до grant; unavailable — клиент не даёт чтения
 ```
+
+`observed` заполняет гейт фактической модели (SKILL.md, шаг 4): клиент может стартовать
+child не на заказанных модели/усилии, поэтому grant выдаётся по `after`, а не по параметрам запуска.
 
 ## Ориентиры по клиентам
 

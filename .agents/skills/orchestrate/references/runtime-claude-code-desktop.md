@@ -15,10 +15,12 @@
 | Двусторонняя связь | `SendMessage` или `mcp__ccd_session_mgmt__send_message` | Реальный адрес и статус доставки/очереди |
 | Сверка запусков | `mcp__ccd_session_mgmt__list_sessions` с linked:true | Фактические IDs/состояния своих связанных сессий |
 | Сомнительный запуск | get_session / адресный list_events | Launch token, задача, источник и актуальное назначение |
+| Модель/усилие child (TUNE) | `mcp__ccd_session_mgmt__get_session`; `mcp__ccd_session_mgmt__set_session_effort`, `mcp__ccd_session_mgmt__set_session_model` | Фактические model/effort после bind и после исправления |
 | Заголовок (TITLE) | `title` в `start_session`; `mcp__ccd_session_mgmt__set_session_title` для своей и child-сессии | Фактическая схема; результат вызова |
 
 Нужны все три возможности: start, адресуемая двусторонняя связь и сверка. Когда они есть,
-используйте `session`: Agent/Workflow без решения пользователя не заменяют сессии, а Desktop
+используйте `session`: Agent/Workflow без решения пользователя не заменяют сессии (кроме
+scout/planner — «Scout и planner — субагентом в ходе пользователя» ниже), а Desktop
 не подменяется CLI/tmux/SDK, новым MCP или другим скрытым механизмом. Если какой-то из трёх
 нет, выбирайте транспорт по [runtime.md](runtime.md).
 Сохраняйте фактические local_... IDs. Короткий name допустим как адрес только если клиент
@@ -70,7 +72,26 @@ brief. Нет ни того, ни другого — запасная линей
 На шаге 1 прочитайте его из `get_session` с self и запишите `effort_cap`; значения выше
 потолка в `effort_values` не включайте. Уровень назначения выше потолка получает значение
 потолка, в control — `{level, value, cap}` ([усилие](model-selection.md#уровень-усилия-уровень-рассуждений)).
-После запуска сверьте effort child в `get_session` с control.
+
+**Сверка модели и усилия после bind** (гейт фактической модели, SKILL.md шаг 4). Параметры
+запуска клиент может не применить: наблюдалось 10–11.12.2026 — обе карточки
+`own_initiative`, запрошенные с effort `high`, стартовали на `low`, и это нашлось только по
+самоотчёту child. После bind **любой** child-сессии, до grant:
+
+1. `mcp__ccd_session_mgmt__get_session` с её local_... ID: фактические model и effort.
+2. Сравните с блоком `model` в control: модель — с `model_id`, усилие — с `effort.value`
+   (уже ограниченным `cap`). Совпало — шаг 5.
+3. Расхождение — `mcp__ccd_session_mgmt__set_session_effort` до `effort.value`; модель —
+   `mcp__ccd_session_mgmt__set_session_model`, если схема её принимает для child.
+   Это настройка child в рамках решения в control, не смена настроек parent.
+4. Снова `get_session`: значения должны совпасть.
+5. В control назначения — `model.observed: {before: {model, effort}, after: {model, effort},
+   fixed_by: <none|set_session_effort|set_session_model>}`; grant — только после совпадения.
+
+Клиент отказал в исправлении или повторный `get_session` не совпал — grant не выдавайте и
+одним вопросом спросите пользователя (поднять уровень в интерфейсе сессии либо принять
+отклонение); у verifier, оказавшегося слабее автора, отклонение не принимается. Ready child
+со своими model/effort — подсказка, не замена `get_session`.
 
 ## Заголовки сессий
 
@@ -94,6 +115,10 @@ ListAgents/list_sessions в цикле, не отправляйте «готов
 Ready обрабатывается адресно. Parent может завершить API-ход с сохранённым малым root/
 current_frontier/control, затем по подлинному уведомлению продолжает без «продолжить?»
 до финальной acceptance. Child не гарантирует пробуждение parent.
+Desktop будит parent и по концу хода child без сообщения (`side-sessions-event`; наблюдалось
+10–11.12.2026). Поэтому в brief writer, integrator и verifier задайте `checks.wait` по
+[адаптеру Claude Code](runtime-claude-code.md#долгие-проверки-у-child-checkswait); такое
+пробуждение без нового envelope — не событие: снова ждите и посчитайте его в расходе.
 
 Resume читает малые записи, не весь brief/evidence/history, и не начинает разбиение заново.
 Parent не читает source/diff/raw logs и не повторяет тесты. Содержательное list_events evidence
@@ -111,6 +136,34 @@ Parent не читает source/diff/raw logs и не повторяет тес�
 `source_branch`**, а `model`/effort не гарантированы. Подделывать user_asked или менять
 initiation ради обхода нельзя. Клиент может делать исключение для цепочки уведомлений
 сразу после хода пользователя — на него не рассчитывайте: проверяет его только ответ вызова.
+
+**Scout и planner — субагентом в ходе пользователя.** Наблюдалось 10–11.12.2026: scout-сессия
+сдала отчёт сообщением, в ходе по событию запуск dev-lead с `user_asked` отклонён, dev-lead
+и verifier ушли карточками (2 клика пользователя, потеряны `source_branch` и effort).
+Поэтому короткие read-only роли без Git-результата (scout; planner, если его работа
+укладывается в один вызов) в Desktop назначайте `transport: delegated` через `Agent`, а
+сессии оставьте для writer, integrator и verifier:
+
+- **Без истории parent.** `subagent_type` — не `fork` (fork наследует беседу); в
+  `spawn_context` — `Agent subagent_type≠fork`. Scout в ready с `context: inherited` —
+  результат не используйте, назначение повторите.
+- **Модель и усилие.** `model` и `effort` у `Agent` передавайте явно по блоку `model` в
+  control (выбор модели и усилия child предписан этим скилом); гейт фактической модели
+  для субагента — по ready (`observed: unavailable`).
+- **Memo.** Scout пишет факты в detail: в ready он подтверждает доступ к memo. Нет memo —
+  этот scout идёт сессией, как прежде.
+- **Тот же ход.** Gate- и exec-вызовы scout, затем planner (если нужен) и запуск writer
+  `start_session` с `user_asked`, `source_branch`, model/effort идут в одном ходе
+  пользователя. Сработало только если итог `Agent` вернулся результатом вызова в этом ходе.
+  Запишите фактическое поведение в `mapping.result`: `sync` или `notify` (итог пришёл
+  отдельным уведомлением — это уже ход по событию).
+- **При `notify`.** Сразу в том же ходе пользователя, вместе со scout, предзапустите
+  ожидаемого writer (обычно один dev-lead): brief говорит, что факты scout и уточнённые
+  границы придут в grant. Это тот же предзапуск, что ниже; число writer до scout
+  неизвестно — запускайте известного и следуйте запасному пути для остальных.
+
+Метрика: 0 отказов `start_session` и 0 карточек для writer после scout; `base_check` writer
+совпадает без ручной сверки. Без сопоставимых повторов (≥2) экономию не заявляйте.
 
 Ограничение касается любого запуска после события: verifier после `branch_ready`,
 integrator, разблокированных writer. Заранее данное согласие (`prelaunch_consent` в control)
@@ -150,9 +203,10 @@ effort. Brief говорит, что недостающие данные при�
 3. **Карточка вместо запуска.** Карточка `own_initiative` для verifier несёт в prompt
    закреплённый tip и инструкцию: в своём чистом worktree выполнить
    `git checkout --detach <tip>` (единственная Git-мутация verifier), в ready сообщить
-   `git rev-parse HEAD` = tip; не совпало — blocked. После старта по клику сверьте
-   фактическую модель/effort через get_session с решением в control: ниже решения
-   (verifier слабее автора) — grant не выдавайте, сообщите пользователю. Карточку не
+   `git rev-parse HEAD` = tip; не совпало — blocked. После старта по клику обязательно
+   пройдите «Сверку модели и усилия после bind» (выше): у карточки effort не гарантирован.
+   Grant — только после совпадения с control; вопрос пользователю — лишь при отказе клиента
+   в исправлении. Карточку не
    пересоздавайте ради `source_branch`: клиент его всё равно отбросит.
 4. **Итог без verifier.** Если к решению пользователя о слиянии verifier не запущен или не
    сдал receipt, в итоге отдельной строкой: «final_git receipt отсутствует: <причина>»,

@@ -44,7 +44,7 @@
     "orchestrate": {
       "source": "../Skills/skills",
       "sourceType": "local",
-      "computedHash": "536c9c3ad2391304acf50cc3e2ca433fc38c0ec0d642432e90e1aabe831bcbc5"
+      "computedHash": "66b8af840d392b4c4f180a98d3ae2e77f0e1132eac718f10214ab6a8a881ef14"
     },
     "orchestrate-retro": {
       "source": "../Skills/skills",
@@ -54,7 +54,7 @@
     "session-worker": {
       "source": "../Skills/skills",
       "sourceType": "local",
-      "computedHash": "c917e6bedf745f8b1d91f89c73f05eaa1865545c052a286c2b60691a28ba9173"
+      "computedHash": "557e6cd40585060c37b284065b5c982ced60fac2a35b5527ed9ce3c655c66d28"
     },
     "solid-design": {
       "source": "../Skills/skills",

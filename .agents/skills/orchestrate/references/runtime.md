@@ -20,6 +20,7 @@ Agent или другого клиента с поддержкой Agent Skills.
 | JUDGE | Необязательно: parent запускает `python3` (≥ 3.9) в shell и достаёт до хоста Jev | `jev.py config` и `jev.py check` ([jev](jev.md)); нет — `jev.mode: off`, это не блокер |
 | TITLE | Необязательно: задать или сменить заголовок сессии (своей и child) | Параметр запуска child и/или операция переименования; нет — пропуск без блокера, одна строка в стартовом статусе |
 | ASK | Необязательно: интерактивный вопрос пользователю с вариантами-кнопками (режим проверки, решения пакетом) | Инструмент вопросов клиента; нет — нумерованные варианты текстом и ожидание ответа, не блокер |
+| TUNE | Необязательно: прочитать и исправить модель/усилие уже запущенного child | Чтение фактических model/effort child по его ID; операция смены в пределах решения в control; нет чтения — `observed: unavailable`, сверка по ready |
 | WORKTREE | Отдельный Git worktree у каждого writer | Изоляция клиента (worktree-режим субагента/сессии) либо child может работать в каталоге, который parent создал `git worktree add`; child видит свой git-dir и общий common-dir |
 
 SPAWN — механизм самого клиента-хоста, видимый и подчинённый его правам. Процессы, запущенные
@@ -52,6 +53,10 @@ SPAWN — механизм самого клиента-хоста, видимы�
 
 1. Есть всё для `session` — используйте `session`. Переход на `delegated` при доступном
    `session` требует решения пользователя: так сохраняется прежнее поведение клиентов с сессиями.
+   Исключение — роли, которые адаптер клиента явно отдаёт `delegated` для этого клиента
+   (например, в Desktop — короткие read-only роли без Git-результата, чтобы следующий
+   writer запускался в ходе пользователя). Transport таких назначений записывается в их
+   control; остальные роли остаются в `session`.
 2. Иначе есть SPAWN и RESULT — используйте `delegated`.
 3. Иначе — `blocked: no_child_runtime`. Один агент не играет все роли в своём контексте:
    независимой проверки так не получить. Человек не становится каналом между ролями.
@@ -63,8 +68,8 @@ runtime:
   client: <имя клиента, как его сообщает среда, либо unknown>
   transport: session # delegated
   project_name: <название проекта для заголовков сессий, см. TITLE>
-  capabilities: {spawn: true, channel: true, reconcile: true, wake: true, result: false, child_memo: true, title: true, ask: true, worktree: client} # worktree: client | parent | none
-  mapping: {spawn: <фактический tool>, channel: <tool|null>, reconcile: <tool|null>, wake: <механизм|null>, result: <tool|null>, title: <параметр запуска и/или операция переименования|null>, ask: <инструмент вопросов|null>, worktree: <параметр изоляции клиента | git worktree add | null>, spawn_context: <параметр и значение без наследования истории | fresh_only>}
+  capabilities: {spawn: true, channel: true, reconcile: true, wake: true, result: false, child_memo: true, title: true, ask: true, tune: true, worktree: client} # worktree: client | parent | none
+  mapping: {spawn: <фактический tool>, channel: <tool|null>, reconcile: <tool|null>, wake: <механизм|null>, result: <tool|null>, title: <параметр запуска и/или операция переименования|null>, ask: <инструмент вопросов|null>, tune: <чтение и смена model/effort child|null>, worktree: <параметр изоляции клиента | git worktree add | null>, spawn_context: <параметр и значение без наследования истории | fresh_only>}
   limits: [] # например: нет вложенной делегации, нет вопросов человеку у child, предел параллельных субагентов, spawn_only_user_turn (запуск только в ходе пользователя)
   model_catalog: {client: <клиент>, source: <откуда>, models: [], selection: <chosen|single_candidate|inherit>, effort_values: [] , effort_selection: <chosen|inherit>} # см. model-selection.md, «Каталог моделей клиента»
   jev: {mode: off, provider: null, host: null, consent_ref: null} # off | shadow | apply; см. jev.md
