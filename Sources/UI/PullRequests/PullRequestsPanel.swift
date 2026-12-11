@@ -140,7 +140,8 @@ struct PullRequestsView: View {
             Picker("Filter", selection: $model.filter) {
                 ForEach(PullRequestFilter.allCases) { Text($0.title).tag($0) }
             }
-            .pickerStyle(.segmented)
+            .pickerStyle(.menu)
+            .fixedSize()
             .labelsHidden()
             .controlSize(.small)
             Spacer(minLength: 0)
