@@ -82,6 +82,18 @@ import Testing
         #expect(ran == ["origin/topic"])
     }
 
+    @Test func syncButtonsKeepPopoverOpen() {
+        let entry = BranchEntry(
+            ref: Ref(fullName: "refs/heads/topic", kind: .localBranch, target: ObjectID("a")), kind: .local)
+        let open: [BranchesPopoverAction] = [.fetch, .update, .push]
+        let closing: [BranchesPopoverAction] = [
+            .checkout(entry), .merge(entry), .rebase(entry), .delete(entry), .rename(entry, to: "x"),
+            .create(name: "x", startPoint: nil, checkout: true),
+        ]
+        #expect(open.map(\.closesPopover) == [false, false, false])
+        #expect(closing.map(\.closesPopover) == Array(repeating: true, count: closing.count))
+    }
+
     @Test func popoverActionsRunOnModel() async {
         let repository = Repository(root: RepositoryRoot(path: project.path), git: StubGit())
         await repository.refresh()

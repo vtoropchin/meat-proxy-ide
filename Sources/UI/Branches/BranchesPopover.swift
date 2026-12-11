@@ -22,6 +22,15 @@ enum BranchesPopoverAction {
     case update
     case push
 
+    /// Закрывает ли действие попап. Update, Push и Fetch выполняются при открытом попапе
+    /// (ход операции виден в нём); действия над веткой и формы закрывают его.
+    var closesPopover: Bool {
+        switch self {
+        case .fetch, .update, .push: false
+        default: true
+        }
+    }
+
     @MainActor
     func run(on model: BranchesModel) async {
         switch self {
@@ -44,7 +53,7 @@ enum BranchesPopoverAction {
 /// поиска; Enter или щелчок открывают меню действий выбранной ветки.
 struct BranchesPopover: View {
     @Bindable var model: BranchesModel
-    /// Закрыть попап и выполнить действие.
+    /// Выполнить действие; попап закрывается, если `closesPopover`.
     let perform: (BranchesPopoverAction) -> Void
     @State var mode: BranchesPopoverMode = .list
     @State private var selection: BranchSelection?
@@ -91,7 +100,10 @@ struct BranchesPopover: View {
                 actionButton("Update", "arrow.down.to.line", help: "Update (⌘T)") { perform(.update) }
                 actionButton("Push", "arrow.up.to.line", help: "Push (⇧⌘K)") { perform(.push) }
                 actionButton("Fetch", "arrow.triangle.2.circlepath", help: "Fetch") { perform(.fetch) }
-                Spacer()
+                BranchActivityView(branches: model)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.theme(.textSecondary))
+                Spacer(minLength: 4)
                 actionButton("New Branch…", "plus", help: "New Branch…") {
                     mode = .newBranch(startPoint: nil)
                 }
@@ -110,7 +122,7 @@ struct BranchesPopover: View {
                         section("Remote", branches.remote)
                     }
                 }
-                .frame(maxHeight: 360)
+                .frame(height: 360)  // высота списка постоянна: попап не прыгает при фильтре
                 .onChange(of: selection?.selectedID) { _, id in
                     if let id { proxy.scrollTo(id) }
                 }

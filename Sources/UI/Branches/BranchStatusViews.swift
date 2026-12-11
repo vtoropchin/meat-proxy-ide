@@ -21,8 +21,12 @@ struct BranchStatusButton: View {
         .help("Git branches")
         .popover(isPresented: $isPresented, arrowEdge: .top) {
             BranchesPopover(model: branches) { action in
-                isPresented = false
-                Task { await action.run(on: branches) }
+                if action.closesPopover { isPresented = false }
+                Task {
+                    await action.run(on: branches)
+                    // Диалог ошибки показывается от кнопки ветки: попап не должен его перекрывать.
+                    if branches.failure != nil || branches.unmergedBranch != nil { isPresented = false }
+                }
             }
         }
         .alert(
