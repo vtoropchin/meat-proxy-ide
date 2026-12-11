@@ -78,8 +78,8 @@ public final class GitLogViewController: NSObject {
 
     let tableView = NSTableView()
     let branchPopUp = NSPopUpButton(frame: .zero, pullsDown: false)
-    let textField = NSSearchField()
-    let authorField = NSSearchField()
+    let textField = NSSearchField().disableFocusRing()
+    let authorField = NSSearchField().disableFocusRing()
     let statusLabel = NSTextField(labelWithString: "")
     /// Сплит «таблица | детали коммита».
     let splitView = NSSplitView()

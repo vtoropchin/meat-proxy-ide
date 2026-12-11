@@ -104,6 +104,7 @@ struct FileSearchView: View {
                     .textFieldStyle(.plain)
                     .font(.system(size: 14))
                     .foregroundStyle(Color.theme(.textPrimary))
+                    .noFocusRing()
                     .focused($queryFocused)
                     .onSubmit(openSelection)
                     .onKeyPress(.upArrow) {

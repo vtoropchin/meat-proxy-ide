@@ -102,6 +102,14 @@ private final class NoLayoutStore: WindowLayoutStore {
         for _ in 0..<20 { await Task.yield() }
     }
 
+    @Test func filterFieldsHaveNoFocusRing() async {
+        let (window, panel) = await makePanel(count: 5)
+        defer { window.close() }
+        #expect(panel.textField.focusRingType == .none)
+        #expect(panel.authorField.focusRingType == .none)
+        #expect(panel.view.inputViewsWithFocusRing().isEmpty)
+    }
+
     @Test func tableShowsHistoryWithGraphAndRefs() async {
         let (window, panel) = await makePanel(count: 100)
         defer { window.close() }
