@@ -1,0 +1,124 @@
+import AppKit
+import Core
+import Testing
+@testable import UI
+
+/// Дифф файла коммита: три блока изменений для F7.
+private struct CommitDiffReader: DiffReading {
+    func diff(_ target: DiffTarget, paths: [RepoPath], contextLines: Int) async throws -> [FileDiff] {
+        [FileDiff(
+            oldPath: "f.txt", newPath: "f.txt", change: .modified, oldMode: "100644", newMode: "100644",
+            hunks: [DiffHunk(oldStart: 1, oldCount: 5, newStart: 1, newCount: 5, lines: [
+                DiffLine(.context, "a"), DiffLine(.removed, "b"), DiffLine(.added, "B"), DiffLine(.context, "c"),
+                DiffLine(.removed, "d"), DiffLine(.context, "e"), DiffLine(.added, "f"),
+            ])])]
+    }
+
+    func content(of path: RepoPath, at version: FileVersion) async throws -> [UInt8] { [] }
+}
+
+private struct NoFiles: TextFileAccess {
+    func read(_ path: RepoPath, maxBytes: Int) async throws(EditorFileError) -> FileReadResult {
+        throw EditorFileError(kind: .notFound, message: "нет")
+    }
+
+    func write(_ bytes: [UInt8], to path: RepoPath) async throws(EditorFileError) {}
+}
+
+/// Preview-вкладка диффа коммита в центральной области (`EditorPanesContainer`).
+@MainActor
+@Suite(.serialized) struct CommitDiffTabTests {
+    private func makeArea() -> (EditorSession, EditorPanesContainer, NSWindow, NSTextField) {
+        let session = EditorSession(files: NoFiles(), baseline: nil)
+        let container = EditorPanesContainer(session: session, reader: CommitDiffReader())
+        // Поле — «список файлов лога»: фокус пользователя до открытия диффа.
+        let field = NSTextField()
+        let root = NSStackView(views: [field, container])
+        root.orientation = .vertical
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 900, height: 600), styleMask: [.titled, .closable],
+            backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = root
+        window.makeFirstResponder(field)
+        return (session, container, window, field)
+    }
+
+    private func settle() async {
+        for _ in 0..<20 { await Task.yield() }
+    }
+
+    @Test func commitDiffTabShowsViewerWithoutStealingFocus() async throws {
+        let (session, container, window, field) = makeArea()
+        defer { window.close() }
+        let commit = ObjectID("1234567890ab")
+        session.showCommitDiff(commit, "a.swift")
+        await settle()
+
+        let pane = try #require(container.commitDiffPane)
+        #expect(container.shown === pane)
+        #expect(pane.viewer.source == .commit(commit, "a.swift"))
+        #expect(window.firstResponder === field.currentEditor() || window.firstResponder === field,
+                "выбор в логе продолжается стрелками")
+
+        // Тот же файл коммита: та же панель, без перезагрузки; другой — та же панель, новый источник.
+        session.showCommitDiff(commit, "a.swift")
+        await settle()
+        #expect(container.commitDiffPane === pane)
+        session.showCommitDiff(commit, "b.swift")
+        await settle()
+        #expect(container.commitDiffPane === pane)
+        #expect(pane.viewer.source == .commit(commit, "b.swift"))
+    }
+
+    @Test func f7NavigatesChangesInCommitDiffTab() async throws {
+        let (session, container, window, _) = makeArea()
+        defer { window.close() }
+        session.showCommitDiff(ObjectID("abc"), "a.swift")
+        await settle()
+        let pane = try #require(container.commitDiffPane)
+        await pane.viewer.waitUntilLoaded()
+        let viewer = pane.viewer.view
+
+        func press(shift: Bool) throws {
+            let key = String(Character(UnicodeScalar(NSF7FunctionKey)!))
+            let event = try #require(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: shift ? [.shift, .function] : [.function],
+                timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: key,
+                charactersIgnoringModifiers: key, isARepeat: false, keyCode: 98))
+            viewer.keyDown(with: event)
+        }
+        try press(shift: false)
+        try press(shift: false)
+        #expect(viewer.currentChange == 1)
+        try press(shift: true)
+        #expect(viewer.currentChange == 0)
+    }
+
+    /// ⌘W — команда Close Window (`performClose:` по цепочке ответчиков): при фокусе во
+    /// вкладке диффа закрывает вкладку, окно остаётся.
+    @Test func closeWindowCommandClosesCommitDiffTabNotWindow() async throws {
+        let (session, container, window, _) = makeArea()
+        defer { window.close() }
+        window.orderFront(nil)
+        session.showCommitDiff(ObjectID("abc"), "a.swift")
+        await settle()
+        let pane = try #require(container.commitDiffPane)
+        let command = try #require(CommandRegistry.standard.command(for: .closeWindow))
+        guard case .responder(let selector) = command.action else {
+            Issue.record("Close Window — действие цепочки ответчиков")
+            return
+        }
+        #expect(pane.viewer.view.tryToPerform(selector, with: nil))
+        await settle()
+        #expect(session.commitDiff == nil && session.tabs.isEmpty)
+        #expect(container.commitDiffPane == nil, "панель освобождена")
+        #expect(container.shown == nil)
+        #expect(window.isVisible, "окно не закрыто")
+
+        // Закрытая вкладка снова открывается следующим выбором.
+        session.showCommitDiff(ObjectID("abc"), "a.swift")
+        await settle()
+        #expect(container.shown === container.commitDiffPane)
+    }
+}

@@ -1,11 +1,11 @@
 import Core
 import SwiftUI
 
-/// Детали выбранного коммита: сообщение, автор, хэши, файлы. Выбор файла показывает его дифф,
-/// двойной щелчок — открывает дифф файла в отдельном окне.
+/// Детали выбранного коммита: сообщение, автор, хэши, файлы. Выбор файла (щелчок, стрелки)
+/// открывает его дифф в центральной области; двойной щелчок и Enter — тоже (уже показанный
+/// дифф только выбирается, закрытая вкладка открывается снова).
 struct CommitDetailsView: View {
     let model: GitLogModel
-    let onSelectFile: (ObjectID, RepoPath?) -> Void
     let onOpenFile: (ObjectID, RepoPath) -> Void
 
     @State private var selectedPath: RepoPath?
@@ -77,7 +77,7 @@ struct CommitDetailsView: View {
                     get: { selectedPath },
                     set: { path in
                         selectedPath = path
-                        onSelectFile(details.commit.id, path)
+                        if let path { onOpenFile(details.commit.id, path) }
                     }
                 )) { file in
                     FileRow(file: file).tag(file.path)
@@ -85,7 +85,7 @@ struct CommitDetailsView: View {
                 .contextMenu(forSelectionType: RepoPath.self) { _ in
                     EmptyView()
                 } primaryAction: { paths in
-                    // Двойной щелчок: одна строка (выбор одиночный).
+                    // Двойной щелчок и Enter: одна строка (выбор одиночный).
                     guard let path = paths.first else { return }
                     onOpenFile(details.commit.id, path)
                 }

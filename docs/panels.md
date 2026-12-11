@@ -88,7 +88,9 @@
   наблюдатель);
 - `openFile: (RepoPath) -> Void` — открыть файл в редакторе. По умолчанию ничего не делает;
   редактор ставит его в `setEditorArea` (`context.openFile = { path in ... }`), а дерево проекта,
-  поиск и лог вызывают.
+  поиск и лог вызывают;
+- `openCommitDiff: (ObjectID, RepoPath) -> Void` — показать дифф файла коммита в центральной
+  области (лог). По умолчанию — preview-вкладка `editor.showCommitDiff`.
 
 ## Центральная область (редактор)
 
@@ -109,6 +111,7 @@ registry.setEditorArea { context in NSHostingView(rootView: EditorAreaView(conte
 
 | Кому | Как |
 |---|---|
+| Лог — дифф файла коммита | `context.openCommitDiff(commit, path)` → `EditorSession.showCommitDiff`: одна preview-вкладка на окно после вкладок файлов (`EditorSession.tabs`, выбор — `selectedTab`, `EditorTab.commitDiff`); другой файл/коммит заменяет её содержимое, тот же — только выбирает. Вью — `CommitDiffPane` (встроенный `DiffViewerController`, `DiffSource.commit`, только просмотр): фокус не забирает, F7/⇧F7, ⌘W закрывает вкладку |
 | Дерево проекта, Find in Files, коммит — открыть файл | `await context.editor.open(path, at: TextPosition(line: 12, column: 5))`; позиция необязательна, уже открытый файл выбирается |
 | Подсветка синтаксиса (tree-sitter) | модуль `Syntax`: `TreeSitterHighlighter` реализует порт `SyntaxHighlighting` (спаны в UTF-16 + `SyntaxKind` → токены `syntax*`). Main создаёт экземпляр для редактора (`EditorSession(files:baseline:highlighter:)` в `makeEditor`) и отдельный для диффа — `DiffViewerController.defaultHighlighter`: у каждого свой кэш деревьев и своя очередь (diff-вьюеры, созданные панелями сами, берут его по умолчанию; явно — `DiffViewerController(reader:highlighter:)`). Без него текст одним цветом. Новый язык: грамматика в `Package.swift`, случай в `SyntaxLanguage`, запрос — `scripts/generate-syntax-queries.sh` |
 | Сверка с диском (FSEvents) | подключена: `ProjectContext` вызывает `editor.connect(to: openFiles)` (адаптер `OpenFilesMonitorObserver`: `editorDidOpen` → `track`, `editorDidClose` → `untrack`, `editorDidChangeUnsavedState` → `setUnsavedChanges`, `editorDidSave` → `didSave`; монитор хранится слабо; вкладки-заглушки «слишком большой» не сверяются), окно проекта до закрытия выполняет `editor.followDiskChanges(of: openFiles)`: `reload` → `reloadFromDisk`, `deleted` → `fileDeletedOnDisk` (чистая вкладка закрывается, с правками — пометка «удалён») |

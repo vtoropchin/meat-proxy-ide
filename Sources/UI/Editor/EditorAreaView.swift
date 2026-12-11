@@ -2,7 +2,8 @@ import AppKit
 import Core
 import SwiftUI
 
-/// Центральная область окна: вкладки открытых файлов и текст выбранной.
+/// Центральная область окна: вкладки открытых файлов и preview-вкладка диффа файла коммита,
+/// содержимое выбранной.
 ///
 /// Подключается в Main: `registry.setEditorArea { EditorAreaView.make(context: $0) }`.
 /// Сверху — баннеры внешних изменений открытых файлов с несохранёнными правками
@@ -33,7 +34,7 @@ public struct EditorAreaView: View {
                     }
                 }
             }
-            if !session.documents.isEmpty {
+            if !session.tabs.isEmpty {
                 EditorTabBar(session: session)
             }
             if let failure = session.openFailure {
@@ -47,8 +48,8 @@ public struct EditorAreaView: View {
                 EditorMessageBar(text: "Файл удалён с диска; ⌘S создаст его заново", symbol: "trash", dismiss: nil)
             }
             ZStack {
-                EditorPanesRepresentable(session: session)
-                if session.documents.isEmpty {
+                EditorPanesRepresentable(session: session, reader: repository.reader)
+                if session.tabs.isEmpty {
                     EmptyEditorView()
                 }
             }
@@ -76,10 +77,24 @@ struct EditorTabBar: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 0) {
                 ForEach(session.documents) { document in
-                    EditorTab(document: document, isSelected: document.path == session.selectedPath) {
+                    EditorTabView(
+                        title: document.title, toolTip: document.path.rawValue,
+                        isItalic: !document.isEditable && document.loadedText != nil,
+                        hasUnsavedChanges: document.hasUnsavedChanges, isSelected: document.path == session.selectedPath
+                    ) {
                         session.select(document.path)
                     } close: {
                         session.closeAsking(document.path, in: NSApp.keyWindow)
+                    }
+                }
+                if let diff = session.commitDiff {
+                    EditorTabView(
+                        title: diff.title, toolTip: diff.toolTip, isItalic: true, hasUnsavedChanges: false,
+                        isSelected: session.selectedTab == .commitDiff
+                    ) {
+                        session.select(.commitDiff)
+                    } close: {
+                        session.closeCommitDiff()
                     }
                 }
             }
@@ -90,8 +105,12 @@ struct EditorTabBar: View {
     }
 }
 
-struct EditorTab: View {
-    let document: EditorDocument
+/// Вкладка полосы: файл или дифф коммита (курсив — только просмотр).
+struct EditorTabView: View {
+    let title: String
+    let toolTip: String
+    let isItalic: Bool
+    let hasUnsavedChanges: Bool
     let isSelected: Bool
     let select: () -> Void
     let close: () -> Void
@@ -99,14 +118,14 @@ struct EditorTab: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Text(document.title)
+            Text(title)
                 .font(.system(size: 12))
-                .italic(!document.isEditable && document.loadedText != nil)
+                .italic(isItalic)
                 .foregroundStyle(Color.theme(isSelected ? .textPrimary : .textSecondary))
                 .lineLimit(1)
             Button(action: close) {
-                Image(systemName: document.hasUnsavedChanges && !isHovered ? "circle.fill" : "xmark")
-                    .font(.system(size: document.hasUnsavedChanges && !isHovered ? 6 : 9, weight: .semibold))
+                Image(systemName: hasUnsavedChanges && !isHovered ? "circle.fill" : "xmark")
+                    .font(.system(size: hasUnsavedChanges && !isHovered ? 6 : 9, weight: .semibold))
                     .frame(width: 14, height: 14)
             }
             .buttonStyle(.plain)
@@ -122,9 +141,9 @@ struct EditorTab: View {
         .contentShape(Rectangle())
         .onTapGesture(perform: select)
         .onHover { isHovered = $0 }
-        .help(document.path.rawValue)
+        .help(toolTip)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(document.title + (document.hasUnsavedChanges ? ", изменён" : ""))
+        .accessibilityLabel(title + (hasUnsavedChanges ? ", изменён" : ""))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
@@ -165,12 +184,13 @@ struct EmptyEditorView: View {
 }
 
 /// AppKit-контейнер панелей вкладок: по панели на открытый файл (буфер, undo, прокрутка
-/// сохраняются при переключении), в иерархии — только выбранная.
+/// сохраняются при переключении) и панель диффа коммита, в иерархии — только выбранная.
 struct EditorPanesRepresentable: NSViewRepresentable {
     let session: EditorSession
+    let reader: any DiffReading
 
     func makeNSView(context: Context) -> EditorPanesContainer {
-        EditorPanesContainer(session: session)
+        EditorPanesContainer(session: session, reader: reader)
     }
 
     func updateNSView(_ nsView: EditorPanesContainer, context: Context) {}
@@ -179,11 +199,15 @@ struct EditorPanesRepresentable: NSViewRepresentable {
 @MainActor
 final class EditorPanesContainer: NSView {
     private let session: EditorSession
+    private let reader: any DiffReading
     private var panes: [RepoPath: EditorPane] = [:]
-    private weak var shown: EditorPane?
+    /// Панель диффа коммита: создаётся при первом показе, освобождается с закрытием вкладки.
+    private(set) var commitDiffPane: CommitDiffPane?
+    private(set) weak var shown: NSView?
 
-    init(session: EditorSession) {
+    init(session: EditorSession, reader: any DiffReading) {
         self.session = session
+        self.reader = reader
         super.init(frame: .zero)
         track()
     }
@@ -195,29 +219,45 @@ final class EditorPanesContainer: NSView {
 
     private func track() {
         withObservationTracking {
-            sync(documents: session.documents, selected: session.selected)
+            sync(documents: session.documents, selectedTab: session.selectedTab, commitDiff: session.commitDiff)
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in self?.track() }
         }
     }
 
-    private func sync(documents: [EditorDocument], selected: EditorDocument?) {
+    private func sync(documents: [EditorDocument], selectedTab: EditorTab?, commitDiff: CommitDiffTab?) {
         // Закрытые вкладки освобождают свои панели.
         let open = Set(documents.map(\.path))
         for (path, pane) in panes where !open.contains(path) || pane.document !== session.document(for: path) {
             pane.removeFromSuperview()
             panes[path] = nil
         }
-        guard let selected else {
-            shown?.removeFromSuperview()
-            shown = nil
-            return
+        if let commitDiff {
+            if commitDiffPane == nil { commitDiffPane = CommitDiffPane(reader: reader, session: session) }
+            commitDiffPane?.show(commitDiff)
+        } else if let pane = commitDiffPane {
+            pane.removeFromSuperview()
+            commitDiffPane = nil
         }
-        let pane = panes[selected.path] ?? {
-            let pane = EditorPane(document: selected, session: session)
-            panes[selected.path] = pane
-            return pane
-        }()
+        let pane: NSView
+        // Дифф коммита фокус не забирает: выбор файлов в логе продолжается стрелками.
+        var focus: (() -> Void)?
+        switch selectedTab {
+        case .commitDiff:
+            guard let diffPane = commitDiffPane else { return hideShown() }
+            pane = diffPane
+        case .file(let path):
+            guard let selected = session.document(for: path) else { return hideShown() }
+            let editorPane = panes[path] ?? {
+                let pane = EditorPane(document: selected, session: session)
+                panes[path] = pane
+                return pane
+            }()
+            pane = editorPane
+            focus = { editorPane.focus() }
+        case nil:
+            return hideShown()
+        }
         guard pane !== shown else { return }
         shown?.removeFromSuperview()
         pane.translatesAutoresizingMaskIntoConstraints = false
@@ -229,6 +269,52 @@ final class EditorPanesContainer: NSView {
             pane.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
         shown = pane
-        pane.focus()
+        focus?()
+    }
+
+    private func hideShown() {
+        shown?.removeFromSuperview()
+        shown = nil
+    }
+}
+
+/// Панель preview-вкладки диффа файла коммита: встроенный `DiffViewerController`
+/// (`DiffSource.commit`, только просмотр). F7/⇧F7 обрабатывает вьюер, ⌘W (Close Window по
+/// цепочке ответчиков) при фокусе во вкладке закрывает вкладку, а не окно.
+@MainActor
+final class CommitDiffPane: NSView {
+    let viewer: DiffViewerController
+    private weak var session: EditorSession?
+
+    init(reader: any DiffReading, session: EditorSession) {
+        viewer = DiffViewerController(reader: reader)
+        self.session = session
+        super.init(frame: .zero)
+        let view = viewer.view
+        view.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(view)
+        NSLayoutConstraint.activate([
+            view.leadingAnchor.constraint(equalTo: leadingAnchor),
+            view.trailingAnchor.constraint(equalTo: trailingAnchor),
+            view.topAnchor.constraint(equalTo: topAnchor),
+            view.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    /// Показать дифф вкладки; тот же файл коммита не перечитывается.
+    func show(_ tab: CommitDiffTab) {
+        let source = DiffSource.commit(tab.commit, tab.path)
+        guard viewer.source != source else { return }
+        viewer.show(source)
+    }
+
+    /// ⌘W при фокусе во вкладке диффа: закрыть вкладку.
+    @objc func performClose(_ sender: Any?) {
+        session?.closeCommitDiff()
     }
 }
