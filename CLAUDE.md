@@ -218,7 +218,9 @@ make clean      # удалить .build и build
 - Имя ветки проверяет `BranchName` до вызова git; ошибки git — `GitFailureMessage` (заголовок,
   объяснение по `GitError.Kind`, текст git), диалог показывает кнопка ветки в статус-баре.
 - UI: кнопка ветки статус-бара открывает `BranchesPopover`; команды `Command.branchSyncCommands`
-  в слоте синхронизации `AppCommands`.
+  в слоте синхронизации `AppCommands`. Выбор строки — `BranchSelection` (Core): при открытии
+  текущая ветка, курсор мыши и ↑/↓ в поиске двигают одну подсветку; Enter или щелчок открывают
+  меню действий ветки (`BranchMenuItem`, нативное `NSMenu` под строкой).
 - Тесты fetch/pull/push — только с локальным bare-remote во временной папке
   (`Tests/GitTests/BranchesIntegrationTests.swift`).
 

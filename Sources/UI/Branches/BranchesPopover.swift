@@ -39,12 +39,17 @@ enum BranchesPopoverAction {
 }
 
 /// Попап веток (как Git Branches в JetBrains): поиск, Update/Push/Fetch/New Branch,
-/// локальные и remote-ветки; у каждой ветки — меню действий.
+/// локальные и remote-ветки; у каждой ветки — меню действий. Одна выбранная строка
+/// (`BranchSelection`): при открытии — текущая ветка, её двигают курсор мыши и ↑/↓ в поле
+/// поиска; Enter или щелчок открывают меню действий выбранной ветки.
 struct BranchesPopover: View {
     @Bindable var model: BranchesModel
     /// Закрыть попап и выполнить действие.
     let perform: (BranchesPopoverAction) -> Void
     @State var mode: BranchesPopoverMode = .list
+    @State private var selection: BranchSelection?
+    @State private var anchors = BranchRowAnchors()
+    @FocusState private var searchFocused: Bool
 
     var body: some View {
         Group {
@@ -76,6 +81,12 @@ struct BranchesPopover: View {
         return VStack(alignment: .leading, spacing: 6) {
             TextField("Search branches", text: $model.filter)
                 .textFieldStyle(.roundedBorder)
+                .focused($searchFocused)
+                .onKeyPress(.upArrow) { move(by: -1) }
+                .onKeyPress(.downArrow) { move(by: 1) }
+                .onSubmit {
+                    if let entry = selection?.selected(in: model.list) { showMenu(for: entry) }
+                }
             HStack(spacing: 4) {
                 actionButton("Update", "arrow.down.to.line", help: "Update (⌘T)") { perform(.update) }
                 actionButton("Push", "arrow.up.to.line", help: "Push (⇧⌘K)") { perform(.push) }
@@ -87,20 +98,40 @@ struct BranchesPopover: View {
             }
             .disabled(model.isBusy)
             Divider()
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    if branches.isEmpty {
-                        Text(model.filter.isEmpty ? "No branches" : "No matching branches")
-                            .foregroundStyle(Color.theme(.textSecondary))
-                            .padding(6)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        if branches.isEmpty {
+                            Text(model.filter.isEmpty ? "No branches" : "No matching branches")
+                                .foregroundStyle(Color.theme(.textSecondary))
+                                .padding(6)
+                        }
+                        section("Local", branches.local)
+                        section("Remote", branches.remote)
                     }
-                    section("Local", branches.local)
-                    section("Remote", branches.remote)
+                }
+                .frame(maxHeight: 360)
+                .onChange(of: selection?.selectedID) { _, id in
+                    if let id { proxy.scrollTo(id) }
                 }
             }
-            .frame(maxHeight: 360)
         }
         .padding(10)
+        .onAppear {
+            selection = BranchSelection(in: branches)
+            searchFocused = true
+        }
+        .onChange(of: branches) { _, list in
+            selection?.reconcile(with: list)
+        }
+    }
+
+    private func move(by offset: Int) -> KeyPress.Result {
+        let list = model.list
+        var next = selection ?? BranchSelection(in: list)
+        next.move(by: offset, in: list)
+        selection = next
+        return .handled
     }
 
     @ViewBuilder
@@ -113,37 +144,38 @@ struct BranchesPopover: View {
                 .padding(.top, 6)
                 .padding(.bottom, 2)
             ForEach(entries) { entry in
-                Menu {
-                    menuItems(for: entry)
-                } label: {
-                    BranchRow(entry: entry)
-                }
-                .menuStyle(.button)
-                .buttonStyle(.plain)
-                .menuIndicator(.hidden)
-                .disabled(model.isBusy)
+                BranchRow(entry: entry, isSelected: selection?.selectedID == entry.id)
+                    .background(BranchRowAnchor(id: entry.id, anchors: anchors))
+                    .id(entry.id)
+                    .onHover { inside in
+                        if inside { selection?.select(entry) }
+                    }
+                    .onTapGesture {
+                        selection?.select(entry)
+                        showMenu(for: entry)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAddTraits(selection?.selectedID == entry.id ? .isSelected : [])
+                    .accessibilityAction { showMenu(for: entry) }
             }
         }
     }
 
-    @ViewBuilder
-    private func menuItems(for entry: BranchEntry) -> some View {
-        let current = model.currentBranch
-        if !entry.isCurrent {
-            Button("Checkout") { perform(.checkout(entry)) }
+    /// Меню действий под строкой ветки; пункты — `BranchMenuItem.items`.
+    private func showMenu(for entry: BranchEntry) {
+        guard !model.isBusy else { return }
+        let items = BranchMenuItem.items(for: entry, current: model.currentBranch)
+        let menu = BranchMenuItem.menu(items) { command in
+            switch command {
+            case .perform(let action): perform(action)
+            case .show(let next): mode = next
+            }
         }
-        Button("New Branch from '\(entry.name)'…") { mode = .newBranch(startPoint: entry) }
-        if !entry.isCurrent, let current {
-            Divider()
-            Button("Merge '\(entry.name)' into '\(current)'") { perform(.merge(entry)) }
-            Button("Rebase '\(current)' onto '\(entry.name)'") { perform(.rebase(entry)) }
-        }
-        Divider()
-        if entry.kind == .local {
-            Button("Rename…") { mode = .rename(entry) }
-        }
-        if !entry.isCurrent {
-            Button("Delete…") { mode = .confirmDelete(entry) }
+        // Меню открывается после обработки события: отслеживание меню — вложенный цикл событий.
+        DispatchQueue.main.async {
+            guard let view = anchors.view(for: entry.id), view.window != nil else { return }
+            menu.popUp(positioning: nil, at: NSPoint(x: 0, y: view.isFlipped ? view.bounds.maxY : 0), in: view)
         }
     }
 
@@ -174,9 +206,11 @@ struct BranchesPopover: View {
     }
 }
 
-/// Строка ветки: значок, имя, ahead/behind.
+/// Строка ветки: значок (у текущей — галочка), имя, ahead/behind.
 struct BranchRow: View {
     let entry: BranchEntry
+    /// Выбранная строка (курсор мыши или стрелки) подсвечивается.
+    var isSelected = false
 
     var body: some View {
         HStack(spacing: 6) {
@@ -199,6 +233,9 @@ struct BranchRow: View {
         .foregroundStyle(Color.theme(.textPrimary))
         .padding(.horizontal, 6)
         .padding(.vertical, 3)
+        .background(
+            RoundedRectangle(cornerRadius: 4)
+                .fill(isSelected ? Color.theme(.selectionBackground) : Color.clear))
         .contentShape(Rectangle())
     }
 }

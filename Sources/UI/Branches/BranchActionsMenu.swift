@@ -1,0 +1,103 @@
+import AppKit
+import Core
+import SwiftUI
+
+/// Пункт меню действий над веткой: действие модели или переход попапа в форму.
+enum BranchMenuCommand {
+    case perform(BranchesPopoverAction)
+    case show(BranchesPopoverMode)
+}
+
+/// Пункт меню действий над веткой; `nil` в списке — разделитель.
+struct BranchMenuItem {
+    let title: String
+    let command: BranchMenuCommand
+
+    /// Меню ветки `entry` (как в JetBrains) при текущей ветке `current`.
+    static func items(for entry: BranchEntry, current: String?) -> [BranchMenuItem?] {
+        var items: [BranchMenuItem?] = []
+        if !entry.isCurrent {
+            items.append(BranchMenuItem(title: "Checkout", command: .perform(.checkout(entry))))
+        }
+        items.append(BranchMenuItem(title: "New Branch from '\(entry.name)'…", command: .show(.newBranch(startPoint: entry))))
+        if !entry.isCurrent, let current {
+            items.append(nil)
+            items.append(BranchMenuItem(title: "Merge '\(entry.name)' into '\(current)'", command: .perform(.merge(entry))))
+            items.append(BranchMenuItem(title: "Rebase '\(current)' onto '\(entry.name)'", command: .perform(.rebase(entry))))
+        }
+        items.append(nil)
+        if entry.kind == .local {
+            items.append(BranchMenuItem(title: "Rename…", command: .show(.rename(entry))))
+        }
+        if !entry.isCurrent {
+            items.append(BranchMenuItem(title: "Delete…", command: .show(.confirmDelete(entry))))
+        }
+        if case .some(.none) = items.last { items.removeLast() }
+        return items
+    }
+
+    /// Нативное меню: клавиатура (стрелки, Enter, Esc) работает внутри него системно.
+    @MainActor
+    static func menu(_ items: [BranchMenuItem?], run: @escaping (BranchMenuCommand) -> Void) -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        for item in items {
+            guard let item else {
+                menu.addItem(.separator())
+                continue
+            }
+            menu.addItem(ClosureMenuItem(title: item.title) { run(item.command) })
+        }
+        return menu
+    }
+}
+
+/// Пункт `NSMenu`, выполняющий замыкание.
+final class ClosureMenuItem: NSMenuItem {
+    private let handler: () -> Void
+
+    init(title: String, handler: @escaping () -> Void) {
+        self.handler = handler
+        super.init(title: title, action: #selector(invoke), keyEquivalent: "")
+        target = self
+    }
+
+    @available(*, unavailable)
+    required init(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    @objc private func invoke() { handler() }
+}
+
+/// Представления строк попапа веток по `BranchEntry.id`: от них открывается меню действий
+/// (по клику и по Enter). Видны только строки на экране — выбранная прокручивается в видимую область.
+@MainActor
+final class BranchRowAnchors {
+    private var views: [String: WeakView] = [:]
+
+    func register(_ view: NSView, for id: String) {
+        views[id] = WeakView(view: view)
+        views = views.filter { $0.value.view != nil }
+    }
+
+    func view(for id: String) -> NSView? { views[id]?.view }
+
+    private struct WeakView {
+        weak var view: NSView?
+    }
+}
+
+/// Пустое представление-якорь под строкой ветки.
+struct BranchRowAnchor: NSViewRepresentable {
+    let id: String
+    let anchors: BranchRowAnchors
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        anchors.register(view, for: id)
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        anchors.register(view, for: id)
+    }
+}

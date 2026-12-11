@@ -59,6 +59,29 @@ import Testing
         }
     }
 
+    @Test func branchMenuMatchesJetBrainsActions() {
+        func entry(_ name: String, kind: Ref.Kind, head: Bool = false) -> BranchEntry {
+            let ref = Ref(fullName: name, kind: kind, target: ObjectID("a"), isHead: head)
+            return BranchEntry(ref: ref, kind: kind == .localBranch ? .local : .remote("origin"))
+        }
+        func titles(_ items: [BranchMenuItem?]) -> [String] { items.map { $0?.title ?? "-" } }
+        let current = entry("refs/heads/main", kind: .localBranch, head: true)
+        #expect(titles(BranchMenuItem.items(for: current, current: "main")) == ["New Branch from 'main'…", "-", "Rename…"])
+        let remote = entry("refs/remotes/origin/topic", kind: .remoteBranch)
+        #expect(titles(BranchMenuItem.items(for: remote, current: "main")) == [
+            "Checkout", "New Branch from 'origin/topic'…", "-", "Merge 'origin/topic' into 'main'",
+            "Rebase 'main' onto 'origin/topic'", "-", "Delete…",
+        ])
+
+        var ran: [String] = []
+        let menu = BranchMenuItem.menu(BranchMenuItem.items(for: remote, current: "main")) { command in
+            if case .perform(.checkout(let target)) = command { ran.append(target.name) }
+        }
+        #expect(menu.items.count == 7 && menu.items[2].isSeparatorItem)
+        menu.performActionForItem(at: 0)
+        #expect(ran == ["origin/topic"])
+    }
+
     @Test func popoverActionsRunOnModel() async {
         let repository = Repository(root: RepositoryRoot(path: project.path), git: StubGit())
         await repository.refresh()
