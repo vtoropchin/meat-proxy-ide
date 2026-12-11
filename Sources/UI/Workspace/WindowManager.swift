@@ -73,6 +73,9 @@ public final class WindowManager: NSObject, WorkspacePresenter {
         projectWindows.values.contains { $0.context.editor.hasUnsavedChanges }
     }
 
+    /// Сколько окон проектов открыто (для вопроса при выходе).
+    public var openProjectCount: Int { projectWindows.count }
+
     /// Перед выходом из приложения: окна с несохранёнными правками по очереди спрашивают
     /// «Сохранить?». `completion(false)` — пользователь отменил или запись не удалась.
     public func confirmTermination(completion: @escaping (Bool) -> Void) {

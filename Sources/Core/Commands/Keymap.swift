@@ -40,7 +40,8 @@ public struct Keymap: Hashable, Sendable {
         .hideApp: .stroke("h", [.command]),
         .quit: .stroke("q", [.command]),
         .openProject: .stroke("o", [.command]),  // в JetBrains ⌘O — Go to Class, его в MVP нет
-        .closeWindow: .stroke("w", [.command]),  // окно; при фокусе во вкладке диффа коммита — вкладку
+        .closeTab: .stroke("w", [.command]),  // вкладка в окне проекта; в остальных окнах — окно
+        .closeProject: .stroke("w", [.command, .shift]),
         .undo: .stroke("z", [.command]),
         .redo: .stroke("z", [.command, .shift]),
         .cut: .stroke("x", [.command]),

@@ -11,6 +11,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var windowManager: WindowManager?
     private var workspace: Workspace?
     private var commands: CommandController?
+    private var appName = "MeatProxyIDE"
+    /// «Don't ask again» в подтверждении выхода (ключ `app.confirmQuit`: `false` — не спрашивать).
+    static let confirmQuitKey = "app.confirmQuit"
     private let hosting: HostingComposition = {
         let environment = GitEnvironment.loginShell()
         return HostingComposition(git: GitCLI(environment: environment), environment: environment)
@@ -23,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         smoke?.didFinishLaunching()
         let product = Self.productInfo(from: .main)
+        appName = product.name
         // Окружение login-оболочки: PATH для хуков, LFS и credential helper при запуске из Dock.
         let git = GitCLI(environment: .app)
         // Подсветка синтаксиса: у редактора и diff-вьюеров свои экземпляры (свой кэш деревьев и
@@ -72,13 +76,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await workspace.start() }
     }
 
-    /// ⌘Q при несохранённых правках в редакторе: спросить, сохранить ли их, до выхода.
+    /// ⌘Q: несохранённые правки — только их вопрос; иначе при открытых проектах — подтверждение
+    /// (его можно отключить); решение — `QuitPolicy` (Core).
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let windowManager, windowManager.hasUnsavedChanges else { return .terminateNow }
-        windowManager.confirmTermination { proceed in
-            NSApp.reply(toApplicationShouldTerminate: proceed)
+        guard let windowManager else { return .terminateNow }
+        let defaults = UserDefaults.standard
+        let decision = QuitPolicy.decide(
+            hasUnsavedChanges: windowManager.hasUnsavedChanges,
+            openProjects: windowManager.openProjectCount,
+            // Смоук-замер завершает приложение сам: диалог его бы остановил.
+            confirmationSuppressed: smoke != nil || !(defaults.object(forKey: Self.confirmQuitKey) as? Bool ?? true))
+        switch decision {
+        case .quit:
+            return .terminateNow
+        case .askUnsaved:
+            windowManager.confirmTermination { proceed in
+                NSApp.reply(toApplicationShouldTerminate: proceed)
+            }
+            return .terminateLater
+        case .confirm(let projects):
+            let answer = QuitConfirmation.ask(appName: appName, projects: projects)
+            if answer.shouldQuit, answer.suppressFutureAsks {
+                defaults.set(false, forKey: Self.confirmQuitKey)
+            }
+            return answer.shouldQuit ? .terminateNow : .terminateCancel
         }
-        return .terminateLater
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -105,7 +127,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
+    /// Закрытие последнего окна проекта показывает Welcome, закрытие Welcome оставляет
+    /// приложение в Dock (возврат — Welcome по щелчку); выход — ⌘Q.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        true
+        false
     }
 }

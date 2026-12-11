@@ -56,6 +56,7 @@ public final class CommandController: NSObject, NSMenuItemValidation {
 
     public func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         guard let id = menuItem.commandID else { return false }
+        if let title = registry.command(for: id)?.contextTitle?(context()) { menuItem.title = title }
         return isEnabled(id)
     }
 

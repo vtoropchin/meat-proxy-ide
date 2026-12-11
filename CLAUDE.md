@@ -130,7 +130,8 @@ make clean      # удалить .build и build
   щелчок или Enter). Заголовок «<файл> @ <short sha>», подсказка — путь и
   коммит. Вью — `CommitDiffPane` (`UI/Editor`, встроенный `DiffViewerController`,
   `DiffSource.commit`, только просмотр): открытие из лога фокус не забирает (стрелки в списке
-  файлов), щелчок по вкладке или по диффу — забирает; с фокусом F7/⇧F7 — вьюер, ⌘W — закрыть вкладку.
+  файлов), щелчок по вкладке или по диффу — забирает; с фокусом F7/⇧F7 — вьюер; ⌘W закрывает выбранную
+  вкладку окна проекта при любом фокусе (`MainWindowController.closeSelectedTab`, `docs/commands.md`).
 - Действия: checkout (detached), cherry-pick, revert — методы `Repository` (порт
   `CommitApplying`, у merge-коммита `-m 1`); лог перечитывается при изменении `repository.refs`.
 

@@ -103,6 +103,18 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         context.layout.toggleZone(zone)
     }
 
+    /// ⌘W: закрыть выбранную вкладку редактора, где бы ни стоял фокус. Файл с несохранёнными
+    /// правками — после вопроса «Сохранить?»; дифф коммита — сразу. Нет вкладок — сигнал,
+    /// окно остаётся открытым (окно закрывает Close Project, ⇧⌘W).
+    public func closeSelectedTab() {
+        let editor = context.editor
+        switch editor.selectedTab {
+        case .file(let path): editor.closeAsking(path, in: window)
+        case .commitDiff: editor.closeCommitDiff()
+        case nil: NSSound.beep()
+        }
+    }
+
     // MARK: NSWindowDelegate
 
     public func windowDidBecomeKey(_ notification: Notification) {

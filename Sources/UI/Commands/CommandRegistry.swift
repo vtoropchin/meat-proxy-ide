@@ -8,10 +8,15 @@ public struct CommandContext {
     public let windows: WindowManager?
     /// Ключевое окно проекта — цель команд окна; `nil`, если ключевое окно не окно проекта.
     public let projectWindow: MainWindowController?
+    /// Ключевое окно (любое: проекта, Welcome, диффа); цель закрытия окна не проекта.
+    public let keyWindow: NSWindow?
 
-    public init(windows: WindowManager?, projectWindow: MainWindowController?) {
+    public init(
+        windows: WindowManager?, projectWindow: MainWindowController?, keyWindow: NSWindow? = NSApp.keyWindow
+    ) {
         self.windows = windows
         self.projectWindow = projectWindow
+        self.keyWindow = keyWindow
     }
 }
 
@@ -30,6 +35,9 @@ public enum CommandAction {
 public struct Command {
     public let spec: CommandSpec
     public let action: CommandAction
+    /// Название пункта меню, зависящее от окна (⌘W: «Close Tab» / «Close Window»);
+    /// `nil` — берётся `spec.title`.
+    public var contextTitle: (@MainActor (CommandContext) -> String)?
 
     public var id: CommandID { spec.id }
 
@@ -71,6 +79,26 @@ public struct Command {
             id: id, title: title, menu: menu,
             isEnabled: { context in context.projectWindow.map(isEnabled) ?? false },
             perform: { context in context.projectWindow.map(perform) })
+    }
+
+    /// ⌘W. В окне проекта закрывает выбранную вкладку редактора (файл — с вопросом о
+    /// несохранённых правках, дифф коммита — сразу; нет вкладок — сигнал, окно остаётся).
+    /// В любом другом окне (Welcome, диффы, аккаунты) закрывает само окно.
+    static var closeTab: Command {
+        var command = Command(
+            id: .closeTab, title: "Close Tab", menu: MenuPlacement(.file, group: 9, order: 100),
+            isEnabled: { context in
+                context.projectWindow != nil || context.keyWindow?.styleMask.contains(.closable) == true
+            },
+            perform: { context in
+                if let projectWindow = context.projectWindow {
+                    projectWindow.closeSelectedTab()
+                } else {
+                    context.keyWindow?.performClose(nil)
+                }
+            })
+        command.contextTitle = { $0.projectWindow == nil ? "Close Window" : "Close Tab" }
+        return command
     }
 
     /// Кнопка окна инструментов (⌘1, ⌘9, ⌥F12): открыть панель или спрятать её зону.
@@ -135,7 +163,12 @@ public struct CommandRegistry {
             Command(id: .welcomeScreen, title: "Welcome Screen", menu: MenuPlacement(.file, group: 0, order: 300)) {
                 $0.windows?.showWelcomeWindow(nil)
             },
-            .responder(.closeWindow, "Close Window", MenuPlacement(.file, group: 9, order: 100), #selector(NSWindow.performClose(_:))),
+            .closeTab,
+            // Закрывает окно проекта через `performClose`: вопрос о несохранённых правках тот же,
+            // что у кнопки закрытия (`windowShouldClose`).
+            .projectWindow(.closeProject, "Close Project", MenuPlacement(.file, group: 9, order: 200)) {
+                $0.window?.performClose(nil)
+            },
 
             .responder(.undo, "Undo", MenuPlacement(.edit, group: 0, order: 100), Selector(("undo:"))),
             .responder(.redo, "Redo", MenuPlacement(.edit, group: 0, order: 200), Selector(("redo:"))),

@@ -94,11 +94,20 @@ App, File, Edit, View, Navigate, Git, Window, Help (пустые не показ
 | Line/Column… | `editorGoToLine` | ⌘L | переход к строке и столбцу во вкладке (цепочка ответчиков) |
 | Project / Commit / Find / Git / Terminal | `projectToolWindow`, `commitToolWindow`, `findToolWindow`, `gitToolWindow`, `terminalToolWindow` | ⌘1 / ⌘0 / ⌘3 / ⌘9 / ⌥F12 | открыть панель или спрятать её зону |
 | Open…, Clone Repository…, Welcome Screen | `openProject`, `cloneRepository`, `welcomeScreen` | ⌘O / — / — | окна рабочего пространства |
-| Undo, Redo, Cut, Copy, Paste, Select All, Close Window, Minimize, Hide, Quit | … | стандартные macOS | цепочка ответчиков |
+| Close Tab (в остальных окнах — Close Window) | `closeTab` | ⌘W | окно проекта: закрывает выбранную вкладку редактора (файл — с вопросом о несохранённых правках, дифф коммита — сразу), где бы ни стоял фокус; вкладок нет — сигнал, окно остаётся. Другие окна (Welcome, диффы, аккаунты): закрывает окно |
+| Close Project | `closeProject` | ⇧⌘W | закрывает окно проекта (`performClose`: вопрос о несохранённых правках, как у кнопки закрытия) |
+| Undo, Redo, Cut, Copy, Paste, Select All, Minimize, Hide, Quit | … | стандартные macOS | цепочка ответчиков |
 
-Отступления от JetBrains: ⌘O — Open (в JetBrains — Go to Class, его в MVP нет); ⌘W
-закрывает окно. Исключение — фокус в preview-вкладке диффа коммита (`CommitDiffPane`
-отвечает на `performClose(_:)` по цепочке ответчиков): ⌘W закрывает эту вкладку.
+Отступления от JetBrains: ⌘O — Open (в JetBrains — Go to Class, его в MVP нет). ⌘W — команда
+`closeTab` (`Command.closeTab`, действие `perform`, не цепочка ответчиков): в окне проекта
+`MainWindowController.closeSelectedTab`, в любом другом закрываемом окне — `performClose` ключевого
+окна (`CommandContext.keyWindow`); название пункта («Close Tab» / «Close Window») задаёт
+`Command.contextTitle`. Закрытие всего окна проекта — ⇧⌘W (Close Project).
+
+Выход (⌘Q): несохранённые правки — только их вопрос; иначе при открытых проектах — диалог
+«Quit?» с флажком «Don't ask again» (UserDefaults `app.confirmQuit`); только Welcome — без вопросов.
+Решение — `QuitPolicy` (Core), диалог — `UI.QuitConfirmation`, вызов — `AppDelegate`. Закрытие
+последнего окна проекта показывает Welcome, приложение не завершается (выход — ⌘Q).
 
 ## Двойное нажатие (⇧⇧)
 
