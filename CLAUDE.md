@@ -191,6 +191,11 @@ make clean      # удалить .build и build
 - Несохранённые правки редактора git не видны (как в PhpStorm, перед коммитом они сохраняются):
   ⌘K / ⌥⌘K (`CommitWorkflow.saveAndRefresh`) и сам коммит вызывают `saveOpenFiles` — в UI это
   `EditorSession.saveAll` — до чтения статуса.
+- Автосохранение редактора (`Core.EditorAutosave`, подключает `MainWindowController`): после паузы в
+  наборе (`ProjectWindowEnvironment.autosaveIdleDelay`, 3 с) и при потере фокуса окна
+  (`windowDidResignKey`) — через `EditorSession.save`, как ⌘S (отпечаток монитору). Не пишет файл,
+  удалённый с диска, и файл с конфликтом в `OpenFilesMonitor.conflicts`; пока открыт лист окна,
+  молчит. После записи — `Repository.refresh()`. Пустое дерево панели — подпись «No changes».
 - Флажки строк — из diff-вьюера (`applyDiffSelection`); перед коммитом частичный выбор
   перечитывается по текущему файлу.
 - Команды ⌘K / ⌥⌘K — слот «Коммит» в `AppCommands` (реестр команд, меню Git), выполняются в окне
