@@ -18,6 +18,9 @@ public final class ProjectContext {
     /// Открыть файл в редакторе окна (дерево проекта, поиск, лог). По умолчанию —
     /// вкладка `editor`.
     public var openFile: @MainActor (RepoPath) -> Void = { _ in }
+    /// Показать дифф файла коммита в центральной области (лог). По умолчанию — preview-вкладка
+    /// `editor.showCommitDiff`: одна на окно, следующий вызов заменяет её содержимое.
+    public var openCommitDiff: @MainActor (ObjectID, RepoPath) -> Void = { _, _ in }
     /// Ветки и синхронизация с remote: попап статус-бара и команды Push/Update Project.
     public private(set) lazy var branches = BranchesModel(repository: repository)
     /// Вкладки редактора: панели открывают файлы через `editor.open(path, at:)`.
@@ -43,6 +46,7 @@ public final class ProjectContext {
         // Редактор сообщает монитору об открытых файлах; указания монитора применяет окно.
         if let openFiles { editor.connect(to: openFiles) }
         openFile = { path in Task { await editor.open(path) } }
+        openCommitDiff = { commit, path in editor.showCommitDiff(commit, path) }
         openPullRequest = { [weak self] pullRequest in
             self?.pendingPullRequest = pullRequest
             self?.layout.showPanel(.pullRequests)

@@ -18,13 +18,17 @@ public struct EditorOpenFailure: Equatable, Sendable {
 
 /// Вкладки редактора окна проекта: открытие, выбор, закрытие, сохранение и сверка с HEAD.
 ///
-/// Панели (дерево проекта, Find in Files, коммит) открывают файлы через `open(_:at:)`.
+/// Панели (дерево проекта, Find in Files, коммит) открывают файлы через `open(_:at:)`;
+/// лог — дифф файла коммита в preview-вкладке через `showCommitDiff(_:_:)`.
 @MainActor
 @Observable
 public final class EditorSession {
-    /// Вкладки в порядке показа.
+    /// Вкладки файлов в порядке показа.
     public private(set) var documents: [EditorDocument] = []
-    public private(set) var selectedPath: RepoPath?
+    /// Preview-вкладка диффа файла коммита; показывается после вкладок файлов.
+    public private(set) var commitDiff: CommitDiffTab?
+    /// Выбранная вкладка: файл или дифф коммита.
+    public private(set) var selectedTab: EditorTab?
     /// Последняя ошибка открытия; сбрасывается успешным открытием или `dismissOpenFailure`.
     public private(set) var openFailure: EditorOpenFailure?
 
@@ -54,8 +58,19 @@ public final class EditorSession {
         self.policy = policy
     }
 
+    /// Выбранный файл; `nil`, если выбрана вкладка диффа коммита или вкладок нет.
+    public var selectedPath: RepoPath? {
+        if case .file(let path) = selectedTab { return path }
+        return nil
+    }
+
     public var selected: EditorDocument? {
         selectedPath.flatMap(document(for:))
+    }
+
+    /// Все вкладки в порядке показа: файлы, затем дифф коммита.
+    public var tabs: [EditorTab] {
+        documents.map { .file($0.path) } + (commitDiff == nil ? [] : [.commitDiff])
     }
 
     public func document(for path: RepoPath) -> EditorDocument? {
@@ -84,24 +99,45 @@ public final class EditorSession {
             opening[path] = nil
         }
         guard let document = document(for: path) else { return }
-        selectedPath = path
+        selectedTab = .file(path)
         if let position { requestReveal(position, in: document) }
     }
 
     public func select(_ path: RepoPath) {
         guard document(for: path) != nil else { return }
-        selectedPath = path
+        selectedTab = .file(path)
     }
 
     /// Закрыть вкладку без вопросов: несохранённые правки теряются (спрашивает UI).
     public func close(_ path: RepoPath) {
         guard let index = documents.firstIndex(where: { $0.path == path }) else { return }
-        documents.remove(at: index)
-        if selectedPath == path {
-            // Как в JetBrains: соседняя вкладка справа, иначе слева.
-            selectedPath = documents.isEmpty ? nil : documents[min(index, documents.count - 1)].path
-        }
+        removeTab(.file(path)) { documents.remove(at: index) }
         observer?.editorDidClose(path)
+    }
+
+    // MARK: - Дифф файла коммита
+
+    /// Показать дифф файла коммита в preview-вкладке и выбрать её. Вкладка одна: другой
+    /// файл или коммит заменяет её содержимое, тот же — только выбирает её; закрытая
+    /// вкладка создаётся снова.
+    public func showCommitDiff(_ commit: ObjectID, _ path: RepoPath) {
+        let tab = CommitDiffTab(commit: commit, path: path)
+        if commitDiff != tab { commitDiff = tab }
+        selectedTab = .commitDiff
+    }
+
+    /// Выбрать вкладку (щелчок по полосе вкладок).
+    public func select(_ tab: EditorTab) {
+        switch tab {
+        case .file(let path): select(path)
+        case .commitDiff: if commitDiff != nil { selectedTab = .commitDiff }
+        }
+    }
+
+    /// Закрыть preview-вкладку диффа коммита.
+    public func closeCommitDiff() {
+        guard commitDiff != nil else { return }
+        removeTab(.commitDiff) { commitDiff = nil }
     }
 
     /// Закрыть вкладку по ответу на вопрос о несохранённых правках (вкладку без правок —
@@ -268,6 +304,20 @@ public final class EditorSession {
     }
 
     // MARK: - Внутреннее
+
+    /// Убрать вкладку (`remove` меняет списки) и, если она была выбрана, выбрать соседнюю:
+    /// как в JetBrains — справа, иначе слева.
+    private func removeTab(_ tab: EditorTab, remove: () -> Void) {
+        let index = tabs.firstIndex(of: tab)
+        remove()
+        guard selectedTab == tab else { return }
+        let remaining = tabs
+        guard let index, !remaining.isEmpty else {
+            selectedTab = nil
+            return
+        }
+        selectedTab = remaining[min(index, remaining.count - 1)]
+    }
 
     private func load(_ path: RepoPath) async {
         async let headText = loadBaseline(path)

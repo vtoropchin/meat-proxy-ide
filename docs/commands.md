@@ -97,7 +97,8 @@ App, File, Edit, View, Navigate, Git, Window, Help (пустые не показ
 | Undo, Redo, Cut, Copy, Paste, Select All, Close Window, Minimize, Hide, Quit | … | стандартные macOS | цепочка ответчиков |
 
 Отступления от JetBrains: ⌘O — Open (в JetBrains — Go to Class, его в MVP нет); ⌘W
-закрывает окно (вкладок редактора нет).
+закрывает окно. Исключение — фокус в preview-вкладке диффа коммита (`CommitDiffPane`
+отвечает на `performClose(_:)` по цепочке ответчиков): ⌘W закрывает эту вкладку.
 
 ## Двойное нажатие (⇧⇧)
 

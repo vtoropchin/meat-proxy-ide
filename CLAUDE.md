@@ -121,8 +121,16 @@ make clean      # удалить .build и build
   `GraphEdge` верхней/нижней половины строки); вход — `--topo-order`, дорожки не сдвигаются.
 - `GitLogModel` (`@MainActor @Observable`): читает историю через `repository.reader` (до
   `commitLimit` коммитов), фильтр `LogFilter` — ветка перечитывает лог, автор и текст отбирают
-  из прочитанного (граф тогда не рисуется). Детали коммита — файлы из `DiffTarget.commit`,
-  дифф файла — встроенный `DiffViewerController` (`DiffSource.commit`).
+  из прочитанного (граф тогда не рисуется). Детали коммита — файлы из `DiffTarget.commit`.
+- Дифф файла коммита — не в панели, а в preview-вкладке центральной области: выбор файла
+  (щелчок, стрелки, Enter, двойной щелчок) вызывает `ProjectContext.openCommitDiff` →
+  `EditorSession.showCommitDiff` (Core: `EditorTab`, `CommitDiffTab`). Вкладка одна на окно,
+  после вкладок файлов: другой файл/коммит заменяет содержимое, тот же — только выбирает её,
+  закрытая открывается следующим выбором (щелчок по уже выбранной строке — не выбор: двойной
+  щелчок или Enter). Заголовок «<файл> @ <short sha>», подсказка — путь и
+  коммит. Вью — `CommitDiffPane` (`UI/Editor`, встроенный `DiffViewerController`,
+  `DiffSource.commit`, только просмотр): открытие из лога фокус не забирает (стрелки в списке
+  файлов), щелчок по вкладке или по диффу — забирает; с фокусом F7/⇧F7 — вьюер, ⌘W — закрыть вкладку.
 - Действия: checkout (detached), cherry-pick, revert — методы `Repository` (порт
   `CommitApplying`, у merge-коммита `-m 1`); лог перечитывается при изменении `repository.refs`.
 

@@ -78,14 +78,13 @@ private final class NoLayoutStore: WindowLayoutStore {
 @MainActor
 @Suite(.serialized) struct GitLogPanelTests {
     private func makePanel(
-        count: Int, filePath: RepoPath = "a.txt", context: ProjectContext? = nil,
-        defaults: UserDefaults = GitLogPanelTests.freshDefaults()
+        count: Int, filePath: RepoPath = "a.txt", context: ProjectContext? = nil
     ) async -> (NSWindow, GitLogViewController) {
         var git = HistoryGit(count: count)
         git.filePath = filePath
         let repository = context?.repository ?? Repository(root: RepositoryRoot(path: "/r"), git: git)
         await repository.refresh()
-        let controller = GitLogViewController(repository: repository, context: context, defaults: defaults)
+        let controller = GitLogViewController(repository: repository, context: context)
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1400, height: 400), styleMask: [.titled, .resizable],
             backing: .buffered, defer: false)
@@ -94,16 +93,8 @@ private final class NoLayoutStore: WindowLayoutStore {
         await controller.model.waitUntilLoaded()
         await settle()
         window.contentView?.layoutSubtreeIfNeeded()
-        await settle()  // начальные доли сплитов задаются после первой раскладки
+        await settle()  // начальные доли сплита задаются после первой раскладки
         return (window, controller)
-    }
-
-    /// Пустые настройки для теста: ширина списка файлов не берётся из настоящих.
-    static func freshDefaults() -> UserDefaults {
-        let name = "GitLogPanelTests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: name)!
-        defaults.removePersistentDomain(forName: name)
-        return defaults
     }
 
     /// Дать отработать задачам главного актора (наблюдение модели → таблица).
@@ -257,81 +248,23 @@ private final class NoLayoutStore: WindowLayoutStore {
         #expect(fitted.height < 20)
     }
 
-    /// Тянуть разделитель между списком файлов и диффом, как пользователь.
-    private func drag(_ panel: GitLogViewController, filesWidth: CGFloat) {
-        let split = panel.detailsSplit
-        split.setPosition(filesWidth, ofDividerAt: 0)
-        split.layoutSubtreeIfNeeded()
-        NotificationCenter.default.post(
-            name: NSSplitView.didResizeSubviewsNotification, object: split,
-            userInfo: ["NSSplitViewDividerIndex": 0, GitLogViewController.userResizeKey: 1])
-    }
-
-    @Test func filesListWidthFollowsDividerWithLongPathsAndIsRemembered() async {
-        let defaults = Self.freshDefaults()
-        let long = RepoPath((0..<20).map { "directory-\($0)" }.joined(separator: "/") + "/File.swift")
-        let (window, panel) = await makePanel(count: 10, filePath: long, defaults: defaults)
-        panel.tableView.selectRowIndexes([0], byExtendingSelection: false)
-        await panel.model.waitForDetails()
-        await settle()
-        window.contentView?.layoutSubtreeIfNeeded()
-        let details = panel.detailsSplit.arrangedSubviews[0]
-        let tableWidth = panel.splitView.arrangedSubviews[0].frame.width
-        #expect((details as? NSHostingView<CommitDetailsView>)?.sizingOptions == [])
-        #expect(defaults.object(forKey: GitLogViewController.filesWidthKey) == nil, "начальная раскладка не сохраняется")
-
-        drag(panel, filesWidth: 420)
-        #expect(abs(details.frame.width - 420) <= 1, "разделитель расширяет список")
-        drag(panel, filesWidth: 250)
-        #expect(abs(details.frame.width - 250) <= 1, "и сужает его при длинных путях")
-        #expect(defaults.double(forKey: GitLogViewController.filesWidthKey) == 250)
-
-        #expect(panel.splitView.arrangedSubviews[0].frame.width == tableWidth, "таблица не сдвигается")
-
-        drag(panel, filesWidth: 50)
-        #expect(details.frame.width >= GitLogViewController.minFilesWidth - 0.5, "минимум 200 pt")
-        #expect(defaults.double(forKey: GitLogViewController.filesWidthKey) >= GitLogViewController.minFilesWidth)
-        window.close()
-
-        // Новая панель (следующий запуск) берёт сохранённую ширину.
-        defaults.set(333.0, forKey: GitLogViewController.filesWidthKey)
-        let (again, reopened) = await makePanel(count: 10, defaults: defaults)
-        defer { again.close() }
-        #expect(abs(reopened.detailsSplit.arrangedSubviews[0].frame.width - 333) <= 1)
-    }
-
-    /// Настоящее изменение размера окна и сдвиг разделителя таблицы (AppKit присылает
-    /// `didResizeSubviews` с номером разделителя) не перезаписывают ширину пользователя.
-    @Test func windowAndTableResizeDoNotOverwriteUserFilesWidth() async {
-        let defaults = Self.freshDefaults()
-        let (window, panel) = await makePanel(count: 10, defaults: defaults)
+    /// Дифф файла коммита — не в панели: сплит «таблица | детали», детали занимают
+    /// освободившееся место (половину ширины), устаревшей настройки ширины нет.
+    @Test func panelHasNoDiffAndDetailsTakeFreedSpace() async {
+        let (window, panel) = await makePanel(count: 10)
         defer { window.close() }
-        let details = panel.detailsSplit.arrangedSubviews[0]
-        drag(panel, filesWidth: 450)
-        #expect(defaults.double(forKey: GitLogViewController.filesWidthKey) == 450)
-
-        var indexedResizes = 0
-        let observer = NotificationCenter.default.addObserver(
-            forName: NSSplitView.didResizeSubviewsNotification, object: panel.detailsSplit, queue: nil
-        ) { note in
-            if note.userInfo?["NSSplitViewDividerIndex"] != nil { indexedResizes += 1 }
+        #expect(panel.splitView.arrangedSubviews.count == 2)
+        let details = panel.splitView.arrangedSubviews[1]
+        #expect(details is NSHostingView<CommitDetailsView>)
+        #expect((details as? NSHostingView<CommitDetailsView>)?.sizingOptions == [])
+        #expect(abs(details.frame.width - window.contentLayoutRect.width / 2) <= 2)
+        var diffViews: [DiffViewerView] = []
+        func collect(_ view: NSView) {
+            if let diff = view as? DiffViewerView { diffViews.append(diff) }
+            view.subviews.forEach(collect)
         }
-        defer { NotificationCenter.default.removeObserver(observer) }
-
-        // Окно уже: таблица дошла до минимума, список файлов ужат (дифф — тоже до минимума).
-        window.setContentSize(NSSize(width: 900, height: 400))
-        window.contentView?.layoutSubtreeIfNeeded()
-        #expect(details.frame.width < 450, "сужение окна действительно меняет ширину списка")
-        // Сдвиг разделителя таблицы вправо ужимает правую часть.
-        window.setContentSize(NSSize(width: 1400, height: 400))
-        window.contentView?.layoutSubtreeIfNeeded()
-        panel.splitView.setPosition(1000, ofDividerAt: 0)
-        panel.splitView.layoutSubtreeIfNeeded()
-        panel.detailsSplit.layoutSubtreeIfNeeded()
-        await settle()
-
-        print("log files width: indexed resize notifications \(indexedResizes)")
-        #expect(defaults.double(forKey: GitLogViewController.filesWidthKey) == 450, "сохранена ширина пользователя")
+        collect(panel.view)
+        #expect(diffViews.isEmpty, "нижне-правого диффа нет")
     }
 
     private func makeContext() -> ProjectContext {
@@ -341,29 +274,35 @@ private final class NoLayoutStore: WindowLayoutStore {
             layout: ProjectLayout(project: project, panels: PanelRegistry.standard.panelIDsByZone, store: NoLayoutStore()))
     }
 
-    @Test func doubleClickOpensOneCommitDiffWindowOnVisibleFrameClosedWithProject() async {
+    @Test func selectingFileOpensCommitDiffTabInEditorArea() async {
         let context = makeContext()
-        let (projectWindow, panel) = await makePanel(count: 5, context: context)
+        let (window, panel) = await makePanel(count: 5, context: context)
+        defer { window.close() }
         let commit = panel.model.commit(atRow: 1).id
 
-        panel.openDiffWindow(commit: commit, path: "a.txt")
-        let diff = ChangeDiffWindows.controller(for: context, kind: .commit)
-        #expect(diff?.viewer.source == .commit(commit, "a.txt"))
-        #expect(diff?.window?.isVisible == true)
-        let screen = projectWindow.screen ?? NSScreen.main
-        #expect(diff?.window?.frame == screen?.visibleFrame, "окно на всю видимую область экрана окна проекта")
-        #expect(diff?.window?.styleMask.contains(.fullScreen) == false, "не системный полноэкранный режим")
-        #expect(ChangeDiffWindows.controller(for: context) == nil, "окно диффа изменений не затронуто")
+        panel.openDiff(commit: commit, path: "a.txt")
+        #expect(context.editor.commitDiff == CommitDiffTab(commit: commit, path: "a.txt"))
+        #expect(context.editor.selectedTab == .commitDiff)
+        #expect(ChangeDiffWindows.controller(for: context) == nil, "отдельного окна диффа нет")
 
-        // Повторный двойной щелчок: то же окно, другой файл.
+        // Следующий выбор заменяет содержимое той же вкладки.
         let other = panel.model.commit(atRow: 2).id
-        panel.openDiffWindow(commit: other, path: "b.txt")
-        #expect(ChangeDiffWindows.controller(for: context, kind: .commit) === diff)
-        #expect(diff?.viewer.source == .commit(other, "b.txt"))
-        #expect(diff?.window?.title == "b.txt — \(other.short())")
+        panel.openDiff(commit: other, path: "b.txt")
+        #expect(context.editor.tabs == [.commitDiff])
+        #expect(context.editor.commitDiff == CommitDiffTab(commit: other, path: "b.txt"))
 
-        projectWindow.close()
-        #expect(diff?.window?.isVisible == false, "окно диффа закрывается с окном проекта")
-        #expect(ChangeDiffWindows.controller(for: context, kind: .commit) == nil)
+        // Закрытая вкладка открывается следующим выбором.
+        context.editor.closeCommitDiff()
+        panel.openDiff(commit: other, path: "b.txt")
+        #expect(context.editor.selectedTab == .commitDiff)
+    }
+
+    @Test func projectContextRoutesCommitDiffThroughReplaceableHandler() {
+        let context = makeContext()
+        var opened: [CommitDiffTab] = []
+        context.openCommitDiff = { opened.append(CommitDiffTab(commit: $0, path: $1)) }
+        context.openCommitDiff(ObjectID("abc"), "x")
+        #expect(opened == [CommitDiffTab(commit: ObjectID("abc"), path: "x")])
+        #expect(context.editor.commitDiff == nil)
     }
 }
