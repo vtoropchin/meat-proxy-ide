@@ -6,10 +6,17 @@ import Foundation
 public struct GitCLI: RepositoryLocating {
     public let executableURL: URL
     public let environment: GitEnvironment
+    /// Запасной источник логина/токена для сетевых команд по https (`GIT_ASKPASS`):
+    /// клиенты репозиториев и клонирование. `nil` — только окружение пользователя.
+    public let credentials: (any RemoteCredentialProviding)?
 
-    public init(executableURL: URL = GitCLI.defaultExecutableURL, environment: GitEnvironment = .loginShell()) {
+    public init(
+        executableURL: URL = GitCLI.defaultExecutableURL, environment: GitEnvironment = .loginShell(),
+        credentials: (any RemoteCredentialProviding)? = nil
+    ) {
         self.executableURL = executableURL
         self.environment = environment
+        self.credentials = credentials
     }
 
     /// git из Command Line Tools / Xcode; есть на любой машине разработчика macOS.
@@ -31,6 +38,7 @@ public struct GitCLI: RepositoryLocating {
     }
 
     public func client(for root: RepositoryRoot) -> any GitClient {
-        GitRepositoryClient(root: root, executableURL: executableURL, environment: environment)
+        GitRepositoryClient(
+            root: root, executableURL: executableURL, environment: environment, credentials: credentials)
     }
 }

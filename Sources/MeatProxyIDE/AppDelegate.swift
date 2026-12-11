@@ -28,7 +28,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let product = Self.productInfo(from: .main)
         appName = product.name
         // Окружение login-оболочки: PATH для хуков, LFS и credential helper при запуске из Dock.
-        let git = GitCLI(environment: .app)
+        // Сетевые команды по https без credential helper получают токен хостинга (gh → glab →
+        // Keychain) через GIT_ASKPASS.
+        let git = GitCLI(environment: .app, credentials: hosting.service)
         // Подсветка синтаксиса: у редактора и diff-вьюеров свои экземпляры (свой кэш деревьев и
         // своя очередь), чтобы разбор сторон большого диффа не задерживал подсветку правки.
         // Бюджет памяти (docs/budget.md): дерево tree-sitter занимает до ~50 байт на знак плотного

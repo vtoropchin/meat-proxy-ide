@@ -89,6 +89,20 @@ make clean      # удалить .build и build
 - Ошибки — `GitError` с `kind`; отмена задачи Swift останавливает git (`CancellationError`).
 - Main создаёт `GitCLI(environment: .loginShell())` (PATH и переменные login-оболочки для
   хуков, LFS, credential helper) и передаёт его в UI как `RepositoryLocating`.
+- Аутентификация https: credential helper пользователя первый, запасной путь — токен хостинга.
+  Порт `RemoteCredentialProviding` (URL remote → `RemoteCredential` логин/токен; реализует
+  `HostingAccountsService`: gh → glab → Keychain PAT, логин GitHub `x-access-token`, GitLab
+  `oauth2`, только https) передаётся в `GitCLI(credentials:)`. Сетевые команды (`fetch`, `pull`,
+  `push`, clone — `GitExecutor.runNetwork`; новая сетевая команда, например ls-remote, — тоже
+  через него) получают `GIT_ASKPASS` на временный скрипт (`GitAskPass`, каталог 0700, удаляется
+  после git): токен — в переменных окружения процесса git, скрипт отвечает только на https-запрос
+  хоста `host[:port]` адресов remote операции. Токен не в argv, URL, файле скрипта, логах и
+  ошибках; `GIT_TERMINAL_PROMPT=0` остаётся. Нет токена — `authenticationFailed`, подсказка
+  `GitFailureMessage` про `gh auth login` и токен в окне Remotes. SSH — окружением пользователя.
+  Принятые следствия: токен видят дочерние процессы git (хуки, LFS, credential helper); после
+  успешного запроса git передаёт его в `credential approve` helper пользователя (osxkeychain
+  сохранит копию; устаревшую git сотрёт при отказе); токен запрашивается перед каждой
+  сетевой командой с https-remote (запуск gh/glab).
 - Тесты адаптера — на временных репозиториях с изолированным конфигом
   (`Tests/GitTests/TestRepository.swift`); Core-тесты — с фейковым `GitClient`.
 
@@ -146,7 +160,8 @@ make clean      # удалить .build и build
   API — всегда https. Состояние remote — `RemoteHostingStatus`; хостинг и токен для запросов —
   `HostingAccountsService.connection(for:)` (`HostingConnection`).
 - Токены: цепочка `HostingTokenChain` — `gh auth token --hostname`, `glab config get token --host`,
-  затем PAT пользователя в Keychain (`KeychainTokenStore`). Токен (`HostingToken.value`) не логируется,
+  затем PAT пользователя в Keychain (`KeychainTokenStore`). Та же цепочка даёт токен git по https
+  (`HostingAccountsService` как `RemoteCredentialProviding`, см. «Ядро git»). Токен (`HostingToken.value`) не логируется,
   не попадает в описания/ошибки/URL; переменные `GH_*TOKEN`/`GITLAB_TOKEN` отдаются CLI только для
   github.com/gitlab.com. Тесты — только фейковые gh/glab и транспорт-заглушка; Keychain и сеть в
   тестах не трогать.

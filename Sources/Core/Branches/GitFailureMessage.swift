@@ -38,7 +38,7 @@ public struct GitFailureMessage: Equatable, Sendable, Identifiable {
         case .notARepository:
             "The folder is no longer a Git repository."
         case .authenticationFailed:
-            "The remote rejected your credentials. Check the credential helper, SSH agent or token (gh auth login, glab auth login)."
+            "The remote rejected your credentials or none were found. For an HTTPS remote on GitHub or GitLab, sign in with gh auth login (glab auth login) or add a personal access token in the Remotes window; for SSH, check the SSH agent."
         case .networkUnavailable:
             "The remote is unreachable. Check the network connection and the remote address."
         case .pushRejected:

@@ -198,6 +198,40 @@ import Testing
     }
 }
 
+/// Токен хостинга для git по https (`RemoteCredentialProviding`, GIT_ASKPASS).
+@Suite struct RemoteCredentialTests {
+    private let service = HostingAccountsService(
+        tokens: FakeTokens([
+            "github.com/github": HostingToken(value: "gh-secret", source: .githubCLI),
+            "gitlab.com/gitlab": HostingToken(value: "gl-secret", source: .gitlabCLI),
+        ]),
+        accounts: FakeAccounts([:]), settings: { HostingSettings() })
+
+    @Test func httpsRemoteGetsHostingUsernameAndToken() async {
+        #expect(
+            await service.credential(forRemoteURL: "https://github.com/octo/repo.git")
+                == RemoteCredential(username: "x-access-token", password: "gh-secret"))
+        #expect(
+            await service.credential(forRemoteURL: "https://gitlab.com/group/sub/repo.git")
+                == RemoteCredential(username: "oauth2", password: "gl-secret"))
+    }
+
+    @Test func onlyHTTPSWithKnownTokenGetsCredential() async {
+        // ssh — вне задачи; по http токен ушёл бы открытым текстом; нет токена — nil.
+        #expect(await service.credential(forRemoteURL: "git@github.com:octo/repo.git") == nil)
+        #expect(await service.credential(forRemoteURL: "http://github.com/octo/repo.git") == nil)
+        #expect(await service.credential(forRemoteURL: "https://git.unknown.org/team/app.git") == nil)
+        #expect(await service.credential(forRemoteURL: "/tmp/repo.git") == nil)
+    }
+
+    @Test func credentialDoesNotPrintSecret() {
+        let credential = RemoteCredential(username: "x-access-token", password: "gh-secret")
+        for text in [credential.description, String(reflecting: credential), "\(credential)", String(describing: Mirror(reflecting: credential).children.map(\.value))] {
+            #expect(!text.contains("gh-secret"))
+        }
+    }
+}
+
 // MARK: - Фейки портов
 
 private struct FakeTokens: HostingTokenProviding {

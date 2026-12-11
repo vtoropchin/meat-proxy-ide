@@ -29,11 +29,11 @@ public struct GitRepositoryCloner: RepositoryCloner {
         let target = URL(fileURLWithPath: destination.path)
         let executor = GitExecutor(
             executableURL: cli.executableURL, directory: target.deletingLastPathComponent(),
-            environment: cli.environment
+            environment: cli.environment, credentials: cli.credentials
         )
         do {
             // `--` отделяет адрес от опций: адрес вида `-u...` не станет флагом git.
-            try await executor.run(["clone", "--", remoteURL, target.path])
+            try await executor.runNetwork(["clone", "--", remoteURL, target.path], remoteURLs: [remoteURL])
         } catch let error as GitError {
             throw CloneFailure(message: error.message.isEmpty ? error.description : error.message)
         } catch {

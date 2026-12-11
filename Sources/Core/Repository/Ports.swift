@@ -71,8 +71,9 @@ public protocol CommitWriting: Sendable {
     func commit(_ changes: CommitChangeSet, message: String, options: CommitOptions) async throws -> ObjectID
 }
 
-/// Обмен с remote. Аутентификация — окружением пользователя (credential helper, ssh-agent);
-/// интерактивных запросов нет: нехватка доступа — `GitError.Kind.authenticationFailed`.
+/// Обмен с remote. Аутентификация — окружением пользователя (credential helper, ssh-agent),
+/// для https запасной путь — токен хостинга (`RemoteCredentialProviding`, адаптер ставит
+/// `GIT_ASKPASS`); интерактивных запросов нет: нехватка доступа — `GitError.Kind.authenticationFailed`.
 public protocol RemoteSyncing: Sendable {
     func fetch(_ options: FetchOptions) async throws
     func pull(_ options: PullOptions) async throws
