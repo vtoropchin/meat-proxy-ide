@@ -50,10 +50,17 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
         window?.makeFirstResponder(messageView)
     }
 
+    /// Сохранить несохранённые правки редактора и перечитать изменения (⌘K): файл, изменённый
+    /// только в буфере, появляется в дереве.
+    public func saveAndRefresh() {
+        Task { await workflow.saveAndRefresh() }
+    }
+
     /// Commit (⌘↩) или Commit and Push (⌥⌘K). Не готово к коммиту — фокус в сообщение.
     public func performCommit(push: Bool) {
         guard workflow.canCommit else {
             focusMessage()
+            saveAndRefresh()
             return
         }
         Task { await workflow.commit(push: push) }

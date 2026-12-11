@@ -52,6 +52,9 @@ public struct RollbackPlan: Equatable, Sendable {
 /// (`Repository.commit(_:message:options:)`), индекс пользователя не портится.
 /// Состояние репозитория приходит из `Repository`; панель вызывает `sync()` при изменении
 /// `repository.revision` (FSEvents, фокус окна, свои операции).
+///
+/// Несохранённые правки редактора git не видны: как в PhpStorm, перед показом панели по ⌘K
+/// (`saveAndRefresh()`) и перед коммитом они записываются на диск (`saveOpenFiles`).
 @MainActor
 @Observable
 public final class CommitWorkflow {
@@ -66,13 +69,19 @@ public final class CommitWorkflow {
     public private(set) var outcome: CommitOutcome?
 
     @ObservationIgnored private let historyStore: any CommitMessageHistoryStore
+    /// Записать на диск несохранённые правки редактора (Main/UI подставляют `EditorSession.saveAll`).
+    @ObservationIgnored private let saveOpenFiles: @MainActor () async -> Void
     @ObservationIgnored private var syncedRevision = -1
     /// Сообщение, подставленное при включении amend: снимается при выключении, если не правилось.
     @ObservationIgnored private var amendPrefill: String?
 
-    public init(repository: Repository, historyStore: any CommitMessageHistoryStore) {
+    public init(
+        repository: Repository, historyStore: any CommitMessageHistoryStore,
+        saveOpenFiles: @escaping @MainActor () async -> Void = {}
+    ) {
         self.repository = repository
         self.historyStore = historyStore
+        self.saveOpenFiles = saveOpenFiles
         history = CommitMessageHistory(messages: historyStore.loadMessages(for: repository.root))
         sync()
     }
@@ -86,6 +95,15 @@ public final class CommitWorkflow {
         var next = inclusion
         next.update(with: status)
         if next != inclusion { inclusion = next }
+    }
+
+    /// Записать несохранённые правки редактора и перечитать состояние: файлы, изменённые только
+    /// в буфере, попадают в дерево. Во время коммита или отката ничего не делает.
+    public func saveAndRefresh() async {
+        guard !isBusy else { return }
+        await saveOpenFiles()
+        await repository.refresh()
+        sync()
     }
 
     // MARK: Выбор
@@ -181,6 +199,8 @@ public final class CommitWorkflow {
 
         let id: ObjectID
         do {
+            // Правки в буфере редактора входят в коммит наравне с правками на диске.
+            await saveOpenFiles()
             await repository.refresh()
             sync()
             try await refreshPartialSelections()

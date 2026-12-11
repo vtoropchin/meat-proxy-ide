@@ -6,8 +6,11 @@ extension PanelDescriptor {
     /// по проекту в `historyStore` (реализация — в Main).
     public static func commitPanel(historyStore: any CommitMessageHistoryStore) -> PanelDescriptor {
         PanelDescriptor(id: .commit, title: "Commit", zone: .left, order: 200, symbol: "checkmark.circle") { context in
+            let editor = context.editor
             let view = CommitPanelView(
-                workflow: CommitWorkflow(repository: context.repository, historyStore: historyStore))
+                workflow: CommitWorkflow(
+                    repository: context.repository, historyStore: historyStore,
+                    saveOpenFiles: { _ = await editor.saveAll() }))
             CommitPanels.register(view, for: context)
             return view
         }
@@ -37,7 +40,10 @@ enum CommitPanels {
 extension MainWindowController {
     /// ⌘K: открыть панель коммита и перевести фокус в сообщение.
     @objc public func showCommitPanel(_ sender: Any?) {
-        withCommitPanel { $0.focusMessage() }
+        withCommitPanel {
+            $0.focusMessage()
+            $0.saveAndRefresh()
+        }
     }
 
     /// ⌥⌘K: Commit and Push выбранного; не готово — открыть панель с фокусом в сообщении.

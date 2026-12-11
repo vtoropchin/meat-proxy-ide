@@ -20,11 +20,32 @@ private actor PanelGitState {
     }
 
     func push(_ options: PushOptions) { pushes.append(options) }
+
+    /// Файл записан на диск: git видит его изменённым.
+    func markModified(_ path: RepoPath) {
+        if !entries.contains(where: { $0.path == path }) { entries.append(StatusEntry(path: path, workTree: .modified)) }
+    }
+    func clearEntries() { entries = [] }
+}
+
+/// Файлы редактора на «диске» фейкового git: запись делает файл изменённым в status.
+private struct DiskBackedFiles: TextFileAccess {
+    let state: PanelGitState
+
+    func read(_ path: RepoPath, maxBytes: Int) async throws(EditorFileError) -> FileReadResult {
+        .content(Array("base".utf8))
+    }
+
+    func write(_ bytes: [UInt8], to path: RepoPath) async throws(EditorFileError) {
+        await state.markModified(path)
+    }
 }
 
 /// git для панели: status из списка, коммит набора убирает файлы из status.
 private struct PanelGit: GitClient {
-    let state = PanelGitState()
+    let state: PanelGitState
+
+    init(state: PanelGitState = PanelGitState()) { self.state = state }
 
     func status() async throws -> WorkingTreeStatus {
         WorkingTreeStatus(
@@ -161,6 +182,38 @@ private final class NoLayoutStore: WindowLayoutStore {
         controller.close()
     }
 
+    /// Баг «⌘K открывает пустую панель»: правка есть только в буфере редактора, на диске её нет,
+    /// поэтому git её не видит. ⌘K сохраняет несохранённые правки (как PhpStorm) — файл появляется в панели.
+    @Test func commitCommandSavesUnsavedEditsSoTheFileAppearsInTheTree() async throws {
+        let state = PanelGitState()
+        await state.clearEntries()
+        let environment = ProjectWindowEnvironment(
+            panels: PanelRegistry.standard.registering([.commitPanel(historyStore: InMemoryCommitMessageHistoryStore())]),
+            layoutStore: NoLayoutStore(),
+            makeRepository: { project in Repository(root: RepositoryRoot(path: project.path), git: PanelGit(state: state)) },
+            makeEditor: { repository in EditorSession(files: DiskBackedFiles(state: state), baseline: repository.reader) })
+        let controller = MainWindowController(project: ProjectLocation(path: "/tmp/commit-unsaved"), environment: environment)
+        controller.window?.setFrameAutosaveName("")
+        defer { controller.close() }
+        await controller.context.repository.refresh()
+        let editor = controller.context.editor
+        await editor.open("edited.txt")
+        let document = try #require(editor.selected)
+        document.textSource = { "edited in the editor" }
+        editor.markEdited("edited.txt")
+        #expect(editor.hasUnsavedChanges)
+
+        controller.showCommitPanel(nil)
+        var panel: CommitPanelView?
+        for _ in 0..<100 where panel?.workflow.tree.isEmpty != false {
+            await settle()
+            panel = controller.window?.contentView?.descendants(of: CommitPanelView.self).first
+        }
+        let shown = try #require(panel)
+        #expect(!editor.hasUnsavedChanges)
+        #expect(shown.workflow.tree.flatMap(\.files) == ["edited.txt"])
+        #expect(titles(outline(shown)) == ["Changes", "edited.txt"])
+    }
 }
 
 extension NSView {
