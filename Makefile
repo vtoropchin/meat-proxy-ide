@@ -2,6 +2,7 @@
 #   make build    — debug-сборка всех модулей
 #   make test     — архитектурный тест + тесты Swift Testing
 #   make app      — Release-сборка и упаковка build/MeatProxyIDE.app
+#   make icon     — пересобрать Support/AppIcon.icns из Support/AppIcon.svg
 #   make install  — make app + установка в /Applications
 #   make run      — открыть установленное приложение
 #   make clean    — удалить .build и build
@@ -15,7 +16,7 @@ INSTALL_DIR   := /Applications
 SWIFT_FLAGS   := --explicit-target-dependency-import-check error
 RELEASE_BIN    = $(shell swift build -c release --show-bin-path)/$(APP_NAME)
 
-.PHONY: build test arch-check app install run clean
+.PHONY: build test arch-check app icon install run clean
 
 build: arch-check
 	swift build $(SWIFT_FLAGS)
@@ -32,9 +33,14 @@ app: arch-check
 	mkdir -p "$(APP_BUNDLE)/Contents/MacOS" "$(APP_BUNDLE)/Contents/Resources"
 	cp "$(RELEASE_BIN)" "$(APP_BUNDLE)/Contents/MacOS/$(APP_NAME)"
 	cp Support/Info.plist "$(APP_BUNDLE)/Contents/Info.plist"
+	cp Support/AppIcon.icns "$(APP_BUNDLE)/Contents/Resources/AppIcon.icns"
 	printf 'APPL????' > "$(APP_BUNDLE)/Contents/PkgInfo"
 	# Ad-hoc подпись бандла (без сертификата): запечатывает Info.plist, codesign --verify проходит.
 	codesign --force --sign - "$(APP_BUNDLE)"
+
+# Иконка: исходник Support/AppIcon.svg, результат Support/AppIcon.icns коммитится.
+icon:
+	sh scripts/make-icon.sh
 
 install: app
 	@if pgrep -x $(APP_NAME) >/dev/null; then \
