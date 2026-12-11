@@ -230,11 +230,17 @@ public final class EditorSession {
     /// Сохранить все вкладки с правками. `false` — хотя бы одна не сохранилась.
     @discardableResult
     public func saveAll() async -> Bool {
-        var succeeded = true
+        await saveAllFailures().isEmpty
+    }
+
+    /// Сохранить все вкладки с правками; результат — пути, которые сохранить не удалось
+    /// (причина — в `saveError` вкладки), пусто — всё записано.
+    public func saveAllFailures() async -> [RepoPath] {
+        var failed: [RepoPath] = []
         for document in documents where document.hasUnsavedChanges {
-            if await !save(document.path) { succeeded = false }
+            if await !save(document.path) { failed.append(document.path) }
         }
-        return succeeded
+        return failed
     }
 
     // MARK: - Подсветка
