@@ -52,6 +52,11 @@ public struct RollbackPlan: Equatable, Sendable {
 /// (`Repository.commit(_:message:options:)`), индекс пользователя не портится.
 /// Состояние репозитория приходит из `Repository`; панель вызывает `sync()` при изменении
 /// `repository.revision` (FSEvents, фокус окна, свои операции).
+///
+/// Несохранённые правки редактора git не видны: как в PhpStorm, перед показом панели по ⌘K
+/// (`saveAndRefresh()`) и перед коммитом они записываются на диск (`saveOpenFiles`).
+/// Не сохранился файл — коммит не создаётся (git увидел бы старое содержимое с диска),
+/// `outcome` — `.failed("Could not save …; commit cancelled")`.
 @MainActor
 @Observable
 public final class CommitWorkflow {
@@ -66,13 +71,20 @@ public final class CommitWorkflow {
     public private(set) var outcome: CommitOutcome?
 
     @ObservationIgnored private let historyStore: any CommitMessageHistoryStore
+    /// Записать на диск несохранённые правки редактора (Main/UI подставляют `EditorSession.saveAllFailures`);
+    /// результат — пути, которые сохранить не удалось (пусто — всё записано).
+    @ObservationIgnored private let saveOpenFiles: @MainActor () async -> [RepoPath]
     @ObservationIgnored private var syncedRevision = -1
     /// Сообщение, подставленное при включении amend: снимается при выключении, если не правилось.
     @ObservationIgnored private var amendPrefill: String?
 
-    public init(repository: Repository, historyStore: any CommitMessageHistoryStore) {
+    public init(
+        repository: Repository, historyStore: any CommitMessageHistoryStore,
+        saveOpenFiles: @escaping @MainActor () async -> [RepoPath] = { [] }
+    ) {
         self.repository = repository
         self.historyStore = historyStore
+        self.saveOpenFiles = saveOpenFiles
         history = CommitMessageHistory(messages: historyStore.loadMessages(for: repository.root))
         sync()
     }
@@ -86,6 +98,25 @@ public final class CommitWorkflow {
         var next = inclusion
         next.update(with: status)
         if next != inclusion { inclusion = next }
+    }
+
+    /// Записать несохранённые правки редактора и перечитать состояние: файлы, изменённые только
+    /// в буфере, попадают в дерево. Во время коммита, отката или другого сохранения ничего не делает;
+    /// пока идёт сохранение, панель занята (`isBusy`), и `commit` не стартует параллельно.
+    /// Не сохранился файл — `outcome` = `.failed`, дерево всё равно перечитывается.
+    public func saveAndRefresh() async {
+        guard !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+        let failed = await saveOpenFiles()
+        if !failed.isEmpty { outcome = .failed(message: Self.saveFailureMessage(failed, cancelsCommit: false)) }
+        await repository.refresh()
+        sync()
+    }
+
+    static func saveFailureMessage(_ failed: [RepoPath], cancelsCommit: Bool) -> String {
+        let files = failed.map(\.rawValue).joined(separator: ", ")
+        return "Could not save \(files)" + (cancelsCommit ? "; commit cancelled" : "")
     }
 
     // MARK: Выбор
@@ -181,6 +212,15 @@ public final class CommitWorkflow {
 
         let id: ObjectID
         do {
+            // Правки в буфере редактора входят в коммит наравне с правками на диске.
+            // Не сохранилось — git увидит старое содержимое с диска: коммитить нельзя.
+            let unsaved = await saveOpenFiles()
+            guard unsaved.isEmpty else {
+                await repository.refresh()
+                sync()
+                outcome = .failed(message: Self.saveFailureMessage(unsaved, cancelsCommit: true))
+                return
+            }
             await repository.refresh()
             sync()
             try await refreshPartialSelections()
