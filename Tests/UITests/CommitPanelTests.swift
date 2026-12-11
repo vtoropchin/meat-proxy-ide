@@ -182,6 +182,25 @@ private final class NoLayoutStore: WindowLayoutStore {
         controller.close()
     }
 
+    /// Баг «дерево обрезано»: разделитель-NSBox без высоты забирал всё свободное место, дерево
+    /// сжималось до минимума. Дерево занимает свободную высоту, разделитель — 1 pt, ничего не перекрывается.
+    @Test func treeTakesFreeHeightAndNothingOverlapsIt() async {
+        let (_, panel, window) = await makePanel()
+        for height in [640.0, 900.0, 500.0] {
+            window.setContentSize(NSSize(width: 360, height: height))
+            panel.layoutSubtreeIfNeeded()
+            let tree = panel.descendants(of: NSScrollView.self).first { $0.documentView is ChangeOutlineView }!
+            let separator = panel.descendants(of: NSBox.self).first!
+            let bottom = panel.subviews.first { $0 is NSStackView && $0.frame.minY == 0 }!
+            // Рамка NSBox-разделителя чуть шире линии (отступы), но не растягивается.
+            #expect(separator.frame.height <= 6)
+            #expect(tree.frame.height >= height - 28 - bottom.frame.height - 6)
+            #expect(tree.frame.minY >= separator.frame.minY)
+            #expect(tree.frame.height >= 80)
+            #expect(tree.frame.maxY <= panel.bounds.maxY)
+        }
+    }
+
     /// Баг «⌘K открывает пустую панель»: правка есть только в буфере редактора, на диске её нет,
     /// поэтому git её не видит. ⌘K сохраняет несохранённые правки (как PhpStorm) — файл появляется в панели.
     @Test func commitCommandSavesUnsavedEditsSoTheFileAppearsInTheTree() async throws {
