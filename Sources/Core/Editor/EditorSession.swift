@@ -36,6 +36,8 @@ public final class EditorSession {
     @ObservationIgnored public let highlighter: (any SyntaxHighlighting)?
     /// Сверка открытых файлов с диском; подключается в Main.
     @ObservationIgnored public var observer: (any OpenDocumentsObserver)?
+    /// Автосохранение (подключает окно проекта): правки буфера перезапускают отсчёт паузы.
+    @ObservationIgnored public var autosave: EditorAutosave?
 
     @ObservationIgnored private let files: any TextFileAccess
     @ObservationIgnored private let baseline: (any DiffReading)?
@@ -188,7 +190,9 @@ public final class EditorSession {
 
     /// Буфер изменён пользователем.
     public func markEdited(_ path: RepoPath) {
-        guard let document = document(for: path), document.isEditable, !document.hasUnsavedChanges else { return }
+        guard let document = document(for: path), document.isEditable else { return }
+        autosave?.bufferEdited()
+        guard !document.hasUnsavedChanges else { return }
         document.hasUnsavedChanges = true
         observer?.editorDidChangeUnsavedState(path, hasUnsavedChanges: true)
     }

@@ -214,6 +214,77 @@ private final class NoLayoutStore: WindowLayoutStore {
         #expect(shown.workflow.tree.flatMap(\.files) == ["edited.txt"])
         #expect(titles(outline(shown)) == ["Changes", "edited.txt"])
     }
+
+    private func unsavedEditController(idleDelay: Duration) async -> (MainWindowController, PanelGitState) {
+        let state = PanelGitState()
+        await state.clearEntries()
+        var environment = ProjectWindowEnvironment(
+            panels: PanelRegistry.standard.registering([.commitPanel(historyStore: InMemoryCommitMessageHistoryStore())]),
+            layoutStore: NoLayoutStore(),
+            makeRepository: { project in Repository(root: RepositoryRoot(path: project.path), git: PanelGit(state: state)) },
+            makeEditor: { repository in EditorSession(files: DiskBackedFiles(state: state), baseline: repository.reader) })
+        environment.autosaveIdleDelay = idleDelay
+        let controller = MainWindowController(project: ProjectLocation(path: "/tmp/commit-autosave"), environment: environment)
+        controller.window?.setFrameAutosaveName("")
+        await controller.context.repository.refresh()
+        return (controller, state)
+    }
+
+    private func openPanel(_ controller: MainWindowController) async throws -> CommitPanelView {
+        controller.context.layout.showPanel(.commit)
+        var panel: CommitPanelView?
+        for _ in 0..<100 where panel == nil {
+            await settle()
+            panel = controller.window?.contentView?.descendants(of: CommitPanelView.self).first
+        }
+        return try #require(panel)
+    }
+
+    private func waitForTree(_ panel: CommitPanelView) async {
+        for _ in 0..<2000 where panel.workflow.tree.isEmpty {
+            try? await Task.sleep(for: .milliseconds(1))
+        }
+        await settle()
+    }
+
+    /// Готово по задаче автосохранения: панель коммита уже открыта, правка в редакторе
+    /// после паузы в наборе появляется в ней без ⌘S. Пока изменений нет — «No changes».
+    @Test func editWithPanelOpenAppearsAfterTypingPauseWithoutSave() async throws {
+        let (controller, _) = await unsavedEditController(idleDelay: .milliseconds(10))
+        defer { controller.close() }
+        let panel = try await openPanel(controller)
+        await settle()
+        #expect(panel.workflow.tree.isEmpty)
+        #expect(!panel.emptyLabel.isHidden)
+        #expect(panel.emptyLabel.stringValue == "No changes")
+
+        let editor = controller.context.editor
+        await editor.open("edited.txt")
+        try #require(editor.selected).textSource = { "edited in the editor" }
+        editor.markEdited("edited.txt")
+
+        await waitForTree(panel)
+        #expect(!editor.hasUnsavedChanges)
+        #expect(panel.workflow.tree.flatMap(\.files) == ["edited.txt"])
+        #expect(titles(outline(panel)) == ["Changes", "edited.txt"])
+        #expect(panel.emptyLabel.isHidden)
+    }
+
+    /// Окно потеряло фокус (переключение в другое приложение) — правки сохраняются сразу.
+    @Test func windowLosingFocusSavesEdits() async throws {
+        let (controller, _) = await unsavedEditController(idleDelay: .seconds(3600))
+        defer { controller.close() }
+        let panel = try await openPanel(controller)
+        let editor = controller.context.editor
+        await editor.open("edited.txt")
+        try #require(editor.selected).textSource = { "edited in the editor" }
+        editor.markEdited("edited.txt")
+
+        controller.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification))
+        await waitForTree(panel)
+        #expect(!editor.hasUnsavedChanges)
+        #expect(panel.workflow.tree.flatMap(\.files) == ["edited.txt"])
+    }
 }
 
 extension NSView {

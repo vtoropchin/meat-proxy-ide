@@ -22,6 +22,8 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
     private let progress = NSProgressIndicator()
     private let statusLabel = NSTextField(wrappingLabelWithString: "")
     private let summaryLabel = NSTextField(labelWithString: "")
+    /// Пустое состояние дерева: изменённых файлов нет.
+    let emptyLabel = NSTextField(labelWithString: "No changes")
     /// Окно диффа создаётся при первом показе.
     private var diffWindowController: CommitDiffWindowController?
     private var observedTree: [ChangeTreeNode] = []
@@ -98,6 +100,8 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
             outline.refreshCheckboxes()
         }
         observedInclusion = workflow.inclusion
+        // До первого чтения статуса «нет изменений» не утверждаем.
+        emptyLabel.isHidden = workflow.repository.status == nil || !workflow.tree.isEmpty
         if workflow.repository.revision != observedRevision {
             observedRevision = workflow.repository.revision
             diffWindowController?.repositoryChanged()
@@ -256,6 +260,10 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
             diffWindow.display(entry)
         }
         outline.outlineView.menu = contextMenu()
+        emptyLabel.font = .systemFont(ofSize: 12)
+        emptyLabel.textColor = .theme(.textSecondary)
+        emptyLabel.alignment = .center
+        emptyLabel.isHidden = true
 
         messageView.delegate = self
         messageView.isRichText = false
@@ -330,7 +338,7 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
 
         let separator = NSBox()
         separator.boxType = .separator
-        for view in [toolbar, treeScroll, separator, bottom] as [NSView] {
+        for view in [toolbar, treeScroll, separator, bottom, emptyLabel] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -350,6 +358,9 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
             bottom.leadingAnchor.constraint(equalTo: leadingAnchor),
             bottom.trailingAnchor.constraint(equalTo: trailingAnchor),
             bottom.bottomAnchor.constraint(equalTo: bottomAnchor),
+            emptyLabel.centerXAnchor.constraint(equalTo: treeScroll.centerXAnchor),
+            emptyLabel.centerYAnchor.constraint(equalTo: treeScroll.centerYAnchor),
+            emptyLabel.widthAnchor.constraint(lessThanOrEqualTo: treeScroll.widthAnchor, constant: -16),
             messageScroll.heightAnchor.constraint(equalToConstant: 110),
             placeholder.leadingAnchor.constraint(equalTo: messageScroll.leadingAnchor, constant: 9),
             placeholder.topAnchor.constraint(equalTo: messageScroll.topAnchor, constant: 6),

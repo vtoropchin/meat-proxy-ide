@@ -13,6 +13,8 @@ public struct ProjectWindowEnvironment {
     /// Вкладки редактора окна (адаптер файлов и подсветка подключаются в Main);
     /// `nil` — редактор без доступа к файлам.
     public var makeEditor: (@MainActor (Repository) -> EditorSession)?
+    /// Пауза в наборе до автосохранения редактора.
+    public var autosaveIdleDelay: Duration = EditorAutosave.defaultIdleDelay
 
     public init(
         panels: PanelRegistry, layoutStore: any WindowLayoutStore,
@@ -77,6 +79,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         super.init(window: window)
         window.delegate = self
         conflictsAutoShow = ConflictsAutoShow(repository: repository, layout: layout)
+        startAutosave(idleDelay: environment.autosaveIdleDelay)
         refreshRepository()
         startWatching()
     }
@@ -123,6 +126,13 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         refreshRepository()
     }
 
+    /// Окно потеряло фокус (другое окно, другое приложение): несохранённые правки — на диск,
+    /// как в PhpStorm. Пока открыт лист (вопрос «Сохранить?»), не сохраняем: решает пользователь.
+    public func windowDidResignKey(_ notification: Notification) {
+        guard let autosave = context.editor.autosave else { return }
+        Task { await autosave.saveNow() }
+    }
+
     public func windowDidEndLiveResize(_ notification: Notification) {
         layoutController?.reapplyLayout()
     }
@@ -152,6 +162,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     public func windowWillClose(_ notification: Notification) {
         context.watcher?.stop()
         editorDiskSync?.cancel()
+        context.editor.autosave?.cancel()
         onClose()
     }
 
@@ -165,6 +176,20 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         }
         guard let watcher = context.watcher else { return }
         Task { try? await watcher.start() }
+    }
+
+    /// Автосохранение редактора: после паузы в наборе и при потере фокуса окна. Файл с
+    /// конфликтом «изменён на диске» ждёт решения в баннере; после записи состояние
+    /// репозитория перечитывается сразу (панель коммита видит файл и без FSEvents).
+    private func startAutosave(idleDelay: Duration) {
+        let editor = context.editor
+        let openFiles = context.openFiles
+        let repository = context.repository
+        editor.autosave = EditorAutosave(
+            session: editor, idleDelay: idleDelay,
+            isBlocked: { [weak openFiles] path in openFiles?.conflicts.contains { $0.path == path } ?? false },
+            isPaused: { [weak self] in self?.window?.attachedSheet != nil },
+            didSave: { await repository.refresh() })
     }
 
     private func refreshRepository() {
