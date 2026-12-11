@@ -99,6 +99,7 @@ private struct CloneSheet: View {
     var body: some View {
         Form {
             TextField("URL:", text: $model.cloneURL, prompt: Text("https://host/owner/repo.git"))
+                .noFocusRing()
             LabeledContent("Directory:") {
                 HStack {
                     Text(model.cloneParent).lineLimit(1).truncationMode(.middle)

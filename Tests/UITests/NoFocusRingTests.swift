@@ -72,6 +72,25 @@ import Testing
         if let sheet = alertWindow { window.endSheet(sheet) }
     }
 
+    /// Охрана от забытых полей: в каждом файле `Sources/UI` вызовов `.noFocusRing()` не меньше,
+    /// чем SwiftUI-полей ввода (`TextField(`, `SecureField(`, `TextEditor(`).
+    @Test func everySwiftUIFieldInSourcesHasNoFocusRing() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/UI")
+        let files = try #require(FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil))
+        let pattern = try NSRegularExpression(pattern: #"(?<![A-Za-z])(TextField|SecureField|TextEditor)\("#)
+        var checked = 0
+        for case let url as URL in files where url.pathExtension == "swift" {
+            let text = try String(contentsOf: url, encoding: .utf8)
+            let fields = pattern.numberOfMatches(in: text, range: NSRange(text.startIndex..., in: text))
+            let guarded = text.components(separatedBy: ".noFocusRing()").count - 1
+            #expect(guarded >= fields, "\(url.lastPathComponent): \(fields) fields, \(guarded) .noFocusRing()")
+            checked += 1
+        }
+        #expect(checked > 10)
+    }
+
     private func hostWindow(_ view: NSView) -> NSWindow {
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 600, height: 300), styleMask: [.titled], backing: .buffered,
