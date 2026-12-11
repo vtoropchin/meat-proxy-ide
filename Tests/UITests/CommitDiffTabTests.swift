@@ -95,21 +95,16 @@ private struct NoFiles: TextFileAccess {
         #expect(viewer.currentChange == 0)
     }
 
-    /// ⌘W — команда Close Window (`performClose:` по цепочке ответчиков): при фокусе во
-    /// вкладке диффа закрывает вкладку, окно остаётся.
-    @Test func closeWindowCommandClosesCommitDiffTabNotWindow() async throws {
+    /// Закрытие вкладки диффа (кнопка на полосе, ⌘W): панель освобождается, окно остаётся;
+    /// следующий выбор открывает вкладку снова. ⌘W целиком — `CloseTabCommandTests`.
+    @Test func closingCommitDiffTabReleasesPaneAndKeepsWindow() async throws {
         let (session, container, window, _) = makeArea()
         defer { window.close() }
         window.orderFront(nil)
         session.showCommitDiff(ObjectID("abc"), "a.swift")
         await settle()
-        let pane = try #require(container.commitDiffPane)
-        let command = try #require(CommandRegistry.standard.command(for: .closeWindow))
-        guard case .responder(let selector) = command.action else {
-            Issue.record("Close Window — действие цепочки ответчиков")
-            return
-        }
-        #expect(pane.viewer.view.tryToPerform(selector, with: nil))
+        #expect(container.commitDiffPane != nil)
+        session.closeCommitDiff()
         await settle()
         #expect(session.commitDiff == nil && session.tabs.isEmpty)
         #expect(container.commitDiffPane == nil, "панель освобождена")

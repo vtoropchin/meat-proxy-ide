@@ -250,7 +250,7 @@ final class EditorPanesContainer: NSView {
         }
         if selectedTab != .commitDiff { wantsCommitDiffFocus = false }
         if let commitDiff {
-            if commitDiffPane == nil { commitDiffPane = CommitDiffPane(reader: reader, session: session) }
+            if commitDiffPane == nil { commitDiffPane = CommitDiffPane(reader: reader) }
             commitDiffPane?.show(commitDiff)
         } else if let pane = commitDiffPane {
             pane.removeFromSuperview()
@@ -310,16 +310,14 @@ final class EditorPanesContainer: NSView {
 }
 
 /// Панель preview-вкладки диффа файла коммита: встроенный `DiffViewerController`
-/// (`DiffSource.commit`, только просмотр). F7/⇧F7 обрабатывает вьюер, ⌘W (Close Window по
-/// цепочке ответчиков) при фокусе во вкладке закрывает вкладку, а не окно.
+/// (`DiffSource.commit`, только просмотр). F7/⇧F7 обрабатывает вьюер; ⌘W закрывает
+/// выбранную вкладку окна проекта (`MainWindowController.closeSelectedTab`), фокус не важен.
 @MainActor
 final class CommitDiffPane: NSView {
     let viewer: DiffViewerController
-    private weak var session: EditorSession?
 
-    init(reader: any DiffReading, session: EditorSession) {
+    init(reader: any DiffReading) {
         viewer = DiffViewerController(reader: reader)
-        self.session = session
         super.init(frame: .zero)
         let view = viewer.view
         view.translatesAutoresizingMaskIntoConstraints = false
@@ -342,10 +340,5 @@ final class CommitDiffPane: NSView {
         let source = DiffSource.commit(tab.commit, tab.path)
         guard viewer.source != source else { return }
         viewer.show(source)
-    }
-
-    /// ⌘W при фокусе во вкладке диффа: закрыть вкладку.
-    @objc func performClose(_ sender: Any?) {
-        session?.closeCommitDiff()
     }
 }

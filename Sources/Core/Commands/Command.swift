@@ -28,7 +28,10 @@ extension CommandID {
     public static let openProject: CommandID = "openProject"
     public static let cloneRepository: CommandID = "cloneRepository"
     public static let welcomeScreen: CommandID = "welcomeScreen"
-    public static let closeWindow: CommandID = "closeWindow"
+    /// ⌘W: вкладка редактора в окне проекта, в остальных окнах — само окно.
+    public static let closeTab: CommandID = "closeTab"
+    /// ⇧⌘W: окно проекта целиком.
+    public static let closeProject: CommandID = "closeProject"
     // Правка
     public static let undo: CommandID = "undo"
     public static let redo: CommandID = "redo"
