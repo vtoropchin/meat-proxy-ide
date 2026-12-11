@@ -85,6 +85,44 @@ private struct CommitGit: GitClient {
         return (git, CommitWorkflow(repository: repository, historyStore: store))
     }
 
+    /// «Диск» редактора для тестов: сохранение несохранённых правок делает файл изменённым для git.
+    private func makeWorkflowWithEditorBuffer(
+        _ git: CommitGit, _ store: InMemoryCommitMessageHistoryStore = .init()
+    ) async -> (CommitWorkflow, saves: () -> Int) {
+        let repository = Repository(root: RepositoryRoot(path: "/repo"), git: git)
+        await repository.refresh()
+        var saves = 0
+        let workflow = CommitWorkflow(repository: repository, historyStore: store, saveOpenFiles: {
+            saves += 1
+            await git.state.set(WorkingTreeStatus(
+                branch: BranchStatus(head: ObjectID("h0"), name: "main"),
+                entries: [StatusEntry(path: "buffer.txt", workTree: .modified)]))
+        })
+        return (workflow, { saves })
+    }
+
+    @Test func saveAndRefreshShowsFilesChangedOnlyInTheEditorBuffer() async {
+        let git = CommitGit()
+        let (workflow, saves) = await makeWorkflowWithEditorBuffer(git)
+        #expect(workflow.tree.isEmpty)
+        await workflow.saveAndRefresh()
+        #expect(saves() == 1)
+        #expect(workflow.tree.flatMap(\.files) == ["buffer.txt"])
+        #expect(workflow.inclusion.included == ["buffer.txt"])
+    }
+
+    @Test func commitSavesEditorBufferFirstAndCommitsIt() async {
+        let git = CommitGit()
+        await git.state.set(WorkingTreeStatus(
+            branch: BranchStatus(head: ObjectID("h0"), name: "main"),
+            entries: [StatusEntry(path: "buffer.txt", workTree: .modified)]))
+        let (workflow, saves) = await makeWorkflowWithEditorBuffer(git)
+        workflow.message = "From buffer"
+        await workflow.commit(push: false)
+        #expect(saves() == 1)
+        #expect(await git.state.commits.map(\.0.paths) == [["buffer.txt"]])
+    }
+
     private let entries = [
         StatusEntry(path: "src/a.txt", workTree: .modified),
         StatusEntry(path: "src/b.txt", index: .modified),
