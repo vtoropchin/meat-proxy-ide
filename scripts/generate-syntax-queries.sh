@@ -8,18 +8,23 @@ cd "$(dirname "$0")/.."
 c=.build/checkouts
 out=Sources/Syntax/HighlightQueries.swift
 
+# Путь запроса: `scripts/...` и `Sources/...` — файл репозитория (вендорная грамматика и уточнения запросов), иначе — checkout.
+src() {
+    case $1 in scripts/* | Sources/*) echo "$1" ;; *) echo "$c/$1" ;; esac
+}
+
 emit() {
     # $1 — имя свойства, далее — файлы запросов (склеиваются). Для узла, который захватывают
     # несколько паттернов, побеждает последний: базовый запрос идёт первым, уточняющий — за ним.
     name=$1; shift
     for f in "$@"; do
-        [ -f "$c/$f" ] || { echo "missing $c/$f (run swift package resolve)"; exit 1; }
-        if grep -q '"""##' "$c/$f"; then echo "unsupported delimiter in $f"; exit 1; fi
+        [ -f "$(src "$f")" ] || { echo "missing $(src "$f") (run swift package resolve)"; exit 1; }
+        if grep -q '"""##' "$(src "$f")"; then echo "unsupported delimiter in $f"; exit 1; fi
     done
     printf '    static let %s = ##"""\n' "$name"
     for f in "$@"; do
         printf '; ---- %s\n' "$f"
-        cat "$c/$f"
+        cat "$(src "$f")"
         printf '\n'
     done
     printf '"""##\n\n'
@@ -44,6 +49,8 @@ emit() {
     emit yaml tree-sitter-yaml/queries/highlights.scm
     emit markdown tree-sitter-markdown/tree-sitter-markdown/queries/highlights.scm
     emit markdownInline tree-sitter-markdown/tree-sitter-markdown-inline/queries/highlights.scm
+    emit bash tree-sitter-bash/queries/highlights.scm
+    emit dotenv Sources/TreeSitterDotenv/queries/highlights.scm scripts/syntax-queries/dotenv.scm
     echo '}'
 } > "$out"
 echo "Wrote $out"

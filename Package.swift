@@ -31,6 +31,7 @@ let package = Package(
         .package(url: "https://github.com/DerekStride/tree-sitter-sql", revision: "2d088525f3f986108d969dab526a0d7129281e24"),
         .package(url: "https://github.com/tree-sitter-grammars/tree-sitter-yaml", exact: "0.7.0"),
         .package(url: "https://github.com/tree-sitter-grammars/tree-sitter-markdown", exact: "0.5.4"),
+        .package(url: "https://github.com/tree-sitter/tree-sitter-bash", exact: "0.25.1"),
     ],
     targets: [
         // Внутренний круг: модель и правила, без фреймворков UI и без git.
@@ -41,6 +42,9 @@ let package = Package(
         .target(name: "Hosting", dependencies: ["Core"]),
         // Адаптер файловой системы (FSEvents, чтение файлов): реализует порты Core.
         .target(name: "FileSystem", dependencies: ["Core"]),
+        // Вендорная грамматика dotenv (C): у upstream-пакета манифест не подключает внешний сканер.
+        .target(name: "TreeSitterDotenv", path: "Sources/TreeSitterDotenv", exclude: ["README.md", "LICENSE", "queries"],
+            publicHeadersPath: "include", cSettings: [.headerSearchPath(".")]),
         // Адаптер подсветки синтаксиса (tree-sitter): реализует порт Core `SyntaxHighlighting`.
         .target(name: "Syntax", dependencies: [
             "Core",
@@ -58,6 +62,8 @@ let package = Package(
             .product(name: "TreeSitterSql", package: "tree-sitter-sql"),
             .product(name: "TreeSitterYAML", package: "tree-sitter-yaml"),
             .product(name: "TreeSitterMarkdown", package: "tree-sitter-markdown"),
+            .product(name: "TreeSitterBash", package: "tree-sitter-bash"),
+            "TreeSitterDotenv",
         ]),
         // Доставка: AppKit/SwiftUI, видит только Core.
         .target(name: "UI", dependencies: [

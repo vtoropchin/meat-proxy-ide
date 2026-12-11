@@ -35,7 +35,7 @@ public actor TreeSitterHighlighter: SyntaxHighlighting {
     }
 
     public func highlight(_ text: String, path: RepoPath) async -> [SyntaxSpan] {
-        guard let language = SyntaxLanguage(path: path), let engine = engine(for: language) else { return [] }
+        guard let language = SyntaxLanguage(path: path, text: text), let engine = engine(for: language) else { return [] }
         let units = Array(text.utf16)
         guard units.count <= maxLength, !Task.isCancelled else { return [] }
 

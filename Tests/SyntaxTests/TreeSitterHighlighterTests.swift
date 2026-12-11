@@ -97,6 +97,47 @@ import Testing
         ])
     }
 
+    @Test func dotenv() async {
+        let text = "# c\nexport APP_NAME=\"my app\"\nPORT=8080\nDEBUG=true\nURL=http://x.y/${APP_NAME}\nRAW='lit'\n"
+        await check(".env", text, [
+            ("# c", .comment), ("export", .keyword), ("APP_NAME", .property), ("my app", .string),
+            ("PORT", .property), ("8080", .number), ("true", .constant), ("http://x.y/", .string),
+            ("lit", .string),
+        ])
+        let spans = await TreeSitterHighlighter().highlight(text, path: ".env")
+        // Подстановка `${APP_NAME}` выделена отдельно от строки значения.
+        let location = (text as NSString).range(of: "${APP_NAME}")
+        let inside = spans.filter { $0.range.lowerBound >= location.location && $0.range.upperBound <= NSMaxRange(location) }
+        #expect(inside.contains { $0.kind == .constant || $0.kind == .property })
+    }
+
+    @Test func dotenvVariants() async {
+        for name: RepoPath in [".env.local", ".env.example", "config/.env.production"] {
+            await check(name, "KEY=value # tail\n", [("KEY", .property)])
+        }
+    }
+
+    @Test func bash() async {
+        await check("run.sh", "#!/bin/bash\n# c\nNAME=\"w $USER\"\nif [ -n \"$NAME\" ]; then\n  echo 'hi' | grep -v x\nfi\n", [
+            ("# c", .comment), ("NAME", .property), ("if", .keyword), ("then", .keyword), ("fi", .keyword),
+            ("'hi'", .string), ("echo", .function), ("grep", .function), ("-v", .constant),
+        ])
+    }
+
+    @Test func bashByShebangWithoutExtension() async {
+        await check("bin/deploy", "#!/usr/bin/env bash\nset -e\nfor f in a b; do echo $f; done\n", [
+            ("for", .keyword), ("do", .keyword), ("done", .keyword), ("set", .function),
+        ])
+        let none = await TreeSitterHighlighter().highlight("echo hi\n", path: "bin/deploy")
+        #expect(none.isEmpty)
+    }
+
+    @Test func zshAndBashExtensions() async {
+        for name: RepoPath in ["a.zsh", "a.bash", ".zshrc"] {
+            await check(name, "export PATH=\"$HOME/bin:$PATH\" # c\n", [("export", .keyword), ("# c", .comment)])
+        }
+    }
+
     @Test func markdownBlocksAndInlineCode() async {
         await check("README.md", "# Title\n\nText with `code` and [link](http://x.y).\n\n```\nblock\n```\n", [
             ("Title", .keyword), ("code", .string), ("http://x.y", .function), ("block", .string),
