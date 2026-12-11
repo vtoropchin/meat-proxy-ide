@@ -14,7 +14,6 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
     private let toolbar = NSStackView()
     private let messageView = CommitMessageTextView()
     private let messageScroll = NSScrollView()
-    private let placeholder = NSTextField(labelWithString: "Commit Message")
     private let amendCheckbox = NSButton(checkboxWithTitle: "Amend", target: nil, action: nil)
     private let historyButton = NSButton()
     private let commitButton = NSButton(title: "Commit", target: nil, action: nil)
@@ -110,7 +109,6 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
         if messageView.string != workflow.message {
             messageView.string = workflow.message
         }
-        placeholder.isHidden = !workflow.message.isEmpty
         amendCheckbox.state = workflow.amend ? .on : .off
         let busy = workflow.isBusy
         busy ? progress.startAnimation(nil) : progress.stopAnimation(nil)
@@ -289,10 +287,8 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
         messageScroll.layer?.borderWidth = 1
         messageScroll.layer?.cornerRadius = 4
         applyLayerColors()
-        placeholder.textColor = .theme(.textDisabled)
-        placeholder.font = .systemFont(ofSize: 13)
-        placeholder.translatesAutoresizingMaskIntoConstraints = false
-        messageScroll.addSubview(placeholder)
+        messageView.placeholderString = "Commit Message"
+        messageView.placeholderColor = .theme(.textDisabled)
 
         amendCheckbox.target = self
         amendCheckbox.action = #selector(amendClicked(_:))
@@ -352,6 +348,8 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
             treeScroll.trailingAnchor.constraint(equalTo: trailingAnchor),
             treeScroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 80),
             separator.topAnchor.constraint(equalTo: treeScroll.bottomAnchor),
+            // Без явной высоты NSBox-разделитель растягивается и сжимает дерево до минимума.
+            separator.heightAnchor.constraint(equalToConstant: 1),
             separator.leadingAnchor.constraint(equalTo: leadingAnchor),
             separator.trailingAnchor.constraint(equalTo: trailingAnchor),
             bottom.topAnchor.constraint(equalTo: separator.bottomAnchor),
@@ -362,8 +360,6 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
             emptyLabel.centerYAnchor.constraint(equalTo: treeScroll.centerYAnchor),
             emptyLabel.widthAnchor.constraint(lessThanOrEqualTo: treeScroll.widthAnchor, constant: -16),
             messageScroll.heightAnchor.constraint(equalToConstant: 110),
-            placeholder.leadingAnchor.constraint(equalTo: messageScroll.leadingAnchor, constant: 9),
-            placeholder.topAnchor.constraint(equalTo: messageScroll.topAnchor, constant: 6),
         ])
     }
 
@@ -436,6 +432,39 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
 @MainActor
 final class CommitMessageTextView: NSTextView {
     var onCommit: (() -> Void)?
+
+    /// Подсказка рисуется самим полем: начало и шрифт берутся из его метрик, поэтому она
+    /// стоит ровно там, где появится вводимый текст.
+    var placeholderString = "" { didSet { needsDisplay = true } }
+    var placeholderColor: NSColor = .placeholderTextColor { didSet { needsDisplay = true } }
+
+    /// Левый верхний угол первой строки (координаты вью): отступ контейнера + lineFragmentPadding.
+    var placeholderOrigin: NSPoint {
+        NSPoint(
+            x: textContainerOrigin.x + (textContainer?.lineFragmentPadding ?? 0),
+            y: textContainerOrigin.y
+        )
+    }
+
+    /// Те же шрифт и стиль абзаца, что у вводимого текста.
+    var placeholderAttributes: [NSAttributedString.Key: Any] {
+        var attributes = typingAttributes
+        attributes[.font] = font ?? .systemFont(ofSize: 13)
+        attributes[.foregroundColor] = placeholderColor
+        return attributes
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        guard string.isEmpty, !placeholderString.isEmpty, !hasMarkedText() else { return }
+        NSAttributedString(string: placeholderString, attributes: placeholderAttributes)
+            .draw(at: placeholderOrigin)
+    }
+
+    override func didChangeText() {
+        super.didChangeText()
+        needsDisplay = true
+    }
 
     override func keyDown(with event: NSEvent) {
         let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)

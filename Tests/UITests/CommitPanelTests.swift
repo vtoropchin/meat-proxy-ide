@@ -182,6 +182,25 @@ private final class NoLayoutStore: WindowLayoutStore {
         controller.close()
     }
 
+    /// Баг «дерево обрезано»: разделитель-NSBox без высоты забирал всё свободное место, дерево
+    /// сжималось до минимума. Дерево занимает свободную высоту, разделитель — 1 pt, ничего не перекрывается.
+    @Test func treeTakesFreeHeightAndNothingOverlapsIt() async {
+        let (_, panel, window) = await makePanel()
+        for height in [640.0, 900.0, 500.0] {
+            window.setContentSize(NSSize(width: 360, height: height))
+            panel.layoutSubtreeIfNeeded()
+            let tree = panel.descendants(of: NSScrollView.self).first { $0.documentView is ChangeOutlineView }!
+            let separator = panel.descendants(of: NSBox.self).first!
+            let bottom = panel.subviews.first { $0 is NSStackView && $0.frame.minY == 0 }!
+            // Рамка NSBox-разделителя чуть шире линии (отступы), но не растягивается.
+            #expect(separator.frame.height <= 6)
+            #expect(tree.frame.height >= height - 28 - bottom.frame.height - 6)
+            #expect(tree.frame.minY >= separator.frame.minY)
+            #expect(tree.frame.height >= 80)
+            #expect(tree.frame.maxY <= panel.bounds.maxY)
+        }
+    }
+
     /// Баг «⌘K открывает пустую панель»: правка есть только в буфере редактора, на диске её нет,
     /// поэтому git её не видит. ⌘K сохраняет несохранённые правки (как PhpStorm) — файл появляется в панели.
     @Test func commitCommandSavesUnsavedEditsSoTheFileAppearsInTheTree() async throws {
@@ -290,5 +309,23 @@ private final class NoLayoutStore: WindowLayoutStore {
 extension NSView {
     fileprivate func descendants<T: NSView>(of type: T.Type) -> [T] {
         subviews.flatMap { (($0 as? T).map { [$0] } ?? []) + $0.descendants(of: type) }
+    }
+}
+
+@MainActor
+@Suite struct CommitPlaceholderTests {
+    @Test func placeholderStartsWhereTypedTextStarts() throws {
+        let view = CommitMessageTextView(frame: NSRect(x: 0, y: 0, width: 300, height: 110))
+        view.font = .systemFont(ofSize: 13)
+        view.textContainerInset = NSSize(width: 4, height: 6)
+        view.string = "x"
+        let layout = try #require(view.layoutManager)
+        let container = try #require(view.textContainer)
+        layout.ensureLayout(for: container)
+        let glyphRect = layout.boundingRect(forGlyphRange: NSRange(location: 0, length: 1), in: container)
+        let origin = view.placeholderOrigin
+        #expect(origin.x == glyphRect.minX + view.textContainerOrigin.x)
+        #expect(origin.y == glyphRect.minY + view.textContainerOrigin.y)
+        #expect(view.placeholderAttributes[.font] as? NSFont == view.font)
     }
 }
