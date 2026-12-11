@@ -311,3 +311,21 @@ extension NSView {
         subviews.flatMap { (($0 as? T).map { [$0] } ?? []) + $0.descendants(of: type) }
     }
 }
+
+@MainActor
+@Suite struct CommitPlaceholderTests {
+    @Test func placeholderStartsWhereTypedTextStarts() throws {
+        let view = CommitMessageTextView(frame: NSRect(x: 0, y: 0, width: 300, height: 110))
+        view.font = .systemFont(ofSize: 13)
+        view.textContainerInset = NSSize(width: 4, height: 6)
+        view.string = "x"
+        let layout = try #require(view.layoutManager)
+        let container = try #require(view.textContainer)
+        layout.ensureLayout(for: container)
+        let glyphRect = layout.boundingRect(forGlyphRange: NSRange(location: 0, length: 1), in: container)
+        let origin = view.placeholderOrigin
+        #expect(origin.x == glyphRect.minX + view.textContainerOrigin.x)
+        #expect(origin.y == glyphRect.minY + view.textContainerOrigin.y)
+        #expect(view.placeholderAttributes[.font] as? NSFont == view.font)
+    }
+}
