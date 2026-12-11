@@ -65,10 +65,8 @@ struct TerminalTabStrip: View {
             Button(action: actions.new) {
                 Image(systemName: "plus")
                     .font(.system(size: 12))
-                    .frame(width: 22, height: 22)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.icon)
             .foregroundStyle(Color.theme(.textSecondary))
             .help("New Tab")
             .accessibilityLabel("New Terminal Tab")
@@ -100,10 +98,8 @@ private struct TerminalTabItem: View {
             Button(action: close) {
                 Image(systemName: "xmark")
                     .font(.system(size: 9, weight: .semibold))
-                    .frame(width: 14, height: 14)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.icon(.square(18)))
             .foregroundStyle(Color.theme(.textSecondary))
             .opacity(isSelected || isHovering ? 1 : 0)
             .help("Close Tab")

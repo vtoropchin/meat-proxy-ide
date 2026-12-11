@@ -15,7 +15,8 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
     private let messageView = CommitMessageTextView()
     private let messageScroll = NSScrollView()
     private let amendCheckbox = NSButton(checkboxWithTitle: "Amend", target: nil, action: nil)
-    private let historyButton = NSButton()
+    private let historyButton = HoverIconButton(
+        symbol: "clock.arrow.circlepath", title: "Commit Message History")
     private let commitButton = NSButton(title: "Commit", target: nil, action: nil)
     private let commitAndPushButton = NSButton(title: "Commit and Push…", target: nil, action: nil)
     private let progress = NSProgressIndicator()
@@ -293,13 +294,6 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
         amendCheckbox.target = self
         amendCheckbox.action = #selector(amendClicked(_:))
         amendCheckbox.toolTip = "Amend the last commit"
-        historyButton.image = NSImage(systemSymbolName: "clock.arrow.circlepath", accessibilityDescription: "Commit Message History")
-        historyButton.title = ""
-        historyButton.imagePosition = .imageOnly
-        historyButton.bezelStyle = .accessoryBarAction
-        historyButton.isBordered = false
-        historyButton.toolTip = "Commit Message History"
-        historyButton.setAccessibilityLabel("Commit Message History")
         historyButton.target = self
         historyButton.action = #selector(showHistory(_:))
         summaryLabel.font = .systemFont(ofSize: 11)
@@ -417,16 +411,11 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
         return super.performKeyEquivalent(with: event)
     }
 
-    private static func iconButton(_ symbol: String, help: String, target: AnyObject, action: Selector) -> NSButton {
-        let button = NSButton(
-            image: NSImage(systemSymbolName: symbol, accessibilityDescription: help) ?? NSImage(),
-            target: target, action: action)
-        button.bezelStyle = .accessoryBarAction
-        button.isBordered = false
+    private static func iconButton(_ symbol: String, help: String, target: AnyObject, action: Selector) -> HoverIconButton {
+        let button = HoverIconButton(symbol: symbol, title: help)
+        button.target = target
+        button.action = action
         button.contentTintColor = .theme(.textSecondary)
-        button.toolTip = help
-        button.setAccessibilityLabel(help)
-        button.widthAnchor.constraint(equalToConstant: 24).isActive = true
         return button
     }
 }

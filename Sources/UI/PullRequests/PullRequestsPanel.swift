@@ -153,7 +153,7 @@ struct PullRequestsView: View {
             } label: {
                 Image(systemName: "arrow.clockwise")
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.icon)
             .help("Refresh")
             .accessibilityLabel("Refresh")
             .disabled(model.isRefreshing)
@@ -412,9 +412,8 @@ struct PullRequestDetailsView: View {
                                 .lineLimit(1)
                                 .truncationMode(.head)
                         }
-                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.icon(.fitting(horizontal: 4, vertical: 2)))
                     .help("Show diff")
                 }
             }

@@ -53,8 +53,8 @@ public final class DiffViewerView: NSView {
     private let counterLabel = NSTextField(labelWithString: "")
     private let layoutSegments = NSSegmentedControl(
         labels: ["Side-by-side", "Unified"], trackingMode: .selectOne, target: nil, action: nil)
-    private let previousButton = NSButton()
-    private let nextButton = NSButton()
+    private let previousButton = HoverIconButton()
+    private let nextButton = HoverIconButton()
     private let messageLabel = NSTextField(labelWithString: "")
 
     private let leftScroll = NSScrollView()
@@ -243,11 +243,8 @@ public final class DiffViewerView: NSView {
 
     /// Кнопка без текста: подсказка «Название (сочетание)» и название для VoiceOver.
     /// F7 / ⇧F7 обрабатывает вьюер (`keyDown`), в keymap команд их нет.
-    private func configure(_ button: NSButton, symbol: String, title: String, shortcut: String, action: Selector) {
+    private func configure(_ button: HoverIconButton, symbol: String, title: String, shortcut: String, action: Selector) {
         button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
-        button.imagePosition = .imageOnly
-        button.isBordered = false
-        button.bezelStyle = .accessoryBarAction
         button.contentTintColor = .theme(.textSecondary)
         button.toolTip = "\(title) (\(shortcut))"
         button.setAccessibilityLabel(title)

@@ -131,9 +131,8 @@ struct EditorTabView: View {
             Button(action: close) {
                 Image(systemName: hasUnsavedChanges && !isHovered ? "circle.fill" : "xmark")
                     .font(.system(size: hasUnsavedChanges && !isHovered ? 6 : 9, weight: .semibold))
-                    .frame(width: 14, height: 14)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.icon(.square(18)))
             .foregroundStyle(Color.theme(.textSecondary))
             .help(ButtonTooltip.text("Close Tab", command: isSelected ? .closeTab : nil))
             .accessibilityLabel("Close Tab")
@@ -166,7 +165,7 @@ struct EditorMessageBar: View {
             Text(text).font(.system(size: 12)).foregroundStyle(Color.theme(.textPrimary)).lineLimit(2)
             Spacer(minLength: 8)
             if let dismiss {
-                Button(action: dismiss) { Image(systemName: "xmark") }.buttonStyle(.plain)
+                Button(action: dismiss) { Image(systemName: "xmark") }.buttonStyle(.icon)
                     .foregroundStyle(Color.theme(.textSecondary))
                     .help("Dismiss")
                     .accessibilityLabel("Dismiss")

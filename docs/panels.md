@@ -156,3 +156,11 @@ registry.setEditorArea { context in NSHostingView(rootView: EditorAreaView(conte
   флажок через `addToolTip(_:owner:userData:)`, а не одну на всю вью. Защита —
   `ButtonTooltipAudit` в `Tests/UITests/ButtonTooltipTests.swift`: добавьте вью новой панели в
   такой тест.
+- Кнопка-значок (без видимого названия, нажимается) подсвечивает фон под курсором: SwiftUI —
+  `.buttonStyle(.icon)` (`IconButtonStyle`; `.icon(.fitting(horizontal:vertical:))` для кнопки со
+  своим размером), AppKit — `HoverIconButton` вместо `NSButton`. Оба берут состояния и заливку из
+  `IconButtonState` (`Sources/UI/Controls`): под курсором ~9%, при нажатии ~18% системного цвета
+  текста, недоступная кнопка не подсвечивается, курсор остаётся стрелкой, анимации нет. Стандартный
+  размер — квадрат 22 pt. Не касается флажков, `NSSegmentedControl` и кнопок с текстом. Защита —
+  `ButtonTooltipAudit.hoverViolations` (`Tests/UITests/ButtonTooltipTests.swift`): каждая
+  кнопка-значок собранной панели — `HoverIconButton`; SwiftUI-кнопки аудит не видит, их проверяют на ревью.

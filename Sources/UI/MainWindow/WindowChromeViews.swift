@@ -20,9 +20,8 @@ struct PanelStripeButton: View {
                         RoundedRectangle(cornerRadius: 6).fill(Color.theme(.selectionBackground))
                     }
                 }
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.icon(.fitting(horizontal: 0, vertical: 0), cornerRadius: 6))
         .help(ButtonTooltip.toolWindow(descriptor))
         .accessibilityLabel(descriptor.title)
         .accessibilityAddTraits(showing ? .isSelected : [])
@@ -70,11 +69,9 @@ struct ZoneHeaderView: View {
             } label: {
                 Image(systemName: "minus")
                     .font(.system(size: 11, weight: .medium))
-                    .frame(width: 20, height: 20)
                     .foregroundStyle(Color.theme(.textSecondary))
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.icon)
             .help("Hide")
             .accessibilityLabel("Hide \(title)")
         }
