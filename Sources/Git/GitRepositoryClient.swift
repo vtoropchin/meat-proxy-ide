@@ -6,10 +6,16 @@ public struct GitRepositoryClient: GitClient {
     public let root: RepositoryRoot
     let executor: GitExecutor
 
-    public init(root: RepositoryRoot, executableURL: URL = GitCLI.defaultExecutableURL, environment: GitEnvironment) {
+    /// `credentials` — запасной источник логина/токена для https-remote (`GIT_ASKPASS`,
+    /// см. `GitAskPass`); `nil` — только окружение пользователя.
+    public init(
+        root: RepositoryRoot, executableURL: URL = GitCLI.defaultExecutableURL, environment: GitEnvironment,
+        credentials: (any RemoteCredentialProviding)? = nil
+    ) {
         self.root = root
         self.executor = GitExecutor(
-            executableURL: executableURL, directory: URL(fileURLWithPath: root.path), environment: environment)
+            executableURL: executableURL, directory: URL(fileURLWithPath: root.path), environment: environment,
+            credentials: credentials)
     }
 
     // MARK: RepositoryStatusReading
@@ -166,7 +172,7 @@ public struct GitRepositoryClient: GitClient {
         } else {
             arguments.append("--all")
         }
-        try await executor.run(arguments)
+        try await executor.runNetwork(arguments, remoteURLs: await credentialURLs(remote: options.remote))
     }
 
     public func pull(_ options: PullOptions) async throws {
@@ -183,7 +189,7 @@ public struct GitRepositoryClient: GitClient {
         } else if options.branch != nil {
             throw GitError(kind: .commandFailed, arguments: arguments, message: "pull: branch requires remote")
         }
-        try await executor.run(arguments)
+        try await executor.runNetwork(arguments, remoteURLs: await credentialURLs(remote: options.remote))
     }
 
     public func push(_ options: PushOptions) async throws {
@@ -197,7 +203,7 @@ public struct GitRepositoryClient: GitClient {
         } else if options.refspec != nil {
             throw GitError(kind: .commandFailed, arguments: arguments, message: "push: refspec requires remote")
         }
-        try await executor.run(arguments)
+        try await executor.runNetwork(arguments, remoteURLs: await credentialURLs(remote: options.remote))
     }
 
     // MARK: BranchOperating
@@ -275,6 +281,17 @@ public struct GitRepositoryClient: GitClient {
 
     // MARK: Внутреннее
 
+    /// Адреса, для которых сетевой команде нужны учётные данные: fetch- и push-адрес
+    /// названного remote (имя не найдено — это сам адрес), без имени — все remote
+    /// (pull/fetch --all). Без источника учётных данных — пусто, `remote -v` не читается.
+    func credentialURLs(remote: String?) async -> [String] {
+        guard executor.credentials != nil else { return [] }
+        let remotes = (try? await remotes()) ?? []
+        guard let remote else { return remotes.flatMap { [$0.fetchURL, $0.pushURL] } }
+        if let match = remotes.first(where: { $0.name == remote }) { return [match.fetchURL, match.pushURL] }
+        return [remote]
+    }
+
     func hasHead() async throws -> Bool {
         let output = try await executor.run(["rev-parse", "--verify", "-q", "HEAD"], acceptedExitCodes: [0, 1])
         return output.exitCode == 0
@@ -286,6 +303,8 @@ struct GitExecutor: Sendable {
     let executableURL: URL
     let directory: URL
     let environment: GitEnvironment
+    /// Запасной источник учётных данных сетевых команд по https (`runNetwork`).
+    var credentials: (any RemoteCredentialProviding)? = nil
     let runner = ProcessRunner()
 
     /// Флаги перед подкомандой: пути без экранирования и без шаблонов pathspec.
@@ -320,5 +339,17 @@ struct GitExecutor: Sendable {
                 stderr: output.stderr.utf8String)
         }
         return output
+    }
+
+    /// Сетевая команда (push, fetch, pull, clone, ls-remote): при наличии учётных данных для
+    /// https-адресов `remoteURLs` git получает `GIT_ASKPASS` (`GitAskPass`); временный скрипт
+    /// удаляется после завершения процесса.
+    @discardableResult
+    func runNetwork(_ arguments: [String], remoteURLs: [String]) async throws -> ProcessOutput {
+        guard let credentials,
+            let askPass = try await GitAskPass.prepare(remoteURLs: remoteURLs, provider: credentials)
+        else { return try await run(arguments) }
+        defer { askPass.remove() }
+        return try await run(arguments, environmentOverrides: askPass.environment)
     }
 }
