@@ -352,6 +352,8 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
             treeScroll.trailingAnchor.constraint(equalTo: trailingAnchor),
             treeScroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 80),
             separator.topAnchor.constraint(equalTo: treeScroll.bottomAnchor),
+            // Без явной высоты NSBox-разделитель растягивается и сжимает дерево до минимума.
+            separator.heightAnchor.constraint(equalToConstant: 1),
             separator.leadingAnchor.constraint(equalTo: leadingAnchor),
             separator.trailingAnchor.constraint(equalTo: trailingAnchor),
             bottom.topAnchor.constraint(equalTo: separator.bottomAnchor),
