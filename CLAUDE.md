@@ -28,6 +28,7 @@
 Тесты: `Tests/CoreTests`, `Tests/GitTests`, `Tests/HostingTests`, `Tests/UITests`, `Tests/FileSystemTests`,
 `Tests/SyntaxTests`. Info.plist бандла — `Support/Info.plist`
 (единственный источник имени и версии).
+Иконка: исходник `Support/AppIcon.svg`, сборка `make icon` (`scripts/make-icon.sh`, AppKit + iconutil) → `Support/AppIcon.icns` (коммитится).
 
 Как добавить панель, зоны и раскладку окна — `docs/panels.md`; команды, меню и keymap —
 `docs/commands.md` (все сочетания регистрируются в реестре команд, а не отдельными пунктами меню);

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  MeatProxyIDE app icon, sketch 1 "Shards".
+  Canvas 1024x1024, macOS icon grid: body 824x824 at offset 100, corner radius 185.4.
+  Shards and monogram are drawn in sketch coordinates (viewBox 0..100, body 4..96)
+  and mapped onto the body by the group transform: scale 824/92, offset 100 - 4*824/92.
+  "MP" is Helvetica Neue Bold 30 at x=16, baseline y=76, converted to outlines.
+  Rasterized to Support/AppIcon.icns by scripts/make-icon.sh.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <clipPath id="body">
+      <rect x="100" y="100" width="824" height="824" rx="185.4" ry="185.4"/>
+    </clipPath>
+    <linearGradient id="shardPink" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#FF2E63"/>
+      <stop offset="1" stop-color="#7B2FF7"/>
+    </linearGradient>
+    <linearGradient id="shardAmber" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFB020"/>
+      <stop offset="1" stop-color="#FF2E63"/>
+    </linearGradient>
+    <linearGradient id="shardCyan" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#21D4FD"/>
+      <stop offset="1" stop-color="#7B2FF7"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.10"/>
+      <stop offset="0.45" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#body)">
+    <rect x="100" y="100" width="824" height="824" fill="#18181C"/>
+    <g transform="matrix(8.9565217 0 0 8.9565217 64.173913 64.173913)">
+      <polygon points="40,10 92,14 70,52" fill="url(#shardPink)"/>
+      <polygon points="58,8 96,8 96,46" fill="url(#shardAmber)"/>
+      <polygon points="70,40 96,30 92,72" fill="url(#shardCyan)"/>
+      <path fill="#FFFFFF" d="M18.070 54.580L18.070 76.000L22.480 76.000L22.480 60.970L22.540 60.970L27.790 76.000L31.420 76.000L36.670 60.820L36.730 60.820L36.730 76.000L41.140 76.000L41.140 54.580L34.510 54.580L29.770 69.310L29.710 69.310L24.700 54.580ZM49.990 64.660L49.990 58.240L53.650 58.240Q54.460 58.240 55.210 58.360Q55.960 58.480 56.530 58.825Q57.100 59.170 57.445 59.800Q57.790 60.430 57.790 61.450Q57.790 62.470 57.445 63.100Q57.100 63.730 56.530 64.075Q55.960 64.420 55.210 64.540Q54.460 64.660 53.650 64.660ZM45.280 54.580L45.280 76.000L49.990 76.000L49.990 68.320L54.940 68.320Q56.950 68.320 58.360 67.735Q59.770 67.150 60.655 66.190Q61.540 65.230 61.945 63.985Q62.350 62.740 62.350 61.450Q62.350 60.130 61.945 58.900Q61.540 57.670 60.655 56.710Q59.770 55.750 58.360 55.165Q56.950 54.580 54.940 54.580Z"/>
+      <rect x="17" y="82" width="22" height="4" fill="#FFFFFF"/>
+    </g>
+    <rect x="100" y="100" width="824" height="824" fill="url(#gloss)"/>
+    <rect x="102" y="102" width="820" height="820" rx="183.4" ry="183.4" fill="none" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="4"/>
+  </g>
+</svg>
