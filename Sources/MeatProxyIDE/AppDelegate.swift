@@ -16,7 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     static let confirmQuitKey = "app.confirmQuit"
     private let hosting: HostingComposition = {
         let environment = GitEnvironment.loginShell()
-        return HostingComposition(git: GitCLI(environment: environment), environment: environment)
+        return HostingComposition(environment: environment)
     }()
     private lazy var pullRequests = PullRequestComposition(hosting: hosting)
     /// Смоук-замер бюджета (только при `MEATPROXY_SMOKE_PROJECT`, см. `BudgetSmoke`).

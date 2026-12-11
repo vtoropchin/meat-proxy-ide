@@ -44,8 +44,8 @@ enum AppCommands {
     }
 
     private static func register(into registry: inout CommandRegistry, _ dependencies: Dependencies) {
-        // Хостинги (Git → Hosting Accounts…):
-        registry.register(dependencies.hosting.accountsCommand)
+        // Хостинги (Git → Remotes…):
+        registry.register(dependencies.hosting.remotesCommand)
 
         // Терминал (⌥F12 уже переключает панель Terminal):
         registry.register(TerminalComposition.toggleCommand)

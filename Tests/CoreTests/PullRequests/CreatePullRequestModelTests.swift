@@ -310,7 +310,7 @@ private let connection = HostingConnection(
         model = await makeModel(connected: false)
         await model.load()
         guard case .unavailable(let reason) = model.phase else { Issue.record("no connection: \(model.phase)"); return }
-        #expect(reason.contains("Hosting Accounts"))
+        #expect(reason.contains("Git → Remotes…"))
     }
 
     @Test func upstreamRemoteIsPreferred() async {

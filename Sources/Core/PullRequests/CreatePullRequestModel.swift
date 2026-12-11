@@ -115,7 +115,7 @@ public final class CreatePullRequestModel {
         self.remote = remote
         guard let connection = await connect(remote) else {
             phase = .unavailable(
-                "Remote \(remote.name) is not connected to GitHub or GitLab. Check Git → Hosting Accounts…")
+                "Remote \(remote.name) is not connected to GitHub or GitLab. Check Git → Remotes…")
             return
         }
         self.connection = connection
@@ -236,7 +236,7 @@ public final class CreatePullRequestModel {
         case .networkUnavailable:
             return "The server is unreachable\(details)"
         case .untrustedCertificate:
-            return "The server certificate is not trusted. Pin it in Git → Hosting Accounts…"
+            return "The server certificate is not trusted. Pin it in Git → Remotes…"
         case .unexpectedResponse:
             return "Unexpected response from the server\(details)"
         }

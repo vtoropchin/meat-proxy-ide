@@ -2,29 +2,61 @@ import AppKit
 import Core
 import SwiftUI
 
-/// Окно «Hosting Accounts»: под каким аккаунтом репозиторий подключён к каждому хостингу.
+/// Окно «Remotes»: remote репозитория окна проекта, их хостинг и под каким аккаунтом они подключены.
+/// Закрывается вместе с окном проекта.
 @MainActor
-public final class HostingAccountsWindowController: NSWindowController {
+public final class HostingAccountsWindowController: NSWindowController, NSWindowDelegate {
     public let model: HostingAccountsModel
+    private let onClose: () -> Void
+    private var projectWindowObserver: (any NSObjectProtocol)?
 
-    public init(model: HostingAccountsModel) {
+    /// - Parameters:
+    ///   - projectWindow: окно проекта; при его закрытии закрывается и это окно.
+    ///   - onClose: окно закрыто (владелец забывает контроллер).
+    public init(model: HostingAccountsModel, projectWindow: NSWindow? = nil, onClose: @escaping () -> Void = {}) {
         self.model = model
+        self.onClose = onClose
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 640, height: 320),
             styleMask: [.titled, .closable, .resizable, .miniaturizable],
             backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.title = "Hosting Accounts — \(model.title)"
+        window.title = Self.title(for: model)
         window.backgroundColor = .theme(.windowBackground)
         window.contentView = NSHostingView(rootView: HostingAccountsView(model: model))
         window.center()
         super.init(window: window)
+        window.delegate = self
+        if let projectWindow {
+            projectWindowObserver = NotificationCenter.default.addObserver(
+                forName: NSWindow.willCloseNotification, object: projectWindow, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.close() }
+            }
+        }
         Task { await model.reload() }
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) is not supported")
+    }
+
+    /// «Remotes — <проект>».
+    public static func title(for model: HostingAccountsModel) -> String {
+        "Remotes — \(model.title)"
+    }
+
+    /// Показать окно поверх остальных.
+    public func present() {
+        showWindow(nil)
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    public func windowWillClose(_ notification: Notification) {
+        if let projectWindowObserver { NotificationCenter.default.removeObserver(projectWindowObserver) }
+        projectWindowObserver = nil
+        onClose()
     }
 }
 
@@ -65,6 +97,8 @@ struct HostingAccountRowView: View {
     let row: HostingAccountRow
     let model: HostingAccountsModel
     @State private var token = ""
+    /// Поле PAT открыто кнопкой «Set Token…».
+    @State private var isEnteringToken = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -79,6 +113,11 @@ struct HostingAccountRowView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+        .onChange(of: row.action) {
+            // Недописанный токен не переживает смену состояния строки.
+            token = ""
+            isEnteringToken = false
+        }
     }
 
     @ViewBuilder private var actionView: some View {
@@ -86,15 +125,21 @@ struct HostingAccountRowView: View {
         case .none:
             EmptyView()
         case .enterToken(let target):
-            HStack {
-                SecureField("Personal access token for \(target.host)", text: $token)
-                    .noFocusRing()
-                Button("Save to Keychain") {
-                    let value = token
-                    token = ""
-                    Task { await model.saveToken(value, for: target) }
+            if isEnteringToken {
+                HStack {
+                    SecureField("Personal access token for \(target.host)", text: $token)
+                        .noFocusRing()
+                        .onSubmit(saveToken(for: target))
+                    Button("Save to Keychain", action: saveToken(for: target))
+                        .disabled(token.isEmpty || model.isLoading)
+                    Button("Cancel") {
+                        token = ""
+                        isEnteringToken = false
+                    }
                 }
-                .disabled(token.isEmpty || model.isLoading)
+            } else {
+                Button("Set Token…") { isEnteringToken = true }
+                    .disabled(model.isLoading)
             }
         case .chooseKind(let host):
             HStack {
@@ -111,6 +156,17 @@ struct HostingAccountRowView: View {
                 }
                 .disabled(model.isLoading)
             }
+        }
+    }
+
+    /// Токен уходит в Keychain и стирается из поля; значение нигде не показывается.
+    private func saveToken(for target: HostingTarget) -> () -> Void {
+        {
+            guard !token.isEmpty else { return }
+            let value = token
+            token = ""
+            isEnteringToken = false
+            Task { await model.saveToken(value, for: target) }
         }
     }
 

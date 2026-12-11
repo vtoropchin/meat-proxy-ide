@@ -1,7 +1,7 @@
 import Core
 import Observation
 
-/// Строка окна аккаунтов: remote, хостинг и под кем подключено.
+/// Строка окна Remotes: remote, хостинг и под кем подключено.
 public struct HostingAccountRow: Equatable, Identifiable, Sendable {
     public enum Tone: Equatable, Sendable {
         case connected, warning, error, neutral
@@ -47,7 +47,7 @@ public enum HostingAccountsPresenter {
             return row("Unknown · \(host)", "Hosting not recognized: choose GitHub or GitLab", .warning, .chooseKind(host: host))
         case .noCredentials(let target):
             let cli = target.kind == .github ? "gh auth login" : "glab auth login"
-            return row(hosting(target), "Not connected: run \(cli) or enter a token", .warning, .enterToken(target))
+            return row(hosting(target), "Not connected: run \(cli) or set a token", .warning, .enterToken(target))
         case .connected(let target, let account, let source):
             let name = account.displayName.map { " (\($0))" } ?? ""
             return row(hosting(target), "@\(account.username)\(name) · via \(source.displayName)", .connected, .none)
@@ -105,7 +105,7 @@ public enum HostingAccountsPresenter {
     }
 }
 
-/// Модель окна аккаунтов хостингов одного репозитория.
+/// Модель окна Remotes одного репозитория: хостинги remote и подключение к ним.
 @MainActor
 @Observable
 public final class HostingAccountsModel {
