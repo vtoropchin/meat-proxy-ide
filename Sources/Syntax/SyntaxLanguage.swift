@@ -1,6 +1,8 @@
 import Core
 import SwiftTreeSitter
+import TreeSitterBash
 import TreeSitterCSS
+import TreeSitterDotenv
 import TreeSitterGo
 import TreeSitterHTML
 import TreeSitterJavaScript
@@ -17,31 +19,79 @@ import TreeSitterYAML
 
 /// Язык файла для подсветки: грамматика tree-sitter и её запрос подсветки.
 enum SyntaxLanguage: CaseIterable, Sendable {
-    case php, typescript, tsx, javascript, html, css, rust, go, python, swift, sql, yaml, markdown
+    case php, typescript, tsx, javascript, html, css, rust, go, python, swift, sql, yaml, markdown, bash, dotenv
     /// Внутристрочная разметка Markdown (выделение, ссылки, код): разбирается внутри `inline`
     /// узлов блочной грамматики, сама по расширению файла не выбирается.
     case markdownInline
 
-    /// Язык по имени файла; `nil` — подсветки нет.
-    init?(path: RepoPath) {
+    /// Язык по имени файла, а для файла без известного расширения — по shebang первой строки
+    /// `text`; `nil` — подсветки нет.
+    init?(path: RepoPath, text: String = "") {
         let name = path.rawValue.split(separator: "/").last.map(String.init) ?? path.rawValue
-        guard let dot = name.lastIndex(of: "."), dot != name.startIndex else { return nil }
-        switch name[name.index(after: dot)...].lowercased() {
-        case "php", "phtml", "php3", "php4", "php5", "phpt": self = .php
-        case "ts", "mts", "cts": self = .typescript
-        case "tsx": self = .tsx
-        case "js", "mjs", "cjs", "jsx": self = .javascript
-        case "html", "htm", "xhtml": self = .html
-        case "css": self = .css
-        case "rs": self = .rust
-        case "go": self = .go
-        case "py", "pyi", "pyw": self = .python
-        case "swift": self = .swift
-        case "sql": self = .sql
-        case "yml", "yaml": self = .yaml
-        case "md", "markdown", "mdown", "mkd": self = .markdown
-        default: return nil
+        if let language = Self.language(byName: name) {
+            self = language
+        } else if Self.hasShellShebang(text) {
+            self = .bash
+        } else {
+            return nil
         }
+    }
+
+    private static func language(byName name: String) -> SyntaxLanguage? {
+        if let dot = name.lastIndex(of: "."), dot != name.startIndex,
+            let language = language(byExtension: name[name.index(after: dot)...].lowercased())
+        {
+            return language
+        }
+        let lower = name.lowercased()
+        // `.env`, `.env.local`, `.env.example`…; `.envrc` — уже скрипт direnv, не dotenv.
+        if lower == ".env" || lower.hasPrefix(".env.") { return .dotenv }
+        return shellDotfiles.contains(lower) ? .bash : nil
+    }
+
+    private static func language(byExtension ext: String) -> SyntaxLanguage? {
+        switch ext {
+        case "php", "phtml", "php3", "php4", "php5", "phpt": .php
+        case "ts", "mts", "cts": .typescript
+        case "tsx": .tsx
+        case "js", "mjs", "cjs", "jsx": .javascript
+        case "html", "htm", "xhtml": .html
+        case "css": .css
+        case "rs": .rust
+        case "go": .go
+        case "py", "pyi", "pyw": .python
+        case "swift": .swift
+        case "sql": .sql
+        case "yml", "yaml": .yaml
+        case "md", "markdown", "mdown", "mkd": .markdown
+        case "sh", "bash", "zsh": .bash
+        case "env": .dotenv
+        default: nil
+        }
+    }
+
+    /// Файлы настройки оболочек без расширения.
+    private static let shellDotfiles: Set<String> = [
+        ".bashrc", ".bash_profile", ".bash_login", ".bash_logout", ".bash_aliases",
+        ".zshrc", ".zshenv", ".zprofile", ".zlogin", ".zlogout", ".profile",
+    ]
+
+    private static let shellInterpreters: Set<String> = ["sh", "bash", "zsh", "dash", "ash", "ksh"]
+
+    /// Первая строка — `#!` интерпретатора оболочки (`/bin/sh`, `/usr/bin/env bash`, `env -S zsh -e`).
+    private static func hasShellShebang(_ text: String) -> Bool {
+        let head = String(decoding: text.utf8.prefix(200), as: UTF8.self)
+        guard head.hasPrefix("#!") else { return false }
+        let line = head.dropFirst(2).prefix { $0 != "\n" && $0 != "\r" }
+        let words = line.split(whereSeparator: { $0 == " " || $0 == "\t" })
+        guard let first = words.first else { return false }
+        var program = first.split(separator: "/").last.map(String.init) ?? String(first)
+        if program == "env" {
+            // Опции и присваивания `env` пропускаем: `env -S bash -eu`, `env FOO=1 bash`.
+            let target = words.dropFirst().first { !$0.hasPrefix("-") && !$0.contains("=") }
+            program = target.flatMap { $0.split(separator: "/").last.map(String.init) } ?? ""
+        }
+        return shellInterpreters.contains(program)
     }
 
     /// Указатель на грамматику (C API tree-sitter).
@@ -60,6 +110,8 @@ enum SyntaxLanguage: CaseIterable, Sendable {
         case .sql: tree_sitter_sql()
         case .yaml: tree_sitter_yaml()
         case .markdown: tree_sitter_markdown()
+        case .bash: tree_sitter_bash()
+        case .dotenv: tree_sitter_dotenv()
         case .markdownInline: tree_sitter_markdown_inline()
         }
     }
@@ -79,6 +131,8 @@ enum SyntaxLanguage: CaseIterable, Sendable {
         case .sql: HighlightQueries.sql
         case .yaml: HighlightQueries.yaml
         case .markdown: HighlightQueries.markdown
+        case .bash: HighlightQueries.bash
+        case .dotenv: HighlightQueries.dotenv
         case .markdownInline: HighlightQueries.markdownInline
         }
     }

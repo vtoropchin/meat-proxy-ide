@@ -144,6 +144,45 @@ import Testing
         #expect(SyntaxLanguage(path: "README.md") == .markdown)
     }
 
+    @Test func dotenvByName() {
+        #expect(SyntaxLanguage(path: ".env") == .dotenv)
+        #expect(SyntaxLanguage(path: ".env.local") == .dotenv)
+        #expect(SyntaxLanguage(path: "app/.env.example") == .dotenv)
+        #expect(SyntaxLanguage(path: ".env.production.local") == .dotenv)
+        #expect(SyntaxLanguage(path: "prod.env") == .dotenv)
+        #expect(SyntaxLanguage(path: "x/.ENV") == .dotenv)
+        #expect(SyntaxLanguage(path: ".envrc") == nil)
+        #expect(SyntaxLanguage(path: "environment.txt") == nil)
+        #expect(SyntaxLanguage(path: "dir.env/file") == nil)
+    }
+
+    @Test func shellByExtensionAndName() {
+        #expect(SyntaxLanguage(path: "run.sh") == .bash)
+        #expect(SyntaxLanguage(path: "scripts/build.BASH") == .bash)
+        #expect(SyntaxLanguage(path: "init.zsh") == .bash)
+        #expect(SyntaxLanguage(path: ".bashrc") == .bash)
+        #expect(SyntaxLanguage(path: "~/.zshrc") == .bash)
+        #expect(SyntaxLanguage(path: ".bash_profile") == .bash)
+        #expect(SyntaxLanguage(path: ".zshenv") == .bash)
+        #expect(SyntaxLanguage(path: ".profile") == .bash)
+    }
+
+    @Test func shellByShebangOnlyWithoutKnownExtension() {
+        #expect(SyntaxLanguage(path: "bin/deploy", text: "#!/bin/sh\necho hi\n") == .bash)
+        #expect(SyntaxLanguage(path: "deploy", text: "#!/bin/bash -e\n") == .bash)
+        #expect(SyntaxLanguage(path: "deploy", text: "#!/usr/bin/env bash\n") == .bash)
+        #expect(SyntaxLanguage(path: "deploy", text: "#!/usr/bin/env -S bash -eu\n") == .bash)
+        #expect(SyntaxLanguage(path: "deploy", text: "#! /usr/bin/zsh\n") == .bash)
+        #expect(SyntaxLanguage(path: "deploy", text: "#!/usr/bin/env zsh") == .bash)
+        #expect(SyntaxLanguage(path: "deploy.run", text: "#!/bin/sh\n") == .bash)
+        #expect(SyntaxLanguage(path: "deploy", text: "#!/usr/bin/env python3\n") == nil)
+        #expect(SyntaxLanguage(path: "deploy", text: "#!/bin/shell-x\n") == nil)
+        #expect(SyntaxLanguage(path: "deploy", text: "echo\n#!/bin/sh\n") == nil)
+        #expect(SyntaxLanguage(path: "deploy", text: "") == nil)
+        // Известное расширение сильнее shebang.
+        #expect(SyntaxLanguage(path: "x.py", text: "#!/bin/sh\n") == .python)
+    }
+
     @Test func unknownOrHiddenFilesHaveNoLanguage() {
         #expect(SyntaxLanguage(path: "Makefile") == nil)
         #expect(SyntaxLanguage(path: ".gitignore") == nil)

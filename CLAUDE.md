@@ -309,8 +309,12 @@ make clean      # удалить .build и build
 (`TreeSitterHighlighter`), подключение — `AppDelegate` (Main).
 
 - Зависимости tree-sitter (`swift-tree-sitter`, `tree-sitter` и грамматики PHP, TS/JS, HTML, CSS,
-  Rust, Go, Python, Swift, SQL, YAML, Markdown) — осознанное решение задачи подсветки; версии
-  закреплены в `Package.swift`, используются только в `Syntax`.
+  Rust, Go, Python, Swift, SQL, YAML, Markdown, Bash) — осознанное решение задачи подсветки; версии
+  закреплены в `Package.swift`, используются только в `Syntax`. Грамматика dotenv вендорится в цель
+  `TreeSitterDotenv` (`Sources/TreeSitterDotenv`, только `Syntax`): манифест upstream не подключает внешний сканер.
+- Язык по имени и тексту: `SyntaxLanguage(path:text:)` — расширение (`sh`/`bash`/`zsh` → Bash, `env` → dotenv),
+  `.env` и `.env.*` (dotenv), dotfiles оболочек (`.bashrc`, `.zshrc`, `.profile`…), иначе shebang первой строки
+  (sh, bash, zsh, dash, ash, ksh; `env bash`). Уточнения запросов грамматик — `scripts/syntax-queries/`.
 - Main создаёт два экземпляра со своими очередями: для редактора (`EditorSession(files:baseline:highlighter:)`,
   кэш деревьев в пределах `syntaxCacheBudget`) и для диффа (`DiffViewerController.defaultHighlighter`,
   без кэша — `cacheLimit: 0`). Без подсветчика текст показывается одним цветом.
