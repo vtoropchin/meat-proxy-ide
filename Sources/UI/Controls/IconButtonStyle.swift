@@ -34,6 +34,7 @@ private struct IconButtonBody: View {
 
     var body: some View {
         sized(configuration.label)
+            .opacity(state.contentOpacity)
             .contentShape(Rectangle())
             .overlay {
                 RoundedRectangle(cornerRadius: cornerRadius)

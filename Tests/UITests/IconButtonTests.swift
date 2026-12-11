@@ -34,6 +34,16 @@ import Testing
         #expect(state.fillOpacity == 0)
     }
 
+    @Test func onlyDisabledDimsContent() {
+        #expect(IconButtonState.disabled.contentOpacity == IconButtonMetrics.disabledContentOpacity)
+        #expect(IconButtonState.disabled.contentOpacity < 1)
+        for state in IconButtonState.allCases where state != .disabled {
+            #expect(state.contentOpacity == 1, "\(state)")
+        }
+        let state = IconButtonState.resolve(isEnabled: false, isHovering: true, isPressed: true)
+        #expect(state.contentOpacity < 1)
+    }
+
     @Test func fillColorFollowsOpacity() {
         for state in IconButtonState.allCases {
             let color = NSColor.iconButtonFill(state).usingColorSpace(.sRGB)
