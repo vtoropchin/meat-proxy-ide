@@ -11,7 +11,7 @@ enum EditorDialogs {
         alert.informativeText = "[Line] [:column]"
         alert.addButton(withTitle: "OK")
         alert.addButton(withTitle: "Cancel")
-        let field = NSTextField(string: current)
+        let field = NSTextField(string: current).disableFocusRing()
         field.frame = NSRect(x: 0, y: 0, width: 220, height: 24)
         alert.accessoryView = field
         alert.window.initialFirstResponder = field

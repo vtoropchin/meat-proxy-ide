@@ -115,6 +115,12 @@ private final class NoLayoutStore: WindowLayoutStore {
         (0..<outline.numberOfRows).compactMap { (outline.item(atRow: $0) as? ChangeTreeItem)?.node.title }
     }
 
+    @Test func messageFieldHasNoFocusRing() async {
+        let (_, panel, _) = await makePanel()
+        #expect(!panel.descendants(of: CommitMessageTextView.self).isEmpty)
+        #expect(panel.inputViewsWithFocusRing().isEmpty)
+    }
+
     @Test func showsExpandedTreeWithDefaultSelection() async {
         let (_, panel, _) = await makePanel()
         let outline = outline(panel)

@@ -88,8 +88,9 @@ struct CreatePullRequestView: View {
                     if let remote = model.remote { Text("on \(remote.name)").foregroundStyle(Color.theme(.textSecondary)) }
                 }
                 .foregroundStyle(Color.theme(.textPrimary))
-                TextField("Title", text: $model.title).textFieldStyle(.roundedBorder)
+                TextField("Title", text: $model.title).textFieldStyle(.roundedBorder).noFocusRing()
                 TextEditor(text: $model.body)
+                    .noFocusRing()
                     .font(.body)
                     .frame(minHeight: 140)
                     .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.theme(.separator)))

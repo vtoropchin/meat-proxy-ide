@@ -88,6 +88,7 @@ struct HostingAccountRowView: View {
         case .enterToken(let target):
             HStack {
                 SecureField("Personal access token for \(target.host)", text: $token)
+                    .noFocusRing()
                 Button("Save to Keychain") {
                     let value = token
                     token = ""

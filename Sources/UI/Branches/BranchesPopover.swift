@@ -90,6 +90,7 @@ struct BranchesPopover: View {
         return VStack(alignment: .leading, spacing: 6) {
             TextField("Search branches", text: $model.filter)
                 .textFieldStyle(.roundedBorder)
+                .noFocusRing()
                 .focused($searchFocused)
                 .onKeyPress(.upArrow) { move(by: -1) }
                 .onKeyPress(.downArrow) { move(by: 1) }
@@ -282,6 +283,7 @@ struct BranchNameForm: View {
             Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.middle)
             TextField("Branch name", text: $name)
                 .textFieldStyle(.roundedBorder)
+                .noFocusRing()
                 .onSubmit { if issue == nil { confirm(name, checkout) } }
             if let issue, !name.isEmpty {
                 Text(issue).font(.system(size: 11)).foregroundStyle(Color.theme(.statusError))

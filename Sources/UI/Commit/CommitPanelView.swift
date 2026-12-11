@@ -265,6 +265,8 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
         emptyLabel.isHidden = true
 
         messageView.delegate = self
+        messageView.disableFocusRing()
+        messageScroll.disableFocusRing()
         messageView.isRichText = false
         messageView.allowsUndo = true
         messageView.font = .systemFont(ofSize: 13)

@@ -66,6 +66,7 @@ struct FindInFilesView: View {
             Text("File mask:").font(.system(size: 11)).foregroundStyle(Color.theme(.textSecondary))
             TextField("*.swift, !*Tests*", text: $maskText)
                 .textFieldStyle(.roundedBorder)
+                .noFocusRing()
                 .controlSize(.small)
                 .font(.system(size: 11))
                 .frame(width: 150)
@@ -254,7 +255,7 @@ struct FindQueryField: NSViewRepresentable {
     let onSubmit: () -> Void
 
     func makeNSView(context: Context) -> NSSearchField {
-        let field = NSSearchField()
+        let field = NSSearchField().disableFocusRing()
         field.identifier = Self.identifier
         field.placeholderString = "Text to find"
         field.controlSize = .small
