@@ -19,6 +19,8 @@ final class ChangeTreeItem: NSObject {
 @MainActor
 final class ChangeTreeCellView: NSTableCellView {
     static let identifier = NSUserInterfaceItemIdentifier("ChangeTreeCell")
+    /// Подсказка и название для VoiceOver у флажка без текста (как у пункта контекстного меню).
+    static let checkboxToolTip = "Include in Commit"
 
     let checkbox = NSButton(checkboxWithTitle: "", target: nil, action: nil)
     let icon = NSImageView()
@@ -32,7 +34,8 @@ final class ChangeTreeCellView: NSTableCellView {
         checkbox.allowsMixedState = true
         checkbox.target = self
         checkbox.action = #selector(toggled(_:))
-        checkbox.setAccessibilityLabel("Include in commit")
+        checkbox.toolTip = Self.checkboxToolTip
+        checkbox.setAccessibilityLabel(Self.checkboxToolTip)
         icon.imageScaling = .scaleProportionallyDown
         title.lineBreakMode = .byTruncatingMiddle
         title.font = .systemFont(ofSize: 13)

@@ -125,6 +125,24 @@ private final class NoLayoutStore: WindowLayoutStore {
         #expect(states == [.on, .on, .on, .on, .off, .off])
     }
 
+    /// Кнопки панели без названия (значки, флажки строк дерева) — с подсказкой и названием для VoiceOver.
+    @Test func textlessButtonsHaveTooltipsAndLabels() async {
+        let (_, panel, _) = await makePanel()
+        let outline = outline(panel)
+        // Строки создаются лениво: материализуем все, чтобы флажки попали в иерархию.
+        for row in 0..<outline.numberOfRows { _ = outline.view(atColumn: 0, row: row, makeIfNecessary: true) }
+        let buttons = ButtonTooltipAudit.textlessButtons(in: panel)
+        #expect(buttons.count >= 5 + 1 + outline.numberOfRows)
+        #expect(ButtonTooltipAudit.violations(in: panel) == [])
+        let toolbar = buttons.compactMap(\.toolTip).filter { !$0.contains("Include") }
+        #expect(toolbar == [
+            "Refresh", "Rollback… (⌥⌘Z)", "Show Diff (⌘D)", "Expand All", "Collapse All", "Commit Message History",
+        ])
+        let cell = outline.view(atColumn: 0, row: 2, makeIfNecessary: true) as! ChangeTreeCellView
+        #expect(cell.checkbox.toolTip == "Include in Commit")
+        #expect(cell.checkbox.accessibilityLabel() == "Include in Commit")
+    }
+
     @Test func checkboxAndSpaceToggleInclusion() async {
         let (_, panel, window) = await makePanel()
         let outline = outline(panel)

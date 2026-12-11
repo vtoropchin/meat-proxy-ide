@@ -23,7 +23,7 @@ struct PanelStripeButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(descriptor.title)
+        .help(ButtonTooltip.toolWindow(descriptor))
         .accessibilityLabel(descriptor.title)
         .accessibilityAddTraits(showing ? .isSelected : [])
     }

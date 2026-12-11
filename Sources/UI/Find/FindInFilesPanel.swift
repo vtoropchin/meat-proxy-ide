@@ -82,6 +82,7 @@ struct FindInFilesView: View {
             .controlSize(.small)
             .font(.system(size: 11, weight: .semibold, design: .monospaced))
             .help(help)
+            .accessibilityLabel(help)
     }
 
     @ViewBuilder private var status: some View {
