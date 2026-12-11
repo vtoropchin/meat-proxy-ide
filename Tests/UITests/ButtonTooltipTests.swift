@@ -22,6 +22,19 @@ enum ButtonTooltipAudit {
         }
     }
 
+    /// Кнопки-значки: только изображение, без названия. У флажков изображение есть, но позиция
+    /// другая (`.imageLeft`), поэтому они не попадают сюда.
+    static func iconButtons(in root: NSView) -> [NSButton] {
+        textlessButtons(in: root).filter { $0.image != nil && $0.imagePosition == .imageOnly }
+    }
+
+    /// Нарушения правила подсветки: кнопка-значок, которая не `HoverIconButton` (`docs/panels.md`).
+    static func hoverViolations(in root: NSView) -> [String] {
+        iconButtons(in: root).filter { !($0 is HoverIconButton) }.map {
+            "not a HoverIconButton: \($0.image?.accessibilityDescription ?? "\(type(of: $0))")"
+        }
+    }
+
     /// Нарушения: кнопки без подсказки или без названия для VoiceOver (описание кнопки и вью).
     static func violations(in root: NSView) -> [String] {
         textlessButtons(in: root).flatMap { button -> [String] in
@@ -108,6 +121,8 @@ enum ButtonTooltipAudit {
         #expect(buttons.map(\.toolTip) == ["Previous Difference (⇧F7)", "Next Difference (F7)"])
         #expect(buttons.map { $0.accessibilityLabel() } == ["Previous Difference", "Next Difference"])
         #expect(ButtonTooltipAudit.violations(in: viewer).isEmpty)
+        #expect(ButtonTooltipAudit.iconButtons(in: viewer).count == 2)
+        #expect(ButtonTooltipAudit.hoverViolations(in: viewer).isEmpty)
     }
 
     @Test func gutterHasOneTooltipPerCheckboxAndNoneElsewhere() throws {

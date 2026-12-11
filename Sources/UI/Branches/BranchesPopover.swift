@@ -168,7 +168,7 @@ struct BranchesPopover: View {
         Button(action: action) {
             Label(title, systemImage: symbol).labelStyle(.titleAndIcon)
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.icon(.fitting(horizontal: 6, vertical: 3)))
         .help(help)
     }
 }

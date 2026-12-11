@@ -134,6 +134,9 @@ private final class NoLayoutStore: WindowLayoutStore {
         let buttons = ButtonTooltipAudit.textlessButtons(in: panel)
         #expect(buttons.count >= 5 + 1 + outline.numberOfRows)
         #expect(ButtonTooltipAudit.violations(in: panel) == [])
+        // Все значки панели подсвечиваются под курсором; флажки строк — нет.
+        #expect(ButtonTooltipAudit.iconButtons(in: panel).count == 6)
+        #expect(ButtonTooltipAudit.hoverViolations(in: panel) == [])
         let toolbar = buttons.compactMap(\.toolTip).filter { !$0.contains("Include") }
         #expect(toolbar == [
             "Refresh", "Rollback… (⌥⌘Z)", "Show Diff (⌘D)", "Expand All", "Collapse All", "Commit Message History",

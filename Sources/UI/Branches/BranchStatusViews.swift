@@ -16,9 +16,8 @@ struct BranchStatusButton: View {
                 Image(systemName: "arrow.triangle.branch").font(.system(size: 11))
                 Text(text.branch).lineLimit(1).truncationMode(.middle)
             }
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.icon(.fitting(horizontal: 4, vertical: 2)))
         .help("Git branches")
         .popover(isPresented: $isPresented, arrowEdge: .top) {
             BranchesPopover(model: branches) { action in
