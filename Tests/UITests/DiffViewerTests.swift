@@ -138,6 +138,109 @@ private struct FakeDiffReader: DiffReading {
         #expect(right.contentView.bounds.origin.y == 456)
     }
 
+    /// Документ, где ширина панелей разная: у изменённой строки слева `old`, справа `new` символов.
+    private static func unevenDiff(old: Int, new: Int) -> FileDiff {
+        var lines: [DiffLine] = [
+            DiffLine(.removed, String(repeating: "o", count: old)),
+            DiffLine(.added, String(repeating: "n", count: new)),
+        ]
+        for number in 1...200 { lines.append(DiffLine(.context, "l\(number)")) }
+        return FileDiff(
+            oldPath: "u.txt", newPath: "u.txt", change: .modified, oldMode: "100644", newMode: "100644",
+            hunks: [DiffHunk(oldStart: 1, oldCount: 201, newStart: 1, newCount: 201, lines: lines)])
+    }
+
+    private func scroll(_ view: NSScrollView, x: CGFloat, y: CGFloat) {
+        view.contentView.scroll(to: NSPoint(x: x, y: y))
+        view.reflectScrolledClipView(view.contentView)
+    }
+
+    private func maxX(_ view: NSScrollView) -> CGFloat {
+        max((view.documentView?.frame.width ?? 0) - view.contentView.bounds.width, 0)
+    }
+
+    private func origin(_ view: NSScrollView) -> NSPoint { view.contentView.bounds.origin }
+
+    @Test func scrollingNarrowPaneKeepsOtherPaneHorizontalOffset() {
+        let (_, viewer) = makeViewer(size: NSSize(width: 900, height: 300))
+        viewer.show(DiffDocument(diff: Self.unevenDiff(old: 5, new: 600)), selectionEnabled: false)
+        let left = leftScroll(of: viewer)
+        let right = rightScroll(of: viewer)
+        #expect(maxX(left) == 0)
+        #expect(maxX(right) > 800)
+
+        scroll(right, x: 800, y: 0)
+        // Узкая панель не уезжает за своё содержимое.
+        #expect(origin(left).x == 0)
+        scroll(left, x: 0, y: 200)
+        #expect(origin(right) == NSPoint(x: 800, y: 200))
+        // Переход к изменению прокручивает левую панель и тоже не трогает горизонталь правой.
+        viewer.go(toChange: 0)
+        #expect(origin(right).x == 800)
+        // Выход левой за край по горизонтали (резиновая отдача) правую не двигает.
+        scroll(left, x: -30, y: 100)
+        #expect(origin(right) == NSPoint(x: 800, y: 100))
+    }
+
+    @Test func horizontalSyncClampsToEachPaneRange() {
+        let (_, viewer) = makeViewer(size: NSSize(width: 900, height: 300))
+        viewer.show(DiffDocument(diff: Self.unevenDiff(old: 100, new: 600)), selectionEnabled: false)
+        let left = leftScroll(of: viewer)
+        let right = rightScroll(of: viewer)
+        let leftMax = maxX(left)
+        #expect(leftMax > 0)
+
+        scroll(right, x: 800, y: 0)
+        #expect(origin(left).x == leftMax)
+        // Вертикальная прокрутка короткой стороны оставляет длинную на месте.
+        scroll(left, x: leftMax, y: 50)
+        #expect(origin(right) == NSPoint(x: 800, y: 50))
+        // Как и отдача за её правый край.
+        scroll(left, x: leftMax + 30, y: 50)
+        #expect(origin(right).x == 800)
+        // Горизонтальная прокрутка любой панели ведёт другую к тем же колонкам.
+        scroll(left, x: 40, y: 50)
+        #expect(origin(right).x == 40)
+        scroll(right, x: 300, y: 50)
+        #expect(origin(left).x == min(300, leftMax))
+    }
+
+    /// Изменение размера окна (раскладка) не передаёт смещение одной панели в другую.
+    @Test func relayoutKeepsEachPaneHorizontalOffset() {
+        let (window, viewer) = makeViewer(size: NSSize(width: 900, height: 300))
+        viewer.show(DiffDocument(diff: Self.unevenDiff(old: 100, new: 600)), selectionEnabled: false)
+        let left = leftScroll(of: viewer)
+        let right = rightScroll(of: viewer)
+        scroll(right, x: 800, y: 0)
+        window.setContentSize(NSSize(width: 1100, height: 300))
+        viewer.layoutSubtreeIfNeeded()
+        #expect(origin(right).x == 800)
+        #expect(origin(left).x == maxX(left))
+        scroll(left, x: maxX(left), y: 60)
+        #expect(origin(right).x == 800)
+    }
+
+    /// Другой файл или вид выравнивает правую панель по левой; перечитывание того же файла — нет.
+    @Test func newContentAlignsColumnsAndReloadKeepsThem() {
+        let (_, viewer) = makeViewer(size: NSSize(width: 900, height: 300))
+        let document = DiffDocument(diff: Self.unevenDiff(old: 5, new: 600))
+        viewer.show(document, selectionEnabled: false)
+        let right = rightScroll(of: viewer)
+        scroll(right, x: 800, y: 0)
+        viewer.show(document, selectionEnabled: false)
+        #expect(origin(right).x == 800)
+        viewer.layoutMode = .unified
+        viewer.layoutMode = .sideBySide
+        #expect(origin(right).x == 0)
+
+        scroll(right, x: 800, y: 0)
+        let other = FileDiff(
+            oldPath: "v.txt", newPath: "v.txt", change: .modified, oldMode: "100644", newMode: "100644",
+            hunks: Self.unevenDiff(old: 5, new: 600).hunks)
+        viewer.show(DiffDocument(diff: other), selectionEnabled: false)
+        #expect(origin(right).x == 0)
+    }
+
     @Test func unifiedLayoutHidesRightPaneAndKeepsPosition() {
         let (_, viewer) = makeViewer(size: NSSize(width: 900, height: 300))
         let document = DiffDocument(diff: Self.bigDiff(count: 500))

@@ -14,6 +14,7 @@ public final class DiffViewerView: NSView {
             let topRow = topVisibleRow(in: oldValue)
             layoutSegments.selectedSegment = layoutMode == .sideBySide ? 0 : 1
             applyDocument()
+            alignColumnsToLeftPane()
             scroll(toRow: equivalentRow(topRow, from: oldValue, to: layoutMode), alignment: .top)
             onLayoutChange?(layoutMode)
         }
@@ -63,6 +64,9 @@ public final class DiffViewerView: NSView {
     private let rightPane: DiffPaneView
     private let gutter: DiffGutterView
     private var isSyncingScroll = false
+    /// Горизонтальное смещение каждой панели в пределах её содержимого на момент последней
+    /// прокрутки или раскладки: по нему отличается горизонтальная прокрутка от вертикальной.
+    private var columnOffsets: [NSScrollView: CGFloat] = [:]
     nonisolated(unsafe) private var observers: [NSObjectProtocol] = []
 
     private static let headerHeight: CGFloat = 30
@@ -109,6 +113,7 @@ public final class DiffViewerView: NSView {
         messageLabel.isHidden = !document.diff.isBinary
         messageLabel.stringValue = document.diff.isBinary ? "Binary files differ" : ""
         applyDocument()
+        if !keepPosition { alignColumnsToLeftPane() }
         scroll(toRow: min(topRow, max(document.rowCount(in: layoutMode) - 1, 0)), alignment: .top)
     }
 
@@ -333,6 +338,10 @@ public final class DiffViewerView: NSView {
 
     public override func layout() {
         super.layout()
+        // Изменение размеров само сдвигает clip view; это не прокрутка, другой панели не передаётся.
+        let wasSyncing = isSyncingScroll
+        isSyncingScroll = true
+        defer { isSyncingScroll = wasSyncing }
         let width = bounds.width
         let headerHeight = Self.headerHeight
         header.frame = NSRect(x: 0, y: 0, width: width, height: headerHeight)
@@ -374,6 +383,9 @@ public final class DiffViewerView: NSView {
             x: content.minX + 16, y: content.midY - labelHeight / 2, width: max(content.width - 32, 0),
             height: labelHeight)
         gutter.scrollOffset = leftScroll.contentView.bounds.origin.y
+        for scroll in [leftScroll, rightScroll] {
+            columnOffsets[scroll] = columnOffset(scroll.contentView.bounds.origin.x, in: scroll)
+        }
     }
 
     private func layoutHeader() {
@@ -397,18 +409,43 @@ public final class DiffViewerView: NSView {
             x: margin, y: (height - pathLabel.frame.height) / 2, width: pathWidth, height: pathLabel.frame.height)
     }
 
-    /// Прокрутка одной панели повторяется в другой (по вертикали и горизонтали) и в жёлобе.
+    /// Прокрутка одной панели повторяется в жёлобе и другой панели. Вертикаль — как есть.
+    /// Горизонталь — только когда источник сдвинулся по ней в пределах своего содержимого
+    /// (не при вертикальной прокрутке и не при отдаче за край), и в пределах содержимого
+    /// получателя: прокрутка над узкой панелью не сбрасывает смещение широкой.
     private func scrolled(_ source: NSScrollView) {
         guard !isSyncingScroll else { return }
         isSyncingScroll = true
         defer { isSyncingScroll = false }
         let origin = source.contentView.bounds.origin
+        let column = columnOffset(origin.x, in: source)
+        let movedSideways = columnOffsets[source] != column
+        columnOffsets[source] = column
         let other = source === leftScroll ? rightScroll : leftScroll
-        if !other.isHidden, other.contentView.bounds.origin != origin {
-            other.contentView.scroll(to: origin)
-            other.reflectScrolledClipView(other.contentView)
+        if !other.isHidden {
+            var target = NSPoint(x: other.contentView.bounds.origin.x, y: origin.y)
+            if movedSideways {
+                target.x = columnOffset(column, in: other)
+                columnOffsets[other] = target.x
+            }
+            if other.contentView.bounds.origin != target {
+                other.contentView.scroll(to: target)
+                other.reflectScrolledClipView(other.contentView)
+            }
         }
         gutter.scrollOffset = origin.y
+    }
+
+    /// `x`, ограниченный горизонтальным диапазоном прокрутки панели.
+    private func columnOffset(_ x: CGFloat, in scroll: NSScrollView) -> CGFloat {
+        let width = scroll.documentView?.frame.width ?? 0
+        return min(max(x, 0), max(width - scroll.contentView.bounds.width, 0))
+    }
+
+    /// Новое содержимое (другой файл или вид): следующая прокрутка левой панели ставит правую
+    /// на те же колонки.
+    private func alignColumnsToLeftPane() {
+        columnOffsets[leftScroll] = nil
     }
 
     private enum ScrollAlignment {
