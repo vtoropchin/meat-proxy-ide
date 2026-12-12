@@ -166,6 +166,8 @@ public final class GitLogViewController: NSObject {
         // Без ограничений от содержимого SwiftUI: идеальная ширина длинных путей не должна
         // задавать ширину деталей — её задаёт разделитель. Минимум — своё ограничение ниже.
         details.sizingOptions = []
+        // Щелчок по файлу отдаёт фокус списку файлов: ↑/↓ выбирают соседний файл.
+        details.addGestureRecognizer(FileListFocusRecognizer())
         details.widthAnchor.constraint(greaterThanOrEqualToConstant: Self.minDetailsWidth).isActive = true
 
         let split = splitView
