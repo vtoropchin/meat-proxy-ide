@@ -33,7 +33,8 @@ final class EditorPane: NSView, NSTextViewDelegate {
         scrollView = NSTextView.scrollableTextView()
         // swiftlint:disable:next force_cast
         textView = scrollView.documentView as! NSTextView
-        scrollView.contentView = EditorClipView()
+        let clipView = EditorClipView()
+        scrollView.contentView = clipView
         scrollView.documentView = textView
         gutter = EditorGutterView(scrollView: scrollView, textView: textView)
         super.init(frame: .zero)
@@ -44,6 +45,7 @@ final class EditorPane: NSView, NSTextViewDelegate {
         gutter.lineIndex = { [weak self] in self?.currentLineIndex() ?? LineIndex() }
         // Панель освобождена — nil: модель возьмёт снимок, а не пустую строку.
         document.textSource = { [weak self] in self?.textView.string }
+        clipView.insetsDidChange = { [weak self] in self?.updateTextWidth() }
         track()
     }
 
@@ -58,12 +60,15 @@ final class EditorPane: NSView, NSTextViewDelegate {
     }
 
     /// Ширина текста: не уже видимой области и не уже самой длинной строки (перенос выключен).
+    /// Видимая область — без отступов клип-вью (поле номеров), иначе короткий файл прокручивается вбок.
     func updateTextWidth() {
         guard let font = textView.font else { return }
         let columns = CGFloat(currentLineIndex().widestLineColumns + 2)
         let advance = ("0" as NSString).size(withAttributes: [.font: font]).width
         let padding = (textView.textContainer?.lineFragmentPadding ?? 0) * 2 + textView.textContainerInset.width * 2
-        let width = ceil(max(scrollView.contentSize.width, columns * advance + padding))
+        let insets = scrollView.contentView.contentInsets
+        let visibleWidth = scrollView.contentSize.width - insets.left - insets.right
+        let width = ceil(max(visibleWidth, columns * advance + padding))
         if abs(textView.frame.width - width) > 0.5 {
             textView.setFrameSize(NSSize(width: width, height: textView.frame.height))
         }
@@ -366,6 +371,8 @@ struct UnsupportedFileView: View {
 /// кадре, и возврат точки к краю заставлял текст дрожать.
 final class EditorClipView: NSClipView {
     private var isLiveScrolling = false
+    /// Ширина видимой области зависит от отступов: панель пересчитывает ширину текста.
+    var insetsDidChange: () -> Void = {}
 
     override func viewDidMoveToSuperview() {
         super.viewDidMoveToSuperview()
@@ -390,6 +397,21 @@ final class EditorClipView: NSClipView {
     @objc private func liveScrollWillStart() { isLiveScrolling = true }
 
     @objc private func liveScrollDidEnd() { isLiveScrolling = false }
+
+    /// Поле номеров лежит поверх клип-вью и занимает левый отступ, поэтому левый край текста —
+    /// начало `-contentInsets.left`. AppKit при смене отступа (первая раскладка, рост поля с
+    /// разрядами) начало сам не двигает, и первые символы уезжают под поле.
+    override var contentInsets: NSEdgeInsets {
+        get { super.contentInsets }
+        set {
+            let oldLeft = super.contentInsets.left
+            let wasAtLeftEdge = bounds.minX <= -oldLeft + 0.5
+            super.contentInsets = newValue
+            // Тот же отступ не трогает начало: иначе отдача за край во время жеста обрывалась бы.
+            if wasAtLeftEdge, newValue.left != oldLeft { super.scroll(to: NSPoint(x: -newValue.left, y: bounds.minY)) }
+            insetsDidChange()
+        }
+    }
 
     override func scroll(to newOrigin: NSPoint) {
         super.scroll(to: isLiveScrolling ? newOrigin : constrainBoundsRect(NSRect(origin: newOrigin, size: bounds.size)).origin)

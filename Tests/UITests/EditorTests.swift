@@ -230,6 +230,10 @@ private struct LetHighlighter: SyntaxHighlighting {
         NotificationCenter.default.post(name: NSScrollView.willStartLiveScrollNotification, object: scrollView)
         clip.scroll(to: beyond)
         #expect(clip.bounds.origin == beyond, "отдача за край во время жеста: \(clip.bounds.origin)")
+        // Повторное присваивание того же отступа не возвращает точку к краю.
+        let insets = clip.contentInsets
+        clip.contentInsets = insets
+        #expect(clip.bounds.origin == beyond, "тот же отступ во время жеста: \(clip.bounds.origin)")
 
         NotificationCenter.default.post(name: NSScrollView.didEndLiveScrollNotification, object: scrollView)
         clip.scroll(to: beyond)
@@ -240,6 +244,126 @@ private struct LetHighlighter: SyntaxHighlighting {
         pane.window?.contentView = NSView()
         clip.scroll(to: beyond)
         #expect(clip.bounds.origin == edge, "после снятия с окна: \(clip.bounds.origin)")
+    }
+
+    /// Поле номеров лежит поверх клип-вью (левый `contentInsets`), поэтому левый край текста —
+    /// начало `-contentInsets.left`, а не ноль. Иначе первые символы строк скрыты под полем.
+    private func leftEdge(_ pane: EditorPane) throws -> (origin: CGFloat, inset: CGFloat) {
+        let clip = try #require(pane.textView.enclosingScrollView?.contentView)
+        #expect(clip.contentInsets.left == pane.gutter.ruleThickness)
+        return (clip.bounds.minX, clip.contentInsets.left)
+    }
+
+    private static let wideFile = String(repeating: "x", count: 400) + "\nabc\n"
+
+    @Test func fileWiderThanViewOpensAtLeftEdge() async throws {
+        let (_, pane, window) = try await openPane(["a.swift": Self.wideFile])
+        window.displayIfNeeded()
+        var edge = try leftEdge(pane)
+        #expect(edge.origin == -edge.inset, "текст под полем номеров: \(edge.origin) при поле \(edge.inset)")
+
+        // Повторный показ вкладки и ресайз края не теряют.
+        window.contentView = NSView()
+        window.contentView = pane
+        window.setContentSize(NSSize(width: 500, height: 400))
+        window.layoutIfNeeded()
+        window.displayIfNeeded()
+        edge = try leftEdge(pane)
+        #expect(edge.origin == -edge.inset, "после повторного показа и ресайза: \(edge.origin)")
+    }
+
+    /// Короткие строки не дают горизонтальной прокрутки: ширина текста не включает поле номеров.
+    @Test func narrowFileDoesNotScrollHorizontally() async throws {
+        let (_, pane, window) = try await openPane(["a.swift": "let a = 1\n"])
+        window.displayIfNeeded()
+        let clip = try #require(pane.textView.enclosingScrollView?.contentView)
+        clip.scroll(to: NSPoint(x: 1000, y: 0))
+        let edge = try leftEdge(pane)
+        #expect(edge.origin == -edge.inset, "короткий файл уехал под поле: \(edge.origin)")
+    }
+
+    /// Поле номеров растёт с разрядами: у левого края смещение следует за ним, а прокрученная
+    /// вправо область не прыгает.
+    @Test func gutterGrowthKeepsHorizontalPosition() async throws {
+        let (_, pane, window) = try await openPane(["a.swift": Self.wideFile])
+        window.displayIfNeeded()
+        let clip = try #require(pane.textView.enclosingScrollView?.contentView)
+        let narrow = clip.contentInsets.left
+        pane.textView.insertText(String(repeating: "\n", count: 2_000), replacementRange: NSRange(location: 401, length: 0))
+        window.layoutIfNeeded()
+        window.displayIfNeeded()
+        var edge = try leftEdge(pane)
+        #expect(edge.inset > narrow)
+        #expect(edge.origin == -edge.inset, "после роста поля: \(edge.origin) при поле \(edge.inset)")
+
+        // Вставка текста прокрутила бы к курсору сама, поэтому поле расширяется напрямую.
+        clip.scroll(to: NSPoint(x: 300, y: 0))
+        pane.gutter.ruleThickness = edge.inset + 20
+        window.layoutIfNeeded()
+        window.displayIfNeeded()
+        edge = try leftEdge(pane)
+        #expect(edge.origin == 300, "прокрутка вправо сбита: \(edge.origin)")
+    }
+
+    /// Сценарий пользователя целиком: окно проекта, вкладка открывается через `EditorSession`,
+    /// файл с длинными строками и полем номеров в 4 разряда. Первый символ строки должен быть
+    /// правее поля номеров — при открытии, после второй вкладки и при возврате к первой.
+    @Test func longLinesFileOpensInProjectWindowWithLineStartsVisible() async throws {
+        let longLine = { (n: Int) in "line \(n) " + String(repeating: "abcdefghij", count: 30) }
+        let files = MemoryFiles(files: [
+            "many.swift": (1...3_000).map(longLine).joined(separator: "\n") + "\n",
+            "few.swift": (1...50).map(longLine).joined(separator: "\n") + "\n",
+        ])
+        let environment = ProjectWindowEnvironment(
+            panels: PanelRegistry.standard.withEditorArea { EditorAreaView.make(context: $0) },
+            layoutStore: MemoryLayoutStore(),
+            makeRepository: { Repository(root: RepositoryRoot(path: $0.path), git: StubGit()) },
+            makeEditor: { _ in EditorSession(files: files, baseline: nil, highlighter: LetHighlighter()) })
+        let controller = MainWindowController(project: ProjectLocation(path: "/tmp/meatproxyide-editor-test"), environment: environment)
+        defer { controller.close() }
+        let window = try #require(controller.window)
+        window.setFrameAutosaveName("")
+        window.setContentSize(NSSize(width: 1400, height: 900))
+        window.layoutIfNeeded()
+
+        func settle() async throws {
+            // Панели вкладок создаёт и меняет задача на главном акторе; подсветка — асинхронно.
+            try await Task.sleep(for: .milliseconds(100))
+            window.layoutIfNeeded()
+            window.displayIfNeeded()
+        }
+        func shownPane() throws -> EditorPane {
+            func find(_ view: NSView) -> EditorPane? {
+                (view as? EditorPane) ?? view.subviews.lazy.compactMap(find).first
+            }
+            let root = try #require(window.contentView)
+            return try #require(find(root))
+        }
+        func expectLineStartsVisible(_ pane: EditorPane, _ step: String) throws {
+            let scrollView = try #require(pane.textView.enclosingScrollView)
+            let padding = pane.textView.textContainer?.lineFragmentPadding ?? 0
+            let firstColumn = NSPoint(x: pane.textView.textContainerOrigin.x + padding, y: 0)
+            let x = scrollView.convert(firstColumn, from: pane.textView).x
+            #expect(pane.textView.frame.width > scrollView.contentSize.width, "\(step): строки не шире окна")
+            #expect(
+                x >= pane.gutter.frame.maxX,
+                "\(step): начало строки x=\(x) под полем номеров до \(pane.gutter.frame.maxX), начало \(scrollView.contentView.bounds.minX)")
+        }
+
+        await controller.context.editor.open("many.swift")
+        try await settle()
+        let many = try shownPane()
+        #expect(many.gutter.ruleThickness > 40)
+        try expectLineStartsVisible(many, "открытие")
+
+        await controller.context.editor.open("few.swift")
+        try await settle()
+        try expectLineStartsVisible(try shownPane(), "вторая вкладка")
+
+        controller.context.editor.select("many.swift")
+        try await settle()
+        #expect(try shownPane() === many)
+        try expectLineStartsVisible(many, "возврат к первой вкладке")
     }
 
     /// Приёмка: файл в 10 000 строк открывается и прокручивается плавно. Проверяется время
