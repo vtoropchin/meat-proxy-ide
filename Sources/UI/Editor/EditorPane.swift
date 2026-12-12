@@ -360,9 +360,39 @@ struct UnsupportedFileView: View {
 /// Высоту неразложенной части TextKit 2 оценивает, и точка, посчитанная по прежней оценке,
 /// может оказаться за концом текста; видимая область за концом заставляет TextKit 2 разложить
 /// весь документ (10 000 строк за один кадр, память на всю раскладку).
+///
+/// Прокрутку пользователя (жест, колесо, ползунок) ограничивает сам AppKit, и на время неё точка
+/// не трогается: резиновая отдача за край — это тот же `scroll(to:)` из потока прокрутки на каждом
+/// кадре, и возврат точки к краю заставлял текст дрожать.
 final class EditorClipView: NSClipView {
+    private var isLiveScrolling = false
+
+    override func viewDidMoveToSuperview() {
+        super.viewDidMoveToSuperview()
+        let center = NotificationCenter.default
+        // Только свои имена: `removeObserver(self)` снял бы и подписки самого NSClipView.
+        let start = NSScrollView.willStartLiveScrollNotification
+        let end = NSScrollView.didEndLiveScrollNotification
+        center.removeObserver(self, name: start, object: nil)
+        center.removeObserver(self, name: end, object: nil)
+        isLiveScrolling = false
+        guard let scrollView = superview as? NSScrollView else { return }
+        center.addObserver(self, selector: #selector(liveScrollWillStart), name: start, object: scrollView)
+        center.addObserver(self, selector: #selector(liveScrollDidEnd), name: end, object: scrollView)
+    }
+
+    /// Вкладку сняли с окна посреди жеста — уведомление о конце может не прийти.
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil { isLiveScrolling = false }
+    }
+
+    @objc private func liveScrollWillStart() { isLiveScrolling = true }
+
+    @objc private func liveScrollDidEnd() { isLiveScrolling = false }
+
     override func scroll(to newOrigin: NSPoint) {
-        super.scroll(to: constrainBoundsRect(NSRect(origin: newOrigin, size: bounds.size)).origin)
+        super.scroll(to: isLiveScrolling ? newOrigin : constrainBoundsRect(NSRect(origin: newOrigin, size: bounds.size)).origin)
     }
 }
 

@@ -217,6 +217,31 @@ private struct LetHighlighter: SyntaxHighlighting {
         #expect(pane.textView.frame.width > before)
     }
 
+    /// Дрожание у края: при прокрутке жестом AppKit сам уводит начало за границы документа
+    /// (резиновая отдача) и зовёт `scroll(to:)` на каждом кадре. Клип-вью, возвращающее точку
+    /// к краю, спорит с потоком прокрутки, и текст дёргается туда-обратно.
+    @Test func elasticOverscrollIsNotClampedDuringLiveScroll() async throws {
+        let (_, pane, _) = try await openPane(["a.swift": Self.tenThousandLines])
+        let scrollView = try #require(pane.textView.enclosingScrollView)
+        let clip = scrollView.contentView
+        let edge = clip.constrainBoundsRect(NSRect(origin: NSPoint(x: -10_000, y: -10_000), size: clip.bounds.size)).origin
+        let beyond = NSPoint(x: edge.x - 20, y: edge.y - 20)
+
+        NotificationCenter.default.post(name: NSScrollView.willStartLiveScrollNotification, object: scrollView)
+        clip.scroll(to: beyond)
+        #expect(clip.bounds.origin == beyond, "отдача за край во время жеста: \(clip.bounds.origin)")
+
+        NotificationCenter.default.post(name: NSScrollView.didEndLiveScrollNotification, object: scrollView)
+        clip.scroll(to: beyond)
+        #expect(clip.bounds.origin == edge, "вне жеста — снова в границах: \(clip.bounds.origin)")
+
+        // Вкладку убрали из окна посреди жеста — конец прокрутки не придёт, ограничение возвращается.
+        NotificationCenter.default.post(name: NSScrollView.willStartLiveScrollNotification, object: scrollView)
+        pane.window?.contentView = NSView()
+        clip.scroll(to: beyond)
+        #expect(clip.bounds.origin == edge, "после снятия с окна: \(clip.bounds.origin)")
+    }
+
     /// Приёмка: файл в 10 000 строк открывается и прокручивается плавно. Проверяется время
     /// открытия и время каждого шага прокрутки с раскладкой видимой области и полем номеров.
     @Test func tenThousandLineFileOpensAndScrollsFast() async throws {
