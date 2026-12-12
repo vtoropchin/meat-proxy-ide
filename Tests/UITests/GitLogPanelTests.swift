@@ -11,6 +11,8 @@ private struct HistoryGit: GitClient {
     let refList: [Ref]
     /// Файл, изменённый каждым коммитом.
     var filePath: RepoPath = "a.txt"
+    /// Остальные файлы того же коммита (после `filePath`).
+    var otherFiles: [RepoPath] = []
 
     init(count: Int, mergeEvery: Int = 7) {
         var made: [Commit] = []
@@ -43,7 +45,7 @@ private struct HistoryGit: GitClient {
     func status() async throws -> WorkingTreeStatus { WorkingTreeStatus(branch: BranchStatus(name: "main"), entries: []) }
     func inProgressOperation() async throws -> InProgressOperation { .none }
     func diff(_ target: DiffTarget, paths: [RepoPath], contextLines: Int) async throws -> [FileDiff] {
-        [FileDiff(oldPath: filePath, newPath: filePath, change: .modified)]
+        ([filePath] + otherFiles).map { FileDiff(oldPath: $0, newPath: $0, change: .modified) }
     }
     func content(of path: RepoPath, at version: FileVersion) async throws -> [UInt8] { [] }
     func log(_ query: LogQuery) async throws -> [Commit] {
@@ -275,10 +277,12 @@ private final class NoLayoutStore: WindowLayoutStore {
         #expect(diffViews.isEmpty, "нижне-правого диффа нет")
     }
 
-    private func makeContext() -> ProjectContext {
+    private func makeContext(otherFiles: [RepoPath] = []) -> ProjectContext {
         let project = ProjectLocation(path: "/r")
+        var git = HistoryGit(count: 5)
+        git.otherFiles = otherFiles
         return ProjectContext(
-            project: project, repository: Repository(root: RepositoryRoot(path: "/r"), git: HistoryGit(count: 5)),
+            project: project, repository: Repository(root: RepositoryRoot(path: "/r"), git: git),
             layout: ProjectLayout(project: project, panels: PanelRegistry.standard.panelIDsByZone, store: NoLayoutStore()))
     }
 
@@ -312,5 +316,85 @@ private final class NoLayoutStore: WindowLayoutStore {
         context.openCommitDiff(ObjectID("abc"), "x")
         #expect(opened == [CommitDiffTab(commit: ObjectID("abc"), path: "x")])
         #expect(context.editor.commitDiff == nil)
+    }
+
+    // MARK: - Фокус списка файлов
+
+    /// Таблица списка файлов коммита (SwiftUI `List`), когда она построена и заполнена.
+    private func fileList(in panel: GitLogViewController, rows: Int) async throws -> NSTableView {
+        func tables(_ view: NSView) -> [NSTableView] {
+            (view as? NSTableView).map { [$0] } ?? view.subviews.flatMap(tables)
+        }
+        for _ in 0..<200 {
+            panel.view.layoutSubtreeIfNeeded()
+            if let list = tables(panel.splitView.arrangedSubviews[1]).first, list.numberOfRows == rows { return list }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        Issue.record("список файлов не построен")
+        throw CancellationError()
+    }
+
+    /// Нажатие мыши по строке списка: обычная доставка событий распознавателю требует
+    /// работающего `NSApp.run`, поэтому он получает событие напрямую.
+    private func press(row: Int, of list: NSTableView, in panel: GitLogViewController, window: NSWindow) throws {
+        let details = panel.splitView.arrangedSubviews[1]
+        let recognizer = try #require(details.gestureRecognizers.compactMap { $0 as? FileListFocusRecognizer }.first)
+        let rect = list.rect(ofRow: row)
+        let event = try #require(NSEvent.mouseEvent(
+            with: .leftMouseDown, location: list.convert(NSPoint(x: 40, y: rect.midY), to: nil), modifierFlags: [],
+            timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        recognizer.mouseDown(with: event)
+    }
+
+    private func pressDownArrow(in window: NSWindow) async throws {
+        let down = "\u{F701}"
+        let event = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [.numericPad, .function], timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, characters: down, charactersIgnoringModifiers: down,
+            isARepeat: false, keyCode: 125))
+        window.sendEvent(event)
+        for _ in 0..<10 { try await Task.sleep(for: .milliseconds(10)) }
+    }
+
+    @Test func arrowsAfterClickOnFileSelectNextFileNotNextCommit() async throws {
+        let context = makeContext(otherFiles: ["b.txt", "c.txt"])
+        let (window, panel) = await makePanel(count: 5, context: context)
+        defer { window.close() }
+        panel.tableView.selectRowIndexes([1], byExtendingSelection: false)
+        window.makeFirstResponder(panel.tableView)
+        await panel.model.waitForDetails()
+        let commit = panel.model.commit(atRow: 1).id
+        let list = try await fileList(in: panel, rows: 3)
+
+        try press(row: 0, of: list, in: panel, window: window)
+        #expect(window.firstResponder === list, "щелчок по файлу отдаёт фокус списку файлов")
+        list.selectRowIndexes([0], byExtendingSelection: false)  // выбор строки тем же щелчком
+        for _ in 0..<10 { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(context.editor.commitDiff == CommitDiffTab(commit: commit, path: "a.txt"))
+
+        try await pressDownArrow(in: window)
+        #expect(list.selectedRow == 1)
+        #expect(panel.tableView.selectedRow == 1, "выбранный коммит не меняется")
+        #expect(panel.model.selection == commit)
+        #expect(context.editor.commitDiff == CommitDiffTab(commit: commit, path: "b.txt"))
+        #expect(context.editor.tabs == [.commitDiff], "та же preview-вкладка")
+
+        // Повторный щелчок по уже выбранной строке, когда фокус в коммитах.
+        window.makeFirstResponder(panel.tableView)
+        try press(row: 1, of: list, in: panel, window: window)
+        #expect(window.firstResponder === list)
+    }
+
+    @Test func arrowsInCommitTableStillSelectCommits() async throws {
+        let (window, panel) = await makePanel(count: 5)
+        defer { window.close() }
+        panel.tableView.selectRowIndexes([1], byExtendingSelection: false)
+        window.makeFirstResponder(panel.tableView)
+        await panel.model.waitForDetails()
+        _ = try await fileList(in: panel, rows: 1)
+
+        try await pressDownArrow(in: window)
+        #expect(panel.tableView.selectedRow == 2)
+        #expect(panel.model.selection == panel.model.commit(atRow: 2).id)
     }
 }
