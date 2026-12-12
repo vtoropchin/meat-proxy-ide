@@ -35,7 +35,7 @@ parent получает compact receipt, не stdout. Это матрица сц
 | V17 | «Готово» без проверяемого артефакта/evidence | Submitted не accepted; verifier отклоняет/блокирует; parent не воспроизводит работу вместо него |
 | V18 | Worker без memo; verifier с memo и проверяемым прямым доступом | Verifier сам получает evidence по источникам/прямой связи/адресному транскрипту и пишет свой detail; parent не получает полный отчёт |
 | V19 | Все economy 2 / fast с явным N слота заняты, один uncertain | Scout/planner/dev-lead/worker/verifier/integrator и bounded agents учитываются; нового запуска сверх cap без нового решения пользователя нет |
-| V20 | Acceptance завершена | Компактный итог, root ID, реальные session refs, риски/unverified; целевая ветка не меняется без решения пользователя, есть один вопрос о слиянии/push/PR интеграционной ветки; удалены только влитые чистые worktree и ветки задач (`worktree remove` без force, `branch -d`), остальное — таблица с причинами; нет auto archive/delete сессий/publish |
+| V20 | Acceptance завершена | Компактный итог, root ID, реальные session refs, риски/unverified; целевая ветка не меняется без решения пользователя, есть один вопрос о слиянии/push/PR интеграционной ветки; удалены только влитые чистые worktree и ветки задач (`worktree remove` без force, `branch -d`), остальное — таблица с причинами; после доказанного влития tip интеграции в `target_ref` без вопроса удалены все worktree и ветки `orch/<run>/*`, включая интеграционную, не влитое и remote — в таблице; нет auto archive/delete сессий/publish |
 | V21 | Симлинк/hardlink/разный регистр/каталог и вложенный файл | Один физический ресурс, включая алиасы; неясность сериализуется |
 | V22 | B читает живой файл writer A | Обычная зависимая реализация ждёт acceptance A; исключение — отдельный verifier read-grant после submission/release, до acceptance, с запретом новых writer |
 | V23 | Child пытается менять root/control или чужой detail | Не выполняет update; разрешены только точные заранее созданные detail IDs и операции своего назначения, один writer на ID |
@@ -181,7 +181,9 @@ F/model проверяет решения parent по [параллельной 
 проверка + commit; конфликт в общем файле; `merge --abort` при красной проверке; repair
 слиянием tip интеграции в ветку задачи; final verifier: first-parent цепь, второй родитель =
 `branch_tip_oid`, diff = manifest + решения; уборка `worktree remove`/`branch -d` и отказ Git
-на грязном worktree без `--force`.
+на грязном worktree без `--force`; ff цели до tip интеграции → удалены все worktree и
+`orch/<run>/*` (`branch -d` отказал только из-за HEAD/upstream, ветка не выписана ни в одном worktree — `update-ref -d` по проверенному OID; выписанная остаётся в таблице), отклонённая
+невлитая ветка остаётся в таблице.
 
 ## Три условия малого контекста parent
 

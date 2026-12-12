@@ -8,7 +8,7 @@
 | Субагент со свежим контекстом | инструмент `Agent`: `subagent_type` с именем роли, если `/adapt` создал `.claude/agents/<роль>.md`; иначе `general-purpose` с файлом роли в промпте |
 | Продолжение субагента | `SendMessage` тому же агенту |
 | Поисковый субагент | агент `Explore` |
-| Ревью на баги | встроенный скил `code-review` через инструмент `Skill`, аргумент — уровень `low`/`medium`/`high` (передавать всегда: без него берётся последний использованный), затем цель. Флаги `--fix` и `--comment` не используются |
+| Ревью на баги | агент `regression-reviewer` через `Agent`. Второе мнение на `high` — встроенный скил `code-review` через инструмент `Skill`, аргумент — уровень (передавать всегда: без него берётся последний использованный), затем цель; флаги `--fix` и `--comment` не используются |
 | Ревью безопасности | встроенный скил `security-review` |
 | Документация библиотек | MCP `context7`: `resolve-library-id` → `query-docs` |
 | Память | MCP `memo`; хуки `SessionStart`/`UserPromptSubmit` делают авто-recall |
@@ -16,8 +16,10 @@
 ## Особенности
 
 - Встроенный `/code-review` читает только `CLAUDE.md`, а `REVIEW.md` — нет («It doesn't read
-  REVIEW.md», https://code.claude.com/docs/en/code-review-local.md). Сверка с «Повторяющимися
-  находками» в фазе 5а делается отдельным шагом.
+  REVIEW.md», https://code.claude.com/docs/en/code-review-local.md). Правила `REVIEW.md`
+  проверяет `regression-reviewer`; `code-review` — только второе мнение.
+- Субагент не запускает своих субагентов: на `high` проверку находок (а на большом diff и
+  части) за `regression-reviewer` запускает основная модель (`runtime.md`, «Ревью на баги»).
 - Модель сессии названа в системном промпте, раздел Environment: «You are powered by the model
   named …». Переменной окружения с именем модели у скилов и хуков нет.
 - Режим делегирования: сессия на семействе **Fable / Mythos**; `implementer` идёт на новейшем
@@ -42,5 +44,6 @@
 | `dependency-auditor` | `Read, Grep, Glob, Bash, Write, Skill, mcp__memo__memory_recall, mcp__memo__memory_save, mcp__memo__memory_update` | `inherit` | — |
 | `implementer` | `Read, Edit, Write, Grep, Glob, Bash, Skill, mcp__memo__memory_recall, mcp__context7__resolve-library-id, mcp__context7__query-docs` | `opus` | `high` |
 | `legacy-decoupler` | `Read, Grep, Glob, Bash, Write, Skill, mcp__memo__memory_recall, mcp__memo__memory_save, mcp__memo__memory_update` | `inherit` | — |
+| `regression-reviewer` | `Read, Grep, Glob, Bash, Skill, mcp__memo__memory_recall` | `inherit` | — |
 | `test-architect` | `Read, Grep, Glob, Write, Bash, Skill, mcp__memo__memory_recall, mcp__memo__memory_save, mcp__memo__memory_update` | `inherit` | — |
 | `use-case-designer` | `Read, Grep, Glob, Write, Skill, mcp__memo__memory_recall, mcp__memo__memory_save, mcp__memo__memory_update` | `inherit` | — |

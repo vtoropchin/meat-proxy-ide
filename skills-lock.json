@@ -4,7 +4,7 @@
     "adapt": {
       "source": "../Skills/skills",
       "sourceType": "local",
-      "computedHash": "c619a3241e5a43ed055bd3d95a57512f0d9a66a02202127ba4070a04e6995294"
+      "computedHash": "1fb5727ac30cda9eb15d3bdcec0f22b7de109a5a71b3ee7e60e3c5101813ab3a"
     },
     "architectural-boundaries": {
       "source": "../Skills/skills",
@@ -34,7 +34,7 @@
     "dev": {
       "source": "../Skills/skills",
       "sourceType": "local",
-      "computedHash": "5ba1951c96d5e8676fe527fb70df08421edef29fecac5b20597d83da84b12aba"
+      "computedHash": "8e09b15ed01ec4822f8c8839e584c35131c0b9c04dfb4246700781e84a0467c1"
     },
     "i-have-adhd": {
       "source": "../Skills/skills",
@@ -44,17 +44,22 @@
     "orchestrate": {
       "source": "../Skills/skills",
       "sourceType": "local",
-      "computedHash": "66b8af840d392b4c4f180a98d3ae2e77f0e1132eac718f10214ab6a8a881ef14"
+      "computedHash": "477f0f66e3ebf0df3164e2dc7cc80fe44fd369ec10d785def18f4858d9713490"
     },
     "orchestrate-retro": {
       "source": "../Skills/skills",
       "sourceType": "local",
       "computedHash": "7144bff649a607bc2e43e9142377f4b6191ef3a3e4457a5410dddaa441fdf5a5"
     },
+    "regression-review": {
+      "source": "../Skills/skills",
+      "sourceType": "local",
+      "computedHash": "b613143cf95c090349c6894dcdaabf456fd9dd69316a0423404615f70180f293"
+    },
     "session-worker": {
       "source": "../Skills/skills",
       "sourceType": "local",
-      "computedHash": "557e6cd40585060c37b284065b5c982ced60fac2a35b5527ed9ce3c655c66d28"
+      "computedHash": "5c9698ce979eb96c685b60ef77f6bf7b71021bda724b05f3e2674ee0671c9f24"
     },
     "solid-design": {
       "source": "../Skills/skills",

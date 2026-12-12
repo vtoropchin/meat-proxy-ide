@@ -1,6 +1,6 @@
 ---
 name: dev
-description: "Orchestrates the full development cycle under Clean Architecture discipline, from the first request to a finished, reviewed, documented change, in any coding agent. Calibrates rigor by task size (T0–T3) and change risk from REVIEW.md paths, then runs understand → design → test-first implement (inside out) → verify with evidence → bug review (fresh context when possible; level set by size and risk, security review on security paths) → architecture review → close, running the boundary-architect, use-case-designer, test-architect, architecture-reviewer, dependency-auditor and legacy-decoupler roles at the right gates (as subagents when the client has them). Records decisions in memo, moves repeated findings into REVIEW.md; in delegation mode `implementer` subagents write the code. Under orchestrate it runs in the dev-lead child, never in the coordinator. Use at the start of any non-trivial feature, refactoring or new project, and whenever asked to \"build/implement/add\" something end to end."
+description: "Orchestrates the full development cycle under Clean Architecture discipline, from the first request to a finished, reviewed, documented change, in any coding agent. Calibrates rigor by task size (T0–T3) and change risk from REVIEW.md paths, then runs understand → design → test-first implement (inside out) → verify with evidence → regression review (regression-reviewer role, fresh context; level by size and risk; security review on security paths) → architecture review → close, running the boundary-architect, use-case-designer, test-architect, architecture-reviewer, dependency-auditor and legacy-decoupler roles at the right gates (as subagents when the client has them). Records decisions in memo, moves repeated findings into REVIEW.md; in delegation mode `implementer` subagents write the code. Under orchestrate it runs in the dev-lead child, never in the coordinator. Use at the start of any non-trivial feature, refactoring or new project, and whenever asked to \"build/implement/add\" something end to end."
 ---
 
 # `dev` — оркестратор цикла разработки
@@ -11,7 +11,7 @@ description: "Orchestrates the full development cycle under Clean Architecture d
 
 Детальные чек-листы фаз и ветвления: `references/playbook.md`. Шаблон и гейт технического
 задания агенту-исполнителю: `references/brief.md`. Роли агентов (`architecture-reviewer`,
-`implementer` и др.) — `references/agents/<роль>.md`; как запускать их и ревью на баги в
+`regression-reviewer`, `implementer` и др.) — `references/agents/<роль>.md`; как запускать их и ревью на баги в
 конкретном клиенте — `references/runtime.md`. Схема цикла для человека:
 `references/dev-workflow.svg`; при расхождении верен этот файл.
 Архитектурные решения (что откладываем, что нарушаем сознательно) хранятся в долговременной
@@ -121,8 +121,10 @@ description: "Orchestrates the full development cycle under Clean Architecture d
 | ревью на баги, риск высокий | `high` | `high` | `high` | `high` |
 | ревью безопасности | на любом уровне, если diff задевает пути раздела «Безопасность» | | | |
 
-Ревью на баги и ревью безопасности выполняются в свежем контексте: встроенными командами
-клиента, если они есть, иначе субагентом-ревьюером по процедуре из `references/runtime.md`.
+Ревью на баги и ревью безопасности выполняются в свежем контексте. Ревью на баги на любом
+клиенте — роль `regression-reviewer` (методика скила `regression-review`); на `high` клиент со
+встроенным ревью кода добавляет его вторым мнением. Ревью безопасности — встроенной командой
+клиента, иначе субагентом. Как запускать — `references/runtime.md`.
 
 Сообщите пользователю одной строкой «уровень Tn, риск X», без обсуждения, и работайте.
 
@@ -280,25 +282,28 @@ description: "Orchestrates the full development cycle under Clean Architecture d
 
 ## Фаза 5а. Ревью на баги
 
-Отдельный взгляд на diff в поисках ошибок поведения — до архитектурного ревью, чтобы
-архитектуру смотреть уже на исправленном коде. Выполняется в свежем контексте — встроенными
-командами ревью клиента или субагентом-ревьюером (`references/runtime.md`); он не видит рассуждений, которыми код
-оправдан, — в этом его ценность.
+Отдельный взгляд на diff в поисках регрессий и ошибок поведения — до архитектурного ревью,
+чтобы архитектуру смотреть уже на исправленном коде. Выполняется в свежем контексте ролью
+`regression-reviewer` (`references/runtime.md`); она не видит рассуждений, которыми код
+оправдан, — в этом её ценность.
 
 1. **Пересчитать риск** по фактическому diff (фаза 0) и взять уровень из таблицы фазы 0.
-2. **Ревью на баги уровня `low` | `medium` | `high`** — способом из `references/runtime.md`.
-   Уровень передаётся всегда. Цель по умолчанию — коммиты ветки сверх upstream плюс
-   незакоммиченные изменения. Автоисправления и публикация комментариев не используются:
-   правки идут циклом фазы 3, а не автоматом.
+2. **Ревью на баги уровня `low` | `medium` | `high`** — роль `regression-reviewer` способом
+   из `references/runtime.md`. Передаются всегда: цель (по умолчанию — коммиты ветки сверх
+   целевой ветки слияния плюс незакоммиченные изменения), уровень и намерение изменения одним абзацем из
+   требований задачи — без рассуждений о том, почему код верен. На `high`, если у клиента
+   есть встроенное ревью кода, оно запускается тем же уровнем вторым мнением; находки обоих
+   разбираются вместе, дубли сливаются. Автоисправления и публикация комментариев не
+   используются: правки идут циклом фазы 3, а не автоматом.
 3. **Ревью безопасности** — если diff задевает пути раздела «Безопасность» `REVIEW.md`. Его
    находки разбираются так же, как ниже.
-4. **Сверить diff с «Повторяющимися находками».** Встроенные ревью клиентов `REVIEW.md` не
-   читают. Поэтому этот шаг
-   делается сам:
-   отобрать правила, чей glob-якорь совпал с путями diff (`git ls-files ':(glob)<якорь>'`
-   против списка файлов diff), и проверить по каждому изменённые строки этих путей. Нарушение
-   правила — находка того же разбора, со ссылкой на правило. Правила с несовпавшим якорем не
-   читаются.
+4. **Проверить покрытие отчёта.** Ревьюер сам сверяет diff с «Повторяющимися находками» и
+   «Чек-листами стека» `REVIEW.md` и перечисляет прочитанные файлы. В «Не проверено» есть
+   файлы с логикой — дочитать их повторным запуском роли только по этим файлам (это не
+   круг правок); не удалось — назвать в отчёте фазы 6. Ревью выполнено без роли (встроенной
+   командой или сокращённо) — сверку с «Повторяющимися находками» сделать самому: правила,
+   чей glob-якорь совпал с путями diff (`git ls-files ':(glob)<якорь>'`), по изменённым
+   строкам этих путей.
 5. **Отсеять шум.** Правила — из `REVIEW.md` (разделы «Как здесь выглядит сбой», «Не
    ревьюить», «Правила замечаний»); без него действуют те же правила по умолчанию: находки в
    сгенерированном, сборочном и стороннем коде отбрасываются; каждая оставшаяся — `файл:строка`

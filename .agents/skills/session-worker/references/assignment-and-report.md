@@ -611,8 +611,8 @@ final_receipt_ref: null
   `git commit --no-edit`; возвращает автору только смысловой конфликт.
 - **Пакетная проверка** на закреплённом tip: final verifier (ниже) и reviewer
   (`role: verifier`, `verification_phase: batch_review`) работают параллельно. Reviewer —
-  не автор, не integrator, не соавтор; read-only, тестов не гоняет; ревью на баги и
-  архитектуру всего `start_oid..tip` по процедуре проектного `dev` с уровнем по размеру и
+  не автор, не integrator, не соавтор; read-only, тестов не гоняет; ревью на баги (роль
+  `regression-reviewer`) и архитектуру всего `start_oid..tip` по процедуре проектного `dev` с уровнем по размеру и
   риску путей; находки — в `findings_ref`, число блокирующих — в receipt.
 - **Раунд исправлений** — новое назначение dev-lead с `dev_scope: full` в ветке
   `orch/<run>/fix-<n>` от tip; integrator вливает её с быстрыми проверками brief; затем
@@ -707,7 +707,9 @@ Git-receipt этой policy: policy, observed repository/common_dir/worktree, ta
 Pass открывает parent `acceptance=accepted` для всего запуска. Слияние интеграции в
 `target_ref`, push и PR — только по отдельному решению пользователя: для локального слияния
 parent назначает Git-owner по `git-grant`, результат снова проверяет независимый verifier.
-Уборка worktree и веток — служебная операция parent после acceptance.
+Уборка worktree и веток — служебная операция parent после acceptance; после доказанного
+влития tip интеграции в `target_ref` parent сам удаляет все worktree и ветки `orch/<run>/*`,
+включая интеграционную, без `--force`/`-D`.
 
 ## Coordinator-summary
 
@@ -801,6 +803,7 @@ verifier. Phase map уже frozen и связана criteria_version, в receipt
 Для content git_receipt=null; для not_applicable — {applicability: not_applicable, reason: ...}.
 Для batch_review git_receipt=null, `criteria: []` (критерии проверяет final verifier),
 `verdict: pass` только при `findings_blocking: 0`; сверка criterion IDs к нему не применяется.
+Блокирующие находки — Important ревью на баги, blocker архитектуры и major без записанного компромисса; Nit, Pre-existing и minor — неблокирующие.
 
 ## Независимый audit и acceptance
 

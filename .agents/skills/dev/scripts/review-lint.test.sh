@@ -115,6 +115,21 @@ clean | sed 's|до: 2027-01-01|до: 2026-10-22|' | check "истёкший с�
 	check "дубль правила" 1 "правило повторяется дословно: миграция обратима"
 { clean | sed 's|^- `docs/\*\*` — документация$|- `docs/**` — документация\
 - `docs/**` — документация|'; } | check "дубль пункта" 1 "пункт повторяется дословно"
+checks() {
+	printf '\n## Чек-листы стека\n\n<!-- - [нет/**] закомментированный пункт не читается -->\n'
+	echo "- [migrations/**] новая колонка NOT NULL — с DEFAULT или в две миграции"
+	echo "- [src/**] ошибка ввода-вывода не глотается молча"
+}
+{ clean; checks; } | check "чек-листы стека" 0 "нарушений нет"
+{ clean; checks; echo "- без якоря"; } | check "пункт чек-листа без якоря" 1 "пункт не по формату"
+{ clean; checks; echo "- [lib/**] мёртвый якорь"; } | check "мёртвый якорь чек-листа" 1 "якорь [lib/**] не совпадает"
+{ clean; checks; printf '\n## Чек-листы стека\n'; } |
+	check "повтор заголовка чек-листов" 1 "«## Чек-листы стека» повторяется 2 раз"
+{
+	clean; checks
+	i=1
+	while [ $i -le 19 ]; do echo "- [docs/**] проверка номер $i"; i=$((i + 1)); done
+} | check "больше 20 пунктов чек-листа" 1 "пунктов 21, потолок 20"
 # Набор установлен в .agents/skills (DeepSeek Harness, Hermes и др.), а не в .claude/.
 mkdir -p "$repo/.agents/skills" && mv "$repo/.claude/skills/dev" "$repo/.agents/skills/dev"
 clean | sed 's|`.claude/skills/dev/\*\*`|`.agents/skills/dev/**`|' | check "dev в .agents/skills" 0 "нарушений нет"
