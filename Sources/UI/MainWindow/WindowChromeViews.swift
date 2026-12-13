@@ -11,8 +11,7 @@ struct PanelStripeButton: View {
         Button {
             layout.togglePanel(descriptor.id)
         } label: {
-            Image(systemName: descriptor.symbol)
-                .font(.system(size: 14))
+            PanelIconView(icon: descriptor.icon)
                 .frame(width: 28, height: 28)
                 .foregroundStyle(Color.theme(showing ? .textPrimary : .textSecondary))
                 .background {

@@ -11,7 +11,7 @@ extension PanelDescriptor {
     ) -> PanelDescriptor {
         PanelDescriptor(
             id: .pullRequests, title: "Pull Requests", zone: .left, order: 300,
-            symbol: "arrow.triangle.pull"
+            icon: .octicon(.gitPullRequest)
         ) { context in
             PullRequestsPanelView(context: context, model: makeModel(context))
         }

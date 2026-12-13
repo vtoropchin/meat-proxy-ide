@@ -62,22 +62,30 @@ public struct PanelDescriptor: Identifiable {
     public let zone: PanelZone
     /// Порядок кнопок в зоне: меньше — выше (левее). Стандартные панели — шагом 100.
     public let order: Int
-    /// Имя SF Symbol для кнопки на полосе инструментов.
-    public let symbol: String
+    /// Иконка кнопки на полосе инструментов: SF Symbol или Octicon.
+    public let icon: PanelIcon
     /// Создаёт вью панели. Вызывается один раз на окно, при первом показе панели;
     /// вью живёт, пока открыто окно, и сохраняет своё состояние при переключении панелей.
     public let makeView: @MainActor (ProjectContext) -> NSView
 
     public init(
-        id: PanelID, title: String, zone: PanelZone, order: Int, symbol: String,
+        id: PanelID, title: String, zone: PanelZone, order: Int, icon: PanelIcon,
         makeView: @escaping @MainActor (ProjectContext) -> NSView
     ) {
         self.id = id
         self.title = title
         self.zone = zone
         self.order = order
-        self.symbol = symbol
+        self.icon = icon
         self.makeView = makeView
+    }
+
+    /// Панель с иконкой — SF Symbol.
+    public init(
+        id: PanelID, title: String, zone: PanelZone, order: Int, symbol: String,
+        makeView: @escaping @MainActor (ProjectContext) -> NSView
+    ) {
+        self.init(id: id, title: title, zone: zone, order: order, icon: .system(symbol), makeView: makeView)
     }
 
     /// Панель на SwiftUI: вью оборачивается в `NSHostingView`.
@@ -85,7 +93,14 @@ public struct PanelDescriptor: Identifiable {
         id: PanelID, title: String, zone: PanelZone, order: Int, symbol: String,
         content: @escaping @MainActor (ProjectContext) -> Content
     ) {
-        self.init(id: id, title: title, zone: zone, order: order, symbol: symbol) { context in
+        self.init(id: id, title: title, zone: zone, order: order, icon: .system(symbol), content: content)
+    }
+
+    public init<Content: View>(
+        id: PanelID, title: String, zone: PanelZone, order: Int, icon: PanelIcon,
+        content: @escaping @MainActor (ProjectContext) -> Content
+    ) {
+        self.init(id: id, title: title, zone: zone, order: order, icon: icon) { context in
             NSHostingView(rootView: content(context))
         }
     }
@@ -149,9 +164,9 @@ public struct PanelRegistry {
     public static var standard: PanelRegistry {
         var registry = PanelRegistry()
         registry.register(.placeholder(.project, "Project", .left, order: 100, symbol: "folder"))
-        registry.register(.placeholder(.commit, "Commit", .left, order: 200, symbol: "checkmark.circle"))
+        registry.register(.placeholder(.commit, "Commit", .left, order: 200, icon: .octicon(.gitCommit)))
         registry.register(.placeholder(.terminal, "Terminal", .bottom, order: 100, symbol: "apple.terminal"))
-        registry.register(.placeholder(.gitLog, "Git", .bottom, order: 200, symbol: "point.3.connected.trianglepath.dotted"))
+        registry.register(.placeholder(.gitLog, "Git", .bottom, order: 200, icon: .octicon(.gitBranch)))
         registry.register(.placeholder(.find, "Find", .bottom, order: 300, symbol: "magnifyingglass"))
         return registry
     }
@@ -162,8 +177,14 @@ extension PanelDescriptor {
     public static func placeholder(
         _ id: PanelID, _ title: String, _ zone: PanelZone, order: Int, symbol: String
     ) -> PanelDescriptor {
-        PanelDescriptor(id: id, title: title, zone: zone, order: order, symbol: symbol) { _ in
-            PlaceholderPanelView(title: title, symbol: symbol)
+        placeholder(id, title, zone, order: order, icon: .system(symbol))
+    }
+
+    public static func placeholder(
+        _ id: PanelID, _ title: String, _ zone: PanelZone, order: Int, icon: PanelIcon
+    ) -> PanelDescriptor {
+        PanelDescriptor(id: id, title: title, zone: zone, order: order, icon: icon) { (_: ProjectContext) in
+            PlaceholderPanelView(title: title, icon: icon)
         }
     }
 }
@@ -171,16 +192,20 @@ extension PanelDescriptor {
 /// Пустая панель: значок и название по центру.
 public struct PlaceholderPanelView: View {
     let title: String
-    let symbol: String
+    let icon: PanelIcon
 
     public init(title: String, symbol: String) {
+        self.init(title: title, icon: .system(symbol))
+    }
+
+    public init(title: String, icon: PanelIcon) {
         self.title = title
-        self.symbol = symbol
+        self.icon = icon
     }
 
     public var body: some View {
         VStack(spacing: 8) {
-            Image(systemName: symbol).font(.system(size: 28, weight: .light))
+            PanelIconView(icon: icon, size: 28).fontWeight(.light)
             Text(title).font(.system(size: 13))
         }
         .foregroundStyle(Color.theme(.textDisabled))

@@ -6,7 +6,7 @@ extension PanelDescriptor {
     /// Панель Git log (снизу): заменяет заглушку `.gitLog`.
     public static var gitLogPanel: PanelDescriptor {
         PanelDescriptor(
-            id: .gitLog, title: "Git", zone: .bottom, order: 200, symbol: "point.3.connected.trianglepath.dotted"
+            id: .gitLog, title: "Git", zone: .bottom, order: 200, icon: .octicon(.gitBranch)
         ) { context in
             GitLogViewController(repository: context.repository, context: context).view
         }
