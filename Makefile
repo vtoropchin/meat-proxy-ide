@@ -6,6 +6,7 @@
 #   make install  — make app + установка в /Applications
 #   make notarize — make app + подпись Developer ID, нотаризация, staple, build/MeatProxyIDE-<версия>.zip
 #   make install-notarized — make notarize + установка в /Applications
+#   make staple   — повторить staple + проверку + zip для уже нотаризованной сборки
 #   make run      — открыть установленное приложение
 #   make clean    — удалить .build и build
 
@@ -27,7 +28,7 @@ VERSION        = $(shell /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersion
 NOTARY_ZIP    := $(BUILD_DIR)/$(APP_NAME)-notary.zip
 DIST_ZIP       = $(BUILD_DIR)/$(APP_NAME)-$(VERSION).zip
 
-.PHONY: build test arch-check app icon install install-notarized notarize sign-release copy-to-applications run clean
+.PHONY: build test arch-check app icon install install-notarized notarize staple sign-release copy-to-applications run clean
 
 build: arch-check
 	swift build $(SWIFT_FLAGS)
@@ -65,8 +66,15 @@ notarize: sign-release
 	@test -r "$(ASC_ENV_FILE)" || { echo "No App Store Connect API key config: $(ASC_ENV_FILE)"; exit 2; }
 	. "$(ASC_ENV_FILE)" && xcrun notarytool submit "$(NOTARY_ZIP)" \
 		--key "$$ASC_KEY_PATH" --key-id "$$ASC_KEY_ID" --issuer "$$ASC_ISSUER_ID" --wait
-	xcrun stapler staple "$(APP_BUNDLE)"
-	xcrun stapler validate "$(APP_BUNDLE)"
+	$(MAKE) staple
+
+# Тикет нотаризации раздаётся через CloudKit; сразу после Accepted запрос часто обрывается
+# (Error 68, «network connection was lost») — повторяем с паузой.
+staple:
+	@for i in 1 2 3 4 5 6; do \
+		xcrun stapler staple "$(APP_BUNDLE)" && xcrun stapler validate "$(APP_BUNDLE)" && exit 0; \
+		echo "stapler failed (attempt $$i/6), retrying in 15 s..."; sleep 15; \
+	done; exit 68
 	spctl --assess --type execute --verbose=2 "$(APP_BUNDLE)"
 	rm -f "$(NOTARY_ZIP)"
 	ditto -c -k --keepParent "$(APP_BUNDLE)" "$(DIST_ZIP)"
