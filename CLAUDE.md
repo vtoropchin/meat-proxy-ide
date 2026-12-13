@@ -7,8 +7,10 @@
 
 - Swift 6 (language mode 6), Swift Package Manager; Xcode-проекта нет, сборка — `swift build`.
 - AppKit lifecycle (`NSApplication` + делегат в `main.swift`), SwiftUI внутри окон через `NSHostingView`.
-- macOS 27+, без App Sandbox, без подписи сертификатом: `make app` делает только ad-hoc подпись
-  бандла (`codesign --sign -`), локальная сборка в `/Applications`.
+- macOS 27+, без App Sandbox: `make app` делает ad-hoc подпись бандла (`codesign --sign -`),
+  локальная сборка в `/Applications`. Для распространения — `make notarize`: Developer ID
+  (Team `HV938ZQXJN`) + hardened runtime, нотаризация ключом App Store Connect API из
+  `~/.config/apple-developer/asc.env` (не профилем Keychain: из песочницы агента его не видно), staple.
 - Тесты — Swift Testing (`import Testing`).
 - Бюджет: < 150 МБ RAM, старт < 1 с. Тяжёлые зависимости не добавлять; новая сторонняя
   зависимость — только осознанным решением.
@@ -60,6 +62,8 @@ make build      # debug-сборка всех модулей
 make test       # архитектурный тест + swift test
 make app        # Release-сборка и упаковка build/MeatProxyIDE.app
 make install    # make app + установка в /Applications/MeatProxyIDE.app
+make notarize   # make app + подпись Developer ID, нотаризация, staple, build/MeatProxyIDE-<версия>.zip
+make install-notarized  # make notarize + установка в /Applications
 make run        # открыть установленное приложение
 make clean      # удалить .build и build
 ```

@@ -4,6 +4,8 @@
 #   make app      — Release-сборка и упаковка build/MeatProxyIDE.app
 #   make icon     — пересобрать Support/AppIcon.icns из Support/AppIcon.svg
 #   make install  — make app + установка в /Applications
+#   make notarize — make app + подпись Developer ID, нотаризация, staple, build/MeatProxyIDE-<версия>.zip
+#   make install-notarized — make notarize + установка в /Applications
 #   make run      — открыть установленное приложение
 #   make clean    — удалить .build и build
 
@@ -15,8 +17,17 @@ INSTALL_DIR   := /Applications
 # Компилятор отвергает import модуля, не объявленного зависимостью цели в Package.swift.
 SWIFT_FLAGS   := --explicit-target-dependency-import-check error
 RELEASE_BIN    = $(shell swift build -c release --show-bin-path)/$(APP_NAME)
+# Подпись для распространения: сертификат «Developer ID Application» из login keychain
+# (первый найденный; переопределить: make notarize DEVELOPER_ID="Developer ID Application: …").
+DEVELOPER_ID  ?= $(shell security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -n 1)
+# Нотаризация — ключом App Store Connect API (команды Team): файл с ASC_KEY_PATH, ASC_KEY_ID,
+# ASC_ISSUER_ID. Профиль notarytool в Keychain не годится: из песочницы агента его не видно.
+ASC_ENV_FILE  ?= $(HOME)/.config/apple-developer/asc.env
+VERSION        = $(shell /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Support/Info.plist)
+NOTARY_ZIP    := $(BUILD_DIR)/$(APP_NAME)-notary.zip
+DIST_ZIP       = $(BUILD_DIR)/$(APP_NAME)-$(VERSION).zip
 
-.PHONY: build test arch-check app icon install run clean
+.PHONY: build test arch-check app icon install install-notarized notarize sign-release copy-to-applications run clean
 
 build: arch-check
 	swift build $(SWIFT_FLAGS)
@@ -42,7 +53,32 @@ app: arch-check
 icon:
 	sh scripts/make-icon.sh
 
+# Developer ID + hardened runtime + secure timestamp (нужна сеть) — требования нотаризации.
+sign-release: app
+	@test -n "$(DEVELOPER_ID)" || { echo "No 'Developer ID Application' identity in keychain"; exit 1; }
+	codesign --force --options runtime --timestamp --sign "$(DEVELOPER_ID)" "$(APP_BUNDLE)"
+	codesign --verify --strict --deep --verbose=2 "$(APP_BUNDLE)"
+
+notarize: sign-release
+	rm -f "$(NOTARY_ZIP)" "$(DIST_ZIP)"
+	ditto -c -k --keepParent "$(APP_BUNDLE)" "$(NOTARY_ZIP)"
+	@test -r "$(ASC_ENV_FILE)" || { echo "No App Store Connect API key config: $(ASC_ENV_FILE)"; exit 2; }
+	. "$(ASC_ENV_FILE)" && xcrun notarytool submit "$(NOTARY_ZIP)" \
+		--key "$$ASC_KEY_PATH" --key-id "$$ASC_KEY_ID" --issuer "$$ASC_ISSUER_ID" --wait
+	xcrun stapler staple "$(APP_BUNDLE)"
+	xcrun stapler validate "$(APP_BUNDLE)"
+	spctl --assess --type execute --verbose=2 "$(APP_BUNDLE)"
+	rm -f "$(NOTARY_ZIP)"
+	ditto -c -k --keepParent "$(APP_BUNDLE)" "$(DIST_ZIP)"
+	@echo "Notarized: $(APP_BUNDLE), $(DIST_ZIP)"
+
 install: app
+	$(MAKE) copy-to-applications
+
+install-notarized: notarize
+	$(MAKE) copy-to-applications
+
+copy-to-applications:
 	@if pgrep -x $(APP_NAME) >/dev/null; then \
 		echo "Quitting running $(APP_NAME)..."; \
 		osascript -e 'tell application id "$(BUNDLE_ID)" to quit' || true; \
