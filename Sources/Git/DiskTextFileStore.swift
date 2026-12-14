@@ -36,6 +36,29 @@ public struct DiskTextFileStore: TextFileAccess {
         }
     }
 
+    public func readResource(_ path: RepoPath, maxBytes: Int) async throws(EditorFileError) -> FileReadResult {
+        // Ссылки разрешаются до проверки границы и размера: у самой ссылки размер — длина пути.
+        let target = try resolve(path).resolvingSymlinksInPath()
+        let rootPath = URL(fileURLWithPath: root.path, isDirectory: true).resolvingSymlinksInPath().path
+        guard target.path.hasPrefix(rootPath + "/") else {
+            throw EditorFileError(kind: .other, message: "«\(path)» ведёт за пределы рабочего дерева")
+        }
+        return try await run { () throws(EditorFileError) -> FileReadResult in
+            do {
+                let values = try target.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+                guard values.isRegularFile == true else {
+                    throw EditorFileError(kind: .other, message: "«\(path)» — не обычный файл")
+                }
+                if let size = values.fileSize, size > maxBytes { return .tooLarge(size: size) }
+                return .content(Array(try Data(contentsOf: target, options: [])))
+            } catch let error as EditorFileError {
+                throw error
+            } catch {
+                throw Self.map(error, path: path)
+            }
+        }
+    }
+
     public func write(_ bytes: [UInt8], to path: RepoPath) async throws(EditorFileError) {
         // Запись по ссылке меняет файл, на который она указывает, а не саму ссылку.
         let url = try resolve(path).resolvingSymlinksInPath()

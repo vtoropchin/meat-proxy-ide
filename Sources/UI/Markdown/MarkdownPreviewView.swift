@@ -9,6 +9,7 @@ final class MarkdownPreviewView: NSView, NSTextViewDelegate {
     /// Картинки из репозитория: не больше штук и байт на каждую.
     static let maxImages = 40
     static let maxImageBytes = 4 << 20
+    static let maxTotalImageBytes = 16 << 20
 
     let scrollView: NSScrollView
     let textView: NSTextView
@@ -85,12 +86,14 @@ final class MarkdownPreviewView: NSView, NSTextViewDelegate {
     /// Картинки только из репозитория: удалённые не загружаются (приватность).
     private func loadImages(_ destinations: [String]) async -> [String: NSImage] {
         var images: [String: NSImage] = [:]
+        var total = 0
         for destination in destinations.prefix(Self.maxImages) {
             guard case .file(let file) = MarkdownLink(destination: destination, in: path),
-                let bytes = await readFile(file, Self.maxImageBytes),
+                let bytes = await readFile(file, min(Self.maxImageBytes, Self.maxTotalImageBytes - total)),
                 let image = NSImage(data: Data(bytes))
             else { continue }
             images[destination] = image
+            total += bytes.count
         }
         return images
     }
@@ -101,6 +104,13 @@ final class MarkdownPreviewView: NSView, NSTextViewDelegate {
         textView.textStorage?.setAttributedString(rendering.text)
         scroll(toY: origin.y)
         didRender()
+    }
+
+    /// ⌘F из меню редактора: поиск по тексту предпросмотра.
+    @objc func editorFind(_ sender: Any?) {
+        let item = NSMenuItem()
+        item.tag = NSTextFinder.Action.showFindInterface.rawValue
+        textView.performTextFinderAction(item)
     }
 
     /// Прокрутить на заголовок с якорем.

@@ -43,6 +43,23 @@ import Testing
         }
     }
 
+    @Test func resourceFollowsLinksOnlyInsideTheTreeAndChecksTheTargetSize() async throws {
+        let manager = FileManager.default
+        _ = try make("img/real.png", "12345")
+        let outside = manager.temporaryDirectory.appendingPathComponent("mpide-outside-\(UUID().uuidString)")
+        try Data("secret".utf8).write(to: outside)
+        defer { try? manager.removeItem(at: outside) }
+        try manager.createSymbolicLink(
+            at: directory.appendingPathComponent("inside.png"),
+            withDestinationURL: directory.appendingPathComponent("img/real.png"))
+        try manager.createSymbolicLink(at: directory.appendingPathComponent("escape.png"), withDestinationURL: outside)
+
+        #expect(try await store.readResource("inside.png", maxBytes: 100) == .content(Array("12345".utf8)))
+        #expect(try await store.readResource("inside.png", maxBytes: 3) == .tooLarge(size: 5))
+        await #expect(throws: EditorFileError.self) { try await store.readResource("escape.png", maxBytes: 100) }
+        await #expect(throws: EditorFileError.self) { try await store.readResource("img", maxBytes: 100) }
+    }
+
     @Test func pathOutsideRootIsRejected() async {
         do {
             _ = try await store.read("../outside", maxBytes: 10)

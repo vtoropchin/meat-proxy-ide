@@ -211,6 +211,24 @@ private struct Files: TextFileAccess {
         #expect(f.window.firstResponder === f.pane.editor.textView)
     }
 
+    @Test func openingAtPositionLeavesPreviewMode() async throws {
+        let f = try await fixture(.preview)
+        f.session.reveal(TextPosition(line: 1, column: 1), in: "a.md")
+        await wait { f.model.mode == .split }
+        #expect(f.model.mode == .split)
+        #expect(!f.pane.editor.isHidden)
+    }
+
+    @Test func findCommandWorksFromPreview() async throws {
+        let f = try await fixture(.preview)
+        f.pane.focus()
+        var responder: NSResponder? = f.window.firstResponder
+        while let current = responder, !current.responds(to: #selector(EditorPane.editorFind(_:))) {
+            responder = current.nextResponder
+        }
+        #expect(responder === f.pane.preview)
+    }
+
     @Test func linksOpenInBrowserOrEditor() async throws {
         let f = try await fixture(.preview)
         for link in ["https://example.com/", "docs/b.md", "javascript:alert(1)"] {

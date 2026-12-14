@@ -47,6 +47,12 @@ final class MarkdownPane: NSView, EditorTabContent {
         ])
 
         editor.textDidChangeHandler = { [weak self] in self?.sourceChanged() }
+        // Переход к позиции (Find in Files) в «Preview» не виден: режим становится «Split».
+        editor.willRevealHandler = { [weak self] in
+            guard let self, self.mode.mode == .preview else { return }
+            self.mode.select(.split)
+            self.apply(.split)
+        }
         let clip = editor.sourceScrollView.contentView
         clip.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(
@@ -98,7 +104,14 @@ final class MarkdownPane: NSView, EditorTabContent {
         refresh.schedule { [weak self] in self?.renderNow() }
     }
 
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil, isStale, appliedMode?.showsPreview == true { renderNow() }
+    }
+
     private func renderNow() {
+        // Скрытая вкладка (не в окне) отрисуется при показе.
+        guard window != nil else { return }
         refresh.cancel()
         isStale = false
         let text = editor.textView.string

@@ -5,8 +5,18 @@
 public protocol TextFileAccess: Sendable {
     /// Байты файла. Если файл больше `maxBytes`, содержимое не читается: `.tooLarge(size)`.
     func read(_ path: RepoPath, maxBytes: Int) async throws(EditorFileError) -> FileReadResult
+    /// Ресурс документа (картинка предпросмотра), читаемый без действия пользователя: только
+    /// обычный файл внутри рабочего дерева — ссылка, уводящая наружу, это ошибка.
+    func readResource(_ path: RepoPath, maxBytes: Int) async throws(EditorFileError) -> FileReadResult
     /// Записать байты целиком (атомарно: временный файл и замена).
     func write(_ bytes: [UInt8], to path: RepoPath) async throws(EditorFileError)
+}
+
+extension TextFileAccess {
+    /// Для реализаций без ссылок (память) — обычное чтение.
+    public func readResource(_ path: RepoPath, maxBytes: Int) async throws(EditorFileError) -> FileReadResult {
+        try await read(path, maxBytes: maxBytes)
+    }
 }
 
 public enum FileReadResult: Equatable, Sendable {

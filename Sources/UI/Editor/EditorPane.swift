@@ -25,6 +25,8 @@ final class EditorPane: NSView, NSTextViewDelegate, EditorTabContent {
     var editor: EditorPane { self }
     /// Текст буфера изменён: набором или перечитыванием с диска.
     var textDidChangeHandler: () -> Void = {}
+    /// Сейчас будет переход к позиции: обёртка показывает скрытый исходник.
+    var willRevealHandler: () -> Void = {}
     let textView: NSTextView
     let gutter: EditorGutterView
     private(set) var placeholder: NSView?
@@ -275,6 +277,7 @@ final class EditorPane: NSView, NSTextViewDelegate, EditorTabContent {
             session?.didReveal(request, in: document.path)
             return
         }
+        willRevealHandler()
         // Переход выполняется после того, как вью попало в окно и получило размер.
         Task { @MainActor [weak self] in
             guard let self else { return }

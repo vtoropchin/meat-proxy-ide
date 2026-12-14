@@ -252,7 +252,7 @@ public final class EditorSession {
     /// Байты файла репозитория рядом с документом (картинки предпросмотра Markdown);
     /// `nil` — не читается или больше `maxBytes`.
     public func fileBytes(_ path: RepoPath, maxBytes: Int) async -> [UInt8]? {
-        guard case .content(let bytes) = try? await files.read(path, maxBytes: maxBytes) else { return nil }
+        guard case .content(let bytes) = try? await files.readResource(path, maxBytes: maxBytes) else { return nil }
         return bytes
     }
 
