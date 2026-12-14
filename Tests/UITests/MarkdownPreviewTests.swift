@@ -95,6 +95,31 @@ let b = 2
         #expect(try (attributes(at: "right")[.paragraphStyle] as? NSParagraphStyle)?.alignment == .right)
     }
 
+    @Test func emptyTableCellsKeepTheirPlace() {
+        var renderer = MarkdownRenderer()
+        let text = renderer.render(MarkdownSource("| | B | C |\n|--|--|--|\n| | value | |\n| x | | z |\n| y | | |")).text
+        var cells: [[Int]: String] = [:]
+        text.enumerateAttribute(.paragraphStyle, in: NSRange(location: 0, length: text.length)) { value, range, _ in
+            guard let block = (value as? NSParagraphStyle)?.textBlocks.last as? NSTextTableBlock else { return }
+            let content = (text.string as NSString).substring(with: range)
+            for (offset, line) in content.split(separator: "\n", omittingEmptySubsequences: false).dropLast().enumerated()
+            where offset == 0 {
+                cells[[block.startingRow, block.startingColumn]] = String(line)
+            }
+        }
+        #expect(cells.count == 12, "\(cells)")
+        #expect(cells[[0, 1]] == "B")
+        #expect(cells[[1, 0]] == "")
+        #expect(cells[[1, 1]] == "value")
+        #expect(cells[[2, 2]] == "z")
+        #expect(cells[[3, 2]] == "")
+    }
+
+    @Test func imageWithoutAltShowsItsAddress() {
+        var renderer = MarkdownRenderer()
+        #expect(renderer.render(MarkdownSource("![](https://x.y/a.png)")).text.string == "[https://x.y/a.png]")
+    }
+
     @Test func emptyDocumentRendersNothing() {
         var renderer = MarkdownRenderer()
         #expect(renderer.render(MarkdownSource("")).text.length == 0)

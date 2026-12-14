@@ -48,6 +48,9 @@ struct MarkdownRenderer {
     private var tables: [Int: NSTextTable] = [:]
     private var codeBlocks: [Int: NSTextBlock] = [:]
     private var markedItems: Set<Int> = []
+    /// Таблица, ячейки которой сейчас выводятся. Foundation не отдаёт пустые ячейки, а без
+    /// них TextKit ставит соседние не в свой столбец, поэтому пропуски заполняются здесь.
+    private var openTable: OpenTable?
 
     init(images: [String: NSImage] = [:]) {
         self.images = images
@@ -67,8 +70,11 @@ struct MarkdownRenderer {
             started = true
         }
         if started { appendBlock(runs, intent: intent, in: source.attributed) }
-        // Последний перевод строки дал бы пустую строку внизу.
-        if output.string.hasSuffix("\n") { output.deleteCharacters(in: NSRange(location: output.length - 1, length: 1)) }
+        closeTable()
+        // Последний перевод строки дал бы пустую строку внизу; у ячейки таблицы он нужен.
+        if output.string.hasSuffix("\n"), !endsWithTableCell {
+            output.deleteCharacters(in: NSRange(location: output.length - 1, length: 1))
+        }
         return MarkdownRendering(text: output, anchors: anchors)
     }
 
@@ -114,6 +120,7 @@ struct MarkdownRenderer {
         _ runs: [AttributedString.Runs.Run], intent: PresentationIntent?, in source: AttributedString
     ) {
         let block = Block(intent)
+        if openTable?.identity != block.table?.identity { closeTable() }
         let paragraph = NSMutableParagraphStyle()
         paragraph.paragraphSpacing = 8
         paragraph.lineSpacing = 2
@@ -134,6 +141,9 @@ struct MarkdownRenderer {
             return
         }
         if let table = block.table, let column = block.column {
+            let position = block.row * max(table.columns.count, 1) + column
+            fillCells(upTo: position, table: table, outer: blocks)
+            openTable = OpenTable(identity: table.identity, columns: table.columns, outer: blocks, next: position + 1)
             blocks.append(cellBlock(table: table, row: block.row, column: column))
             paragraph.paragraphSpacing = 0
             paragraph.alignment =
@@ -231,7 +241,7 @@ struct MarkdownRenderer {
         guard let image = images[destination], image.size.width > 0 else {
             var placeholder = attributes
             placeholder[.foregroundColor] = NSColor.theme(.textSecondary)
-            output.append(NSAttributedString(string: "[\(alt.isEmpty ? destination : alt)]", attributes: placeholder))
+            output.append(NSAttributedString(string: "[\(alt.isEmpty || alt == "\u{FFFC}" ? destination : alt)]", attributes: placeholder))
             return
         }
         let attachment = NSTextAttachment()
@@ -244,6 +254,48 @@ struct MarkdownRenderer {
     }
 
     // MARK: - Особые блоки
+
+    private struct OpenTable {
+        let identity: Int
+        let columns: [PresentationIntent.TableColumn]
+        let outer: [NSTextBlock]
+        /// Номер следующей ячейки по строкам.
+        var next: Int
+    }
+
+    private var endsWithTableCell: Bool {
+        guard output.length > 0,
+            let style = output.attribute(.paragraphStyle, at: output.length - 1, effectiveRange: nil)
+                as? NSParagraphStyle
+        else { return false }
+        return style.textBlocks.last is NSTextTableBlock
+    }
+
+    /// Пустые ячейки от следующей ожидаемой до `position` (не включая).
+    private mutating func fillCells(
+        upTo position: Int, table: (identity: Int, columns: [PresentationIntent.TableColumn]), outer: [NSTextBlock]
+    ) {
+        let count = max(table.columns.count, 1)
+        var next = openTable?.identity == table.identity ? openTable?.next ?? 0 : 0
+        while next < position {
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.textBlocks = outer + [cellBlock(table: table, row: next / count, column: next % count)]
+            output.append(
+                NSAttributedString(
+                    string: "\n",
+                    attributes: [.font: NSFont.systemFont(ofSize: Self.bodySize), .paragraphStyle: paragraph]))
+            next += 1
+        }
+    }
+
+    /// Дополнить последнюю строку таблицы.
+    private mutating func closeTable() {
+        guard let table = openTable else { return }
+        let count = max(table.columns.count, 1)
+        let end = (table.next + count - 1) / count * count
+        fillCells(upTo: end, table: (table.identity, table.columns), outer: table.outer)
+        openTable = nil
+    }
 
     private mutating func appendCode(
         _ runs: [AttributedString.Runs.Run], identity: Int, outer: [NSTextBlock], in source: AttributedString
