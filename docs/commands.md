@@ -69,8 +69,9 @@
 `MenuPlacement(menu, group:, order:)`: стандартные меню идут в порядке
 App, File, Edit, View, Navigate, Git, Window, Help (пустые не показываются); своё меню
 `MenuID("Tools")` встаёт перед Window. Группы внутри меню разделяются разделителем
-(по возрастанию `group`), команды в группе — по `order`, затем по ID. Стандартные команды
-идут шагом 100; группа 9 — конец меню (Quit, Close Window, Remotes).
+(по возрастанию `group`), команды в группе — по `order`, затем по ID.
+`MenuPlacement(..., submenu: "Название")` собирает команды группы с одним названием в подменю
+на месте первой из них. Стандартные команды идут шагом 100; группа 9 — конец меню (Quit, Close Window, Remotes).
 `{app}` в названии заменяется названием продукта.
 
 ## Команды и сочетания MVP
@@ -94,6 +95,7 @@ App, File, Edit, View, Navigate, Git, Window, Help (пустые не показ
 | Find…, Replace… | `editorFind`, `editorReplace` | ⌘F / ⌘R | панель поиска/замены в тексте вкладки (цепочка ответчиков: только с фокусом в редакторе) |
 | Line/Column… | `editorGoToLine` | ⌘L | переход к строке и столбцу во вкладке (цепочка ответчиков) |
 | Markdown: Source / Split / Preview | `markdownSource`, `markdownSplit`, `markdownPreview` | — | режим вкладок Markdown-файлов (View; доступны, пока выбрана такая вкладка) |
+| Open in Browser ▸ Default Browser, <браузер> | `openInDefaultBrowser`, `openInBrowser.<bundle id>` | ⌥F2 / — | открыть файл выбранной HTML-вкладки в браузере (View ▸ Open in Browser; правки сначала сохраняются; доступны, пока выбрана такая вкладка) |
 | Project / Commit / Find / Git / Terminal | `projectToolWindow`, `commitToolWindow`, `findToolWindow`, `gitToolWindow`, `terminalToolWindow` | ⌘1 / ⌘0 / ⌘3 / ⌘9 / ⌥F12 | открыть панель или спрятать её зону |
 | Open…, Clone Repository…, Welcome Screen | `openProject`, `cloneRepository`, `welcomeScreen` | ⌘O / — / — | окна рабочего пространства |
 | Close Tab (в остальных окнах — Close Window) | `closeTab` | ⌘W | окно проекта: закрывает выбранную вкладку редактора (файл — с вопросом о несохранённых правках, дифф коммита — сразу), где бы ни стоял фокус; вкладок нет — сигнал, окно остаётся. Другие окна (Welcome, диффы, Remotes): закрывает окно |

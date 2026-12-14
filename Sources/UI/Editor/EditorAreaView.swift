@@ -14,6 +14,8 @@ public struct EditorAreaView: View {
     let openFiles: OpenFilesMonitor?
     let markdownMode: MarkdownViewModeModel
     let openFile: @MainActor (RepoPath) -> Void
+    let browsers: [WebBrowser]
+    let openInBrowser: @MainActor (RepoPath, WebBrowser) -> Void
     /// Связь полосы вкладок с панелями: выбор вкладки диффа щелчком отдаёт ей фокус.
     @State private var panes = EditorPanesLink()
 
@@ -23,6 +25,8 @@ public struct EditorAreaView: View {
         openFiles = context.openFiles
         markdownMode = context.markdownViewMode
         openFile = { [weak context] path in context?.openFile(path) }
+        browsers = context.browserOpening.installedBrowsers
+        openInBrowser = { [weak context] path, browser in context?.openInBrowser([path], in: browser) }
     }
 
     /// Вью для `PanelRegistry.setEditorArea`.
@@ -56,7 +60,7 @@ public struct EditorAreaView: View {
             ZStack {
                 EditorPanesRepresentable(
                     session: session, reader: repository.reader, link: panes, markdownMode: markdownMode,
-                    openFile: openFile)
+                    openFile: openFile, browsers: browsers, openInBrowser: openInBrowser)
                 if session.tabs.isEmpty {
                     EmptyEditorView()
                 }
@@ -253,10 +257,13 @@ struct EditorPanesRepresentable: NSViewRepresentable {
     let link: EditorPanesLink
     let markdownMode: MarkdownViewModeModel
     let openFile: @MainActor (RepoPath) -> Void
+    let browsers: [WebBrowser]
+    let openInBrowser: @MainActor (RepoPath, WebBrowser) -> Void
 
     func makeNSView(context: Context) -> EditorPanesContainer {
         let container = EditorPanesContainer(
-            session: session, reader: reader, markdownMode: markdownMode, openFile: openFile)
+            session: session, reader: reader, markdownMode: markdownMode, openFile: openFile,
+            browsers: browsers, openInBrowser: openInBrowser)
         link.container = container
         return container
     }
@@ -276,6 +283,10 @@ final class EditorPanesContainer: NSView {
     private let reader: any DiffReading
     private let markdownMode: MarkdownViewModeModel
     private let openFile: @MainActor (RepoPath) -> Void
+    private let browsers: [WebBrowser]
+    private let openInBrowser: @MainActor (RepoPath, WebBrowser) -> Void
+    /// Панель иконок браузеров; есть, пока выбрана вкладка HTML-файла.
+    private(set) var browserBar: BrowserIconBar?
     private var panes: [RepoPath: any EditorTabContent] = [:]
     /// Панель диффа коммита: создаётся при первом показе, освобождается с закрытием вкладки.
     private(set) var commitDiffPane: CommitDiffPane?
@@ -285,8 +296,11 @@ final class EditorPanesContainer: NSView {
 
     init(
         session: EditorSession, reader: any DiffReading, markdownMode: MarkdownViewModeModel = MarkdownViewModeModel(),
-        openFile: @escaping @MainActor (RepoPath) -> Void = { _ in }
+        openFile: @escaping @MainActor (RepoPath) -> Void = { _ in }, browsers: [WebBrowser] = [],
+        openInBrowser: @escaping @MainActor (RepoPath, WebBrowser) -> Void = { _, _ in }
     ) {
+        self.browsers = browsers
+        self.openInBrowser = openInBrowser
         self.session = session
         self.reader = reader
         self.markdownMode = markdownMode
@@ -340,6 +354,7 @@ final class EditorPanesContainer: NSView {
         case nil:
             return hideShown()
         }
+        defer { updateBrowserBar(for: selectedTab) }
         guard pane !== shown else { return applyCommitDiffFocus() }
         shown?.removeFromSuperview()
         pane.translatesAutoresizingMaskIntoConstraints = false
@@ -381,6 +396,30 @@ final class EditorPanesContainer: NSView {
     private func hideShown() {
         shown?.removeFromSuperview()
         shown = nil
+        updateBrowserBar(for: nil)
+    }
+
+    /// Панель браузеров — поверх панели выбранной HTML-вкладки.
+    private func updateBrowserBar(for tab: EditorTab?) {
+        guard case .file(let path) = tab, HTMLFile.matches(path), !browsers.isEmpty else {
+            browserBar?.removeFromSuperview()
+            browserBar = nil
+            return
+        }
+        let bar = browserBar ?? BrowserIconBar(browsers: browsers) { [weak self] browser in
+            guard let self, let path = session.selectedPath else { return }
+            openInBrowser(path, browser)
+        }
+        browserBar = bar
+        guard bar.superview !== self || subviews.last !== bar else { return }
+        bar.removeFromSuperview()
+        bar.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(bar)
+        NSLayoutConstraint.activate([
+            bar.topAnchor.constraint(equalTo: topAnchor, constant: 6),
+            // Отступ оставляет свободным вертикальный скроллер.
+            bar.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -18),
+        ])
     }
 }
 

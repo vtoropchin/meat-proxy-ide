@@ -60,6 +60,7 @@ public struct Keymap: Hashable, Sendable {
         .push: .stroke("k", [.command, .shift]),
         .updateProject: .stroke("t", [.command]),
         .showDiff: .stroke("d", [.command]),
+        .openInDefaultBrowser: .stroke(.function(2), [.option]),
         .rollback: .stroke("z", [.command, .option]),
         .minimizeWindow: .stroke("m", [.command]),
     ])
