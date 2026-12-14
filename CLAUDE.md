@@ -309,6 +309,24 @@ make clean      # удалить .build и build
   `refs/merge-requests/N/head`) через `FetchOptions.refspecs`, без новых ссылок. В git и URL
   попадают только полные hex от хостинга (`ObjectID.fullHex`); ссылки браузера — только http(s).
 
+## Markdown: Source / Split / Preview (модель Core, вью UI)
+
+Модель — `Sources/Core/Markdown`, вью — `Sources/UI/Markdown`, хранилище режима — Main
+(`UserDefaults`, ключ `editor.markdownViewMode`).
+
+- `MarkdownFile.matches` (`.md`, `.markdown`, `.mdown`, `.mkd`) решает, у каких вкладок есть режимы;
+  `MarkdownViewModeModel` один на приложение (по умолчанию Split), передаётся окнам через
+  `ProjectWindowEnvironment.markdownViewMode`. Переключатель в полосе вкладок и
+  View ▸ Markdown: Source / Split / Preview (`Command.markdownViewCommands`, без сочетаний).
+- Вкладка — `MarkdownPane`: обычный `EditorPane` и `MarkdownPreviewView` в `MarkdownSplitView`.
+  Редактор живёт во всех режимах; скрытый исходник фокус не берёт. Предпросмотр перестраивается
+  через 300 мс после правки, в Split прокрутка следует за исходником пропорционально.
+- Рендер — `AttributedString(markdown:)` → `MarkdownRenderer` → `NSTextView` на TextKit 1
+  (таблицы, цитаты и код — `NSTextBlock`); без WKWebView и сторонних зависимостей.
+- Ссылки разбирает `MarkdownLink` (Core): http/https/mailto — браузер, файлы репозитория —
+  вкладка редактора, `#якорь` — прокрутка; прочие схемы и пути вне репозитория игнорируются.
+  Картинки — только из репозитория, удалённые не загружаются (alt-текст).
+
 ## Подсветка синтаксиса (порт Core, адаптер Syntax)
 
 Порт — `Sources/Core/Editor/SyntaxHighlighting.swift`, адаптер — `Sources/Syntax`

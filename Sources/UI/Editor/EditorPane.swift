@@ -5,8 +5,15 @@ import SwiftUI
 /// Содержимое одной вкладки: текст (NSTextView на TextKit 2 с полем номеров и отметок)
 /// или заглушка для бинарных и слишком больших файлов. Буфер правки живёт здесь,
 /// модели `EditorDocument` он доступен через `textSource`.
+/// Содержимое вкладки файла в центральной области: сам редактор или обёртка вокруг него.
 @MainActor
-final class EditorPane: NSView, NSTextViewDelegate {
+protocol EditorTabContent: NSView {
+    var editor: EditorPane { get }
+    func focus()
+}
+
+@MainActor
+final class EditorPane: NSView, NSTextViewDelegate, EditorTabContent {
     /// Задержка пересчёта отметок и подсветки после правки.
     static let editDebounce: Duration = .milliseconds(250)
 
@@ -14,6 +21,12 @@ final class EditorPane: NSView, NSTextViewDelegate {
     private weak var session: EditorSession?
 
     private let scrollView: NSScrollView
+    var sourceScrollView: NSScrollView { scrollView }
+    var editor: EditorPane { self }
+    /// Текст буфера изменён: набором или перечитыванием с диска.
+    var textDidChangeHandler: () -> Void = {}
+    /// Сейчас будет переход к позиции: обёртка показывает скрытый исходник.
+    var willRevealHandler: () -> Void = {}
     let textView: NSTextView
     let gutter: EditorGutterView
     private(set) var placeholder: NSView?
@@ -76,7 +89,8 @@ final class EditorPane: NSView, NSTextViewDelegate {
 
     /// Фокус в текст при показе вкладки.
     func focus() {
-        guard placeholder == nil else { return }
+        // Скрытый исходник (Markdown «Preview») фокус не берёт: набор шёл бы вслепую.
+        guard placeholder == nil, !isHiddenOrHasHiddenAncestor else { return }
         window?.makeFirstResponder(textView)
     }
 
@@ -171,6 +185,7 @@ final class EditorPane: NSView, NSTextViewDelegate {
             textView.string = ""
             showPlaceholder(for: reason)
         }
+        textDidChangeHandler()
     }
 
     private func showPlaceholder(for reason: UnsupportedReason) {
@@ -202,6 +217,7 @@ final class EditorPane: NSView, NSTextViewDelegate {
     func textDidChange(_ notification: Notification) {
         session?.markEdited(document.path)
         invalidateLines()
+        textDidChangeHandler()
         pendingEdit?.cancel()
         pendingEdit = Task { [weak self] in
             try? await Task.sleep(for: Self.editDebounce)
@@ -264,6 +280,8 @@ final class EditorPane: NSView, NSTextViewDelegate {
         // Переход выполняется после того, как вью попало в окно и получило размер.
         Task { @MainActor [weak self] in
             guard let self else { return }
+            // Здесь, а не выше: запрос может прийти из `init`, когда обработчик ещё не задан.
+            self.willRevealHandler()
             let offset = self.currentLineIndex().offset(of: request.position)
             let range = NSRange(location: offset, length: 0)
             self.textView.setSelectedRange(range)

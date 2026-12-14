@@ -15,6 +15,8 @@ public struct ProjectWindowEnvironment {
     public var makeEditor: (@MainActor (Repository) -> EditorSession)?
     /// Пауза в наборе до автосохранения редактора.
     public var autosaveIdleDelay: Duration = EditorAutosave.defaultIdleDelay
+    /// Режим Markdown-вкладок, общий для всех окон; `nil` — у каждого окна свой, без сохранения.
+    public var markdownViewMode: MarkdownViewModeModel?
 
     public init(
         panels: PanelRegistry, layoutStore: any WindowLayoutStore,
@@ -54,7 +56,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         let watcher = environment.fileWatching?.makeWatcher(repository: repository, openFiles: openFiles)
         context = ProjectContext(
             project: project, repository: repository, layout: layout, watcher: watcher, openFiles: openFiles,
-            editor: environment.makeEditor?(repository))
+            editor: environment.makeEditor?(repository), markdownViewMode: environment.markdownViewMode)
 
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
