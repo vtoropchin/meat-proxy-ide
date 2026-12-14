@@ -45,6 +45,9 @@ let package = Package(
         // Вендорная грамматика dotenv (C): у upstream-пакета манифест не подключает внешний сканер.
         .target(name: "TreeSitterDotenv", path: "Sources/TreeSitterDotenv", exclude: ["README.md", "LICENSE", "queries"],
             publicHeadersPath: "include", cSettings: [.headerSearchPath(".")]),
+        // Вендорная грамматика Makefile (C): у upstream нет Package.swift.
+        .target(name: "TreeSitterMake", path: "Sources/TreeSitterMake", exclude: ["README.md", "LICENSE", "queries"],
+            publicHeadersPath: "include", cSettings: [.headerSearchPath(".")]),
         // Адаптер подсветки синтаксиса (tree-sitter): реализует порт Core `SyntaxHighlighting`.
         .target(name: "Syntax", dependencies: [
             "Core",
@@ -64,6 +67,7 @@ let package = Package(
             .product(name: "TreeSitterMarkdown", package: "tree-sitter-markdown"),
             .product(name: "TreeSitterBash", package: "tree-sitter-bash"),
             "TreeSitterDotenv",
+            "TreeSitterMake",
         ]),
         // Доставка: AppKit/SwiftUI, видит только Core.
         .target(name: "UI", dependencies: [

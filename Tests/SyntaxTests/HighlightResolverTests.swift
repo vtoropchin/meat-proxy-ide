@@ -184,7 +184,7 @@ import Testing
     }
 
     @Test func unknownOrHiddenFilesHaveNoLanguage() {
-        #expect(SyntaxLanguage(path: "Makefile") == nil)
+        #expect(SyntaxLanguage(path: "Dockerfile") == nil)
         #expect(SyntaxLanguage(path: ".gitignore") == nil)
         #expect(SyntaxLanguage(path: "dir.ts/file") == nil)
         #expect(SyntaxLanguage(path: "notes.txt") == nil)

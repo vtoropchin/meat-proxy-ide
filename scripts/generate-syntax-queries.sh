@@ -51,6 +51,7 @@ emit() {
     emit markdownInline tree-sitter-markdown/tree-sitter-markdown-inline/queries/highlights.scm
     emit bash tree-sitter-bash/queries/highlights.scm
     emit dotenv Sources/TreeSitterDotenv/queries/highlights.scm scripts/syntax-queries/dotenv.scm
+    emit make Sources/TreeSitterMake/queries/highlights.scm scripts/syntax-queries/make.scm
     echo '}'
 } > "$out"
 echo "Wrote $out"
