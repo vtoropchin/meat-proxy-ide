@@ -10,6 +10,12 @@ On an M1 Pro with a 50,000-file repository, the app opens a usable window in abo
 
 Version 0.1.0. Expect rough edges.
 
+## Download
+
+Get `MeatProxyIDE-<version>.zip` from the [latest release](https://github.com/vtoropchin/meat-proxy-ide/releases/latest), unzip it and move `MeatProxyIDE.app` to `/Applications`. The app is signed with a Developer ID and notarized by Apple, so macOS opens it without a warning. It needs macOS 27 or later and `git`.
+
+To build the app yourself, see [Build and install](#build-and-install).
+
 ## What it does
 
 - Commit panel with a checkbox per changed line. You pick lines in the side-by-side diff and commit them without touching the staging area: the commit is built in a temporary index, so your own index stays as it was.
