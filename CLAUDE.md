@@ -85,6 +85,13 @@ make clean      # удалить .build и build
   Новый push в ту же ветку отменяет её незавершённый прогон (`concurrency`).
 - Локально остаются быстрые проверки по месту (`make arch-check`, `swift build --target …`,
   `swift test --filter …`); если пользователь запретил нагрузку на машину — только CI.
+- Раннеры macOS 26/27 нестабильны (декабрь 2026): задача может не получить машину и через ~15 мин
+  снимается — `cancelled`, ноль шагов, аннотация «The job was not acquired by Runner of type hosted
+  even after multiple attempts». Это нехватка машин у GitHub, а не падение тестов: не чинить
+  workflow и не менять метку, а перезапустить позже (`gh run rerun <id>`). Нужен результат сейчас —
+  локальный `make test`, если пользователь разрешил нагрузку на машину; иначе сказать, что тесты не
+  прогнаны. `macos-26`/`macos-latest` не замена: тестам нужен macOS 27. Платный тариф личного
+  аккаунта не помогает (`xcode-27` и так бесплатен; larger runners — только организациям на Team).
 - Push, меняющий `.github/workflows/`, требует у токена права `workflow`
   (`gh auth refresh -s workflow`, git через `gh auth setup-git`).
 
