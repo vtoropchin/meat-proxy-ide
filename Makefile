@@ -46,6 +46,7 @@ app: arch-check
 	cp "$(RELEASE_BIN)" "$(APP_BUNDLE)/Contents/MacOS/$(APP_NAME)"
 	cp Support/Info.plist "$(APP_BUNDLE)/Contents/Info.plist"
 	cp Support/AppIcon.icns "$(APP_BUNDLE)/Contents/Resources/AppIcon.icns"
+	cp LICENSE THIRD-PARTY-NOTICES.md "$(APP_BUNDLE)/Contents/Resources/"
 	printf 'APPL????' > "$(APP_BUNDLE)/Contents/PkgInfo"
 	# Ad-hoc подпись бандла (без сертификата): запечатывает Info.plist, codesign --verify проходит.
 	codesign --force --sign - "$(APP_BUNDLE)"
