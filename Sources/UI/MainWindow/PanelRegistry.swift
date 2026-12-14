@@ -25,6 +25,8 @@ public final class ProjectContext {
     public private(set) lazy var branches = BranchesModel(repository: repository)
     /// Вкладки редактора: панели открывают файлы через `editor.open(path, at:)`.
     public let editor: EditorSession
+    /// Режим Markdown-вкладок: один на приложение (Main), по умолчанию — свой у окна.
+    public let markdownViewMode: MarkdownViewModeModel
     /// Показать PR/MR в приложении (после создания). По умолчанию — запомнить его в
     /// `pendingPullRequest` и открыть панель `.pullRequests` (если она есть); панель при
     /// создании забирает запомненный PR/MR и ставит свой обработчик.
@@ -34,13 +36,15 @@ public final class ProjectContext {
 
     public init(
         project: ProjectLocation, repository: Repository, layout: ProjectLayout,
-        watcher: WorkspaceWatcher? = nil, openFiles: OpenFilesMonitor? = nil, editor: EditorSession? = nil
+        watcher: WorkspaceWatcher? = nil, openFiles: OpenFilesMonitor? = nil, editor: EditorSession? = nil,
+        markdownViewMode: MarkdownViewModeModel? = nil
     ) {
         self.project = project
         self.repository = repository
         self.layout = layout
         self.watcher = watcher
         self.openFiles = openFiles
+        self.markdownViewMode = markdownViewMode ?? MarkdownViewModeModel()
         let editor = editor ?? EditorSession(files: UnavailableTextFiles(), baseline: repository.reader)
         self.editor = editor
         // Редактор сообщает монитору об открытых файлах; указания монитора применяет окно.

@@ -12,6 +12,8 @@ public struct EditorAreaView: View {
     let session: EditorSession
     let repository: Repository
     let openFiles: OpenFilesMonitor?
+    let markdownMode: MarkdownViewModeModel
+    let openFile: @MainActor (RepoPath) -> Void
     /// Связь полосы вкладок с панелями: выбор вкладки диффа щелчком отдаёт ей фокус.
     @State private var panes = EditorPanesLink()
 
@@ -19,6 +21,8 @@ public struct EditorAreaView: View {
         session = context.editor
         repository = context.repository
         openFiles = context.openFiles
+        markdownMode = context.markdownViewMode
+        openFile = { [weak context] path in context?.openFile(path) }
     }
 
     /// Вью для `PanelRegistry.setEditorArea`.
@@ -37,7 +41,7 @@ public struct EditorAreaView: View {
                 }
             }
             if !session.tabs.isEmpty {
-                EditorTabBar(session: session, panes: panes)
+                EditorTabBar(session: session, panes: panes, markdownMode: markdownMode)
             }
             if let failure = session.openFailure {
                 EditorMessageBar(text: failure.error.message, symbol: "exclamationmark.triangle.fill") {
@@ -50,7 +54,9 @@ public struct EditorAreaView: View {
                 EditorMessageBar(text: "Файл удалён с диска; ⌘S создаст его заново", symbol: "trash", dismiss: nil)
             }
             ZStack {
-                EditorPanesRepresentable(session: session, reader: repository.reader, link: panes)
+                EditorPanesRepresentable(
+                    session: session, reader: repository.reader, link: panes, markdownMode: markdownMode,
+                    openFile: openFile)
                 if session.tabs.isEmpty {
                     EmptyEditorView()
                 }
@@ -75,8 +81,21 @@ public struct EditorAreaView: View {
 struct EditorTabBar: View {
     let session: EditorSession
     let panes: EditorPanesLink
+    let markdownMode: MarkdownViewModeModel
 
     var body: some View {
+        HStack(spacing: 0) {
+            tabStrip
+            if session.selectedPath.map(MarkdownFile.matches) == true {
+                MarkdownModePicker(model: markdownMode)
+            }
+        }
+        .frame(height: 30)
+        .background(Color.theme(.panelBackground))
+        .overlay(alignment: .bottom) { Color.theme(.separator).frame(height: 1) }
+    }
+
+    private var tabStrip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 0) {
                 ForEach(session.documents) { document in
@@ -104,9 +123,45 @@ struct EditorTabBar: View {
                 }
             }
         }
-        .frame(height: 30)
-        .background(Color.theme(.panelBackground))
-        .overlay(alignment: .bottom) { Color.theme(.separator).frame(height: 1) }
+    }
+}
+
+/// Переключатель режима Markdown-вкладки: исходник, исходник и предпросмотр, предпросмотр.
+struct MarkdownModePicker: View {
+    let model: MarkdownViewModeModel
+
+    var body: some View {
+        Picker("Markdown View Mode", selection: Binding(get: { model.mode }, set: { model.select($0) })) {
+            ForEach(MarkdownViewMode.allCases, id: \.self) { mode in
+                Image(systemName: mode.symbol)
+                    .accessibilityLabel(mode.title)
+                    .help(mode.title)
+                    .tag(mode)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .controlSize(.small)
+        .fixedSize()
+        .padding(.horizontal, 8)
+    }
+}
+
+extension MarkdownViewMode {
+    var title: String {
+        switch self {
+        case .source: "Source"
+        case .split: "Split"
+        case .preview: "Preview"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .source: "chevron.left.forwardslash.chevron.right"
+        case .split: "rectangle.split.2x1"
+        case .preview: "eye"
+        }
     }
 }
 
@@ -196,9 +251,12 @@ struct EditorPanesRepresentable: NSViewRepresentable {
     let session: EditorSession
     let reader: any DiffReading
     let link: EditorPanesLink
+    let markdownMode: MarkdownViewModeModel
+    let openFile: @MainActor (RepoPath) -> Void
 
     func makeNSView(context: Context) -> EditorPanesContainer {
-        let container = EditorPanesContainer(session: session, reader: reader)
+        let container = EditorPanesContainer(
+            session: session, reader: reader, markdownMode: markdownMode, openFile: openFile)
         link.container = container
         return container
     }
@@ -216,16 +274,23 @@ final class EditorPanesLink {
 final class EditorPanesContainer: NSView {
     private let session: EditorSession
     private let reader: any DiffReading
-    private var panes: [RepoPath: EditorPane] = [:]
+    private let markdownMode: MarkdownViewModeModel
+    private let openFile: @MainActor (RepoPath) -> Void
+    private var panes: [RepoPath: any EditorTabContent] = [:]
     /// Панель диффа коммита: создаётся при первом показе, освобождается с закрытием вкладки.
     private(set) var commitDiffPane: CommitDiffPane?
     private(set) weak var shown: NSView?
     /// Вкладку диффа выбрали щелчком: фокус в дифф, как только панель покажется.
     private var wantsCommitDiffFocus = false
 
-    init(session: EditorSession, reader: any DiffReading) {
+    init(
+        session: EditorSession, reader: any DiffReading, markdownMode: MarkdownViewModeModel = MarkdownViewModeModel(),
+        openFile: @escaping @MainActor (RepoPath) -> Void = { _ in }
+    ) {
         self.session = session
         self.reader = reader
+        self.markdownMode = markdownMode
+        self.openFile = openFile
         super.init(frame: .zero)
         track()
     }
@@ -238,6 +303,8 @@ final class EditorPanesContainer: NSView {
     private func track() {
         withObservationTracking {
             sync(documents: session.documents, selectedTab: session.selectedTab, commitDiff: session.commitDiff)
+            let mode = markdownMode.mode
+            for case let pane as MarkdownPane in panes.values { pane.apply(mode) }
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in self?.track() }
         }
@@ -246,7 +313,7 @@ final class EditorPanesContainer: NSView {
     private func sync(documents: [EditorDocument], selectedTab: EditorTab?, commitDiff: CommitDiffTab?) {
         // Закрытые вкладки освобождают свои панели.
         let open = Set(documents.map(\.path))
-        for (path, pane) in panes where !open.contains(path) || pane.document !== session.document(for: path) {
+        for (path, pane) in panes where !open.contains(path) || pane.editor.document !== session.document(for: path) {
             pane.removeFromSuperview()
             panes[path] = nil
         }
@@ -267,11 +334,7 @@ final class EditorPanesContainer: NSView {
             pane = diffPane
         case .file(let path):
             guard let selected = session.document(for: path) else { return hideShown() }
-            let editorPane = panes[path] ?? {
-                let pane = EditorPane(document: selected, session: session)
-                panes[path] = pane
-                return pane
-            }()
+            let editorPane = panes[path] ?? makeContent(for: selected)
             pane = editorPane
             focus = { editorPane.focus() }
         case nil:
@@ -290,6 +353,16 @@ final class EditorPanesContainer: NSView {
         shown = pane
         focus?()
         applyCommitDiffFocus()
+    }
+
+    private func makeContent(for document: EditorDocument) -> any EditorTabContent {
+        let editor = EditorPane(document: document, session: session)
+        let content: any EditorTabContent =
+            MarkdownFile.matches(document.path)
+            ? MarkdownPane(editor: editor, mode: markdownMode, session: session, openFile: openFile)
+            : editor
+        panes[document.path] = content
+        return content
     }
 
     /// Отдать фокус вкладке диффа коммита (выбор щелчком по полосе вкладок): сразу, если она

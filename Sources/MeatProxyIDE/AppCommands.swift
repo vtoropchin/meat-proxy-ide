@@ -52,6 +52,8 @@ enum AppCommands {
 
         // Редактор (Save All ⌘S, Find ⌘F, Replace ⌘R, Line/Column ⌘L; Recent Files ⌘E — в слоте «Поиск файлов»):
         registry.register(Command.editorCommands)
+        // Markdown: View ▸ Markdown: Source / Split / Preview (без сочетаний).
+        registry.register(Command.markdownViewCommands)
 
         // Дерево проекта (⌘1 уже переключает панель Project):
         // registry.register(...)

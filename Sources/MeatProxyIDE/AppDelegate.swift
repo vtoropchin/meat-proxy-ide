@@ -38,22 +38,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // нет, инкрементальный разбор не нужен) и деревьев не хранят.
         let syntax = TreeSitterHighlighter(cacheBudget: Self.syntaxCacheBudget)
         DiffViewerController.defaultHighlighter = TreeSitterHighlighter(cacheLimit: 0)
-        let windows = WindowManager(
-            product: product,
-            projectEnvironment: ProjectWindowEnvironment(
-                panels: ProjectPanels.registry(ProjectPanels.Dependencies(pullRequests: pullRequests)),
-                layoutStore: UserDefaultsWindowLayoutStore(),
-                fileWatching: LiveFileWatchingFactory(environment: .app),
-                makeRepository: { project in
-                    let root = RepositoryRoot(path: project.path)
-                    return Repository(root: root, git: git.client(for: root))
-                },
-                makeEditor: { repository in
-                    EditorSession(
-                        files: DiskTextFileStore(root: repository.root), baseline: repository.reader, highlighter: syntax)
-                }
-            )
+        var projectEnvironment = ProjectWindowEnvironment(
+            panels: ProjectPanels.registry(ProjectPanels.Dependencies(pullRequests: pullRequests)),
+            layoutStore: UserDefaultsWindowLayoutStore(),
+            fileWatching: LiveFileWatchingFactory(environment: .app),
+            makeRepository: { project in
+                let root = RepositoryRoot(path: project.path)
+                return Repository(root: root, git: git.client(for: root))
+            },
+            makeEditor: { repository in
+                EditorSession(
+                    files: DiskTextFileStore(root: repository.root), baseline: repository.reader, highlighter: syntax)
+            }
         )
+        // Режим Markdown-вкладок общий для всех окон и переживает перезапуск.
+        projectEnvironment.markdownViewMode = MarkdownViewModeModel(store: UserDefaultsMarkdownViewModeStore())
+        let windows = WindowManager(product: product, projectEnvironment: projectEnvironment)
         let workspace = Workspace(
             locator: GitRepositoryLocator(cli: git),
             cloner: GitRepositoryCloner(cli: git),
