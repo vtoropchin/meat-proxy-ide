@@ -243,7 +243,7 @@ public struct PlaceholderPanelView: View {
 
 /// Браузеры недоступны: окно собрано без адаптера системы (тесты, превью).
 struct UnavailableWebBrowsers: WebBrowserOpening {
-    func installedBrowsers() -> [WebBrowser] { [] }
+    func installedApplications() -> [WebBrowserCandidate] { [] }
 
     func open(fileAtPath path: String, in browser: WebBrowser?) async throws(WebBrowserError) {
         throw WebBrowserError(message: "Открытие в браузере не подключено")

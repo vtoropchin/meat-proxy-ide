@@ -39,7 +39,12 @@ private final class FakeBrowsers: WebBrowserOpening {
     private(set) var opened: [(path: String, browser: WebBrowser?)] = []
     var onOpen: () -> Void = {}
 
-    func installedBrowsers() -> [WebBrowser] { installed }
+    /// Приложения системы; `installed` — те из них, что открывают и http, и .html.
+    var applications: [WebBrowserCandidate]?
+
+    func installedApplications() -> [WebBrowserCandidate] {
+        applications ?? installed.map { WebBrowserCandidate(browser: $0, opensHTTP: true, opensHTML: true) }
+    }
 
     func open(fileAtPath path: String, in browser: WebBrowser?) async throws(WebBrowserError) {
         onOpen()
@@ -84,6 +89,29 @@ private final class FakeBrowsers: WebBrowserOpening {
     @Test func duplicatedApplicationIsListedOnce() {
         let safari = WebBrowser(id: "com.apple.Safari", name: "Safari")
         #expect(WebBrowser.ordered([safari, safari]) == [safari])
+    }
+}
+
+@MainActor
+@Suite struct WebBrowserSelectionTests {
+    private func candidate(_ id: String, http: Bool = true, html: Bool = true) -> WebBrowserCandidate {
+        WebBrowserCandidate(browser: WebBrowser(id: id, name: id), opensHTTP: http, opensHTML: html)
+    }
+
+    @Test func browserMustOpenHTTPAndHTMLToo() {
+        let browsers = FakeBrowsers()
+        browsers.applications = [
+            candidate("app.zen"), candidate("app.httpsOnly", http: false), candidate("app.noHTML", html: false),
+            candidate("com.apple.Safari"),
+        ]
+        #expect(OpenInBrowser(browsers: browsers).installedBrowsers.map(\.id) == ["com.apple.Safari", "app.zen"])
+    }
+
+    /// iTerm заявляет и https, и http, и .html, но браузером не является.
+    @Test func knownNonBrowsersAreLeftOut() {
+        let browsers = FakeBrowsers()
+        browsers.applications = [candidate("com.googlecode.iterm2"), candidate("org.mozilla.firefox")]
+        #expect(OpenInBrowser(browsers: browsers).installedBrowsers.map(\.id) == ["org.mozilla.firefox"])
     }
 }
 

@@ -358,7 +358,8 @@ make clean      # удалить .build и build
 `Sources/UI/Browsers`.
 
 - `HTMLFile.matches` (`.html`, `.htm`, `.xhtml` без учёта регистра). Браузеры — приложения,
-  открывающие https; порядок `WebBrowser.ordered` (известные первыми, затем по имени). Список
+  открывающие https, http и .html (`WebBrowser.browsers`; не-браузеры вроде iTerm — в
+  `WebBrowser.nonBrowserIDs`); порядок `WebBrowser.ordered` (известные первыми, затем по имени). Список
   читается один раз за запуск. Открывается `file://` файла на диске, без веб-сервера; «по
   умолчанию» — браузер для https, а не приложение для типа файла.
 - `OpenInBrowser` сначала записывает правки вкладки (`EditorSession.saveIfModified` дожидается

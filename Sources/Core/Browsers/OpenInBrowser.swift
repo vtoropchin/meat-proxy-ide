@@ -19,7 +19,7 @@ public struct OpenInBrowser {
 
     /// Установленные браузеры в порядке показа.
     public var installedBrowsers: [WebBrowser] {
-        WebBrowser.ordered(browsers.installedBrowsers())
+        WebBrowser.browsers(from: browsers.installedApplications())
     }
 
     /// - Parameters:

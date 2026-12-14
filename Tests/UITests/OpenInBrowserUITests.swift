@@ -30,7 +30,9 @@ final class RecordingBrowsers: WebBrowserOpening {
     var installed = [firefox, safari]
     private(set) var opened: [(path: String, browser: WebBrowser?)] = []
 
-    func installedBrowsers() -> [WebBrowser] { installed }
+    func installedApplications() -> [WebBrowserCandidate] {
+        installed.map { WebBrowserCandidate(browser: $0, opensHTTP: true, opensHTML: true) }
+    }
 
     func open(fileAtPath path: String, in browser: WebBrowser?) async throws(WebBrowserError) {
         opened.append((path, browser))
