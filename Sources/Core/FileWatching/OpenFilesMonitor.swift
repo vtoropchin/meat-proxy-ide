@@ -90,6 +90,12 @@ public final class OpenFilesMonitor {
 
     public var trackedPaths: Set<RepoPath> { Set(files.keys) }
 
+    /// Файл изменён на диске, а во вкладке есть правки: записывать его нельзя, пока
+    /// пользователь не выбрал версию.
+    public func isAwaitingResolution(_ path: RepoPath) -> Bool {
+        conflicts.contains { $0.path == path }
+    }
+
     /// Файл открыт; `diskContent` — прочитанная с диска версия (`nil` — нового файла ещё нет).
     public func track(_ path: RepoPath, diskContent: [UInt8]?) {
         files[path] = TrackedFile(version: bumpVersion(), known: diskContent.map(ContentFingerprint.init))

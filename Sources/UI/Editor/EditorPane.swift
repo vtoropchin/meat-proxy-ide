@@ -27,6 +27,10 @@ final class EditorPane: NSView, NSTextViewDelegate, EditorTabContent {
     var textDidChangeHandler: () -> Void = {}
     /// Сейчас будет переход к позиции: обёртка показывает скрытый исходник.
     var willRevealHandler: () -> Void = {}
+    /// Верхний отступ текста изменился: показана или убрана строка поиска.
+    var topInsetDidChange: () -> Void = {}
+    /// Высота строки поиска/замены над текстом; 0 — её нет.
+    var topInset: CGFloat { scrollView.contentView.contentInsets.top }
     let textView: NSTextView
     let gutter: EditorGutterView
     private(set) var placeholder: NSView?
@@ -58,7 +62,10 @@ final class EditorPane: NSView, NSTextViewDelegate, EditorTabContent {
         gutter.lineIndex = { [weak self] in self?.currentLineIndex() ?? LineIndex() }
         // Панель освобождена — nil: модель возьмёт снимок, а не пустую строку.
         document.textSource = { [weak self] in self?.textView.string }
-        clipView.insetsDidChange = { [weak self] in self?.updateTextWidth() }
+        clipView.insetsDidChange = { [weak self] in
+            self?.updateTextWidth()
+            self?.topInsetDidChange()
+        }
         track()
     }
 

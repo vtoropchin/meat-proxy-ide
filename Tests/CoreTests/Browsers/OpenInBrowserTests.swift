@@ -184,6 +184,28 @@ private final class FakeBrowsers: WebBrowserOpening {
         #expect(await files.writes == 1)
     }
 
+    /// Конфликт с диском, возникший, пока команда ждала идущую запись, не перезаписывается.
+    @Test func conflictRaisedWhileWaitingForASaveIsNotOverwritten() async {
+        let editor = await editor(["a.html"])
+        edit(editor, "a.html", "one")
+        await files.holdWrites()
+        let first = Task { await editor.save("a.html") }
+        while await files.waitingWrites == 0 { await Task.yield() }
+        edit(editor, "a.html", "two")
+        var blocked = false
+        let opening = Task {
+            await OpenInBrowser(browsers: browsers)(
+                "a.html", in: nil, root: root, editor: editor, isBlocked: { _ in blocked })
+        }
+        for _ in 0..<50 { await Task.yield() }
+        blocked = true
+        await files.releaseWrites()
+        _ = await first.value
+        #expect(await opening.value == .changedOnDisk("a.html"))
+        #expect(await files.writes == 1)
+        #expect(browsers.opened.isEmpty)
+    }
+
     @Test func browserFailureIsReported() async {
         let editor = await editor()
         browsers.failure = WebBrowserError(message: "no such app")

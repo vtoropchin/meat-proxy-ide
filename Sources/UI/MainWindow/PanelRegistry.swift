@@ -74,7 +74,7 @@ extension ProjectContext {
             for path in paths {
                 let failure = await browserOpening(
                     path, in: browser, root: repository.root, editor: editor,
-                    isBlocked: { [weak openFiles] path in openFiles?.conflicts.contains { $0.path == path } ?? false })
+                    isBlocked: { [weak openFiles] path in openFiles?.isAwaitingResolution(path) ?? false })
                 if let failure { presentBrowserFailure(failure) }
             }
         }

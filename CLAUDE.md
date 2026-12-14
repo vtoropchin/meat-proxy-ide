@@ -364,7 +364,7 @@ make clean      # удалить .build и build
 - `OpenInBrowser` сначала записывает правки вкладки (`EditorSession.saveIfModified` дожидается
   идущего автосохранения); не записались или файл с конфликтом «изменён на диске» — браузер не
   открывается, ошибка показывается диалогом (`ProjectContext.presentBrowserFailure`).
-- Точки входа: панель иконок в правом верхнем углу HTML-вкладки (`BrowserIconBar`), View ▸ Open
+- Точки входа: панель иконок в правом верхнем углу HTML-вкладки (`BrowserIconBar`, под строкой поиска ⌘F, когда она открыта), View ▸ Open
   in Browser ▸ Default Browser (⌥F2) и браузеры, контекстное меню дерева проекта. Все зовут
   `ProjectContext.openInBrowser`. Окна получают порт `WebBrowserOpening` из
   `ProjectWindowEnvironment.webBrowsers`; в тестах — фейк.

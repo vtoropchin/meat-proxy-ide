@@ -196,6 +196,27 @@ private func settle() async {
         #expect(ButtonTooltipAudit.hoverViolations(in: bar).isEmpty)
     }
 
+    /// Строка поиска (⌘F) не должна оказаться под панелью иконок.
+    @Test func movesBelowTheFindBar() async throws {
+        let area = area()
+        defer { area.window.close() }
+        area.window.orderFrontRegardless()
+        await area.session.open("a.html")
+        await settle()
+        let bar = try #require(area.container.browserBar)
+        let pane = try #require(area.container.shown as? EditorPane)
+        let show = NSMenuItem()
+        show.tag = NSTextFinder.Action.showReplaceInterface.rawValue
+        area.window.makeFirstResponder(pane.textView)
+        pane.textView.performTextFinderAction(show)
+        for _ in 0..<50 where !pane.sourceScrollView.isFindBarVisible { try await Task.sleep(for: .milliseconds(20)) }
+        area.container.layoutSubtreeIfNeeded()
+        let findBar = try #require(pane.sourceScrollView.findBarView)
+        let findFrame = area.container.convert(findBar.bounds, from: findBar)
+        #expect(!findFrame.isEmpty)
+        #expect(!bar.frame.intersects(findFrame), "\(bar.frame) \(findFrame)")
+    }
+
     @Test func noBarWithoutInstalledBrowsers() async {
         let area = area(browsers: [])
         defer { area.window.close() }

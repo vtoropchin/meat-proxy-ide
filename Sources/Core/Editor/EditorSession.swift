@@ -237,12 +237,17 @@ public final class EditorSession {
     }
 
     /// Записать правки вкладки, если они есть; идущую запись (автосохранение) дождаться.
-    /// `false` — правки остались не на диске.
-    public func saveIfModified(_ path: RepoPath) async -> Bool {
+    /// Записывается текст буфера на момент вызова `save` (набранное во время записи остаётся
+    /// несохранённым). `isBlocked` проверяется после ожидания: путь нельзя записывать без
+    /// решения пользователя. `false` — запись не удалась или запрещена.
+    public func saveIfModified(
+        _ path: RepoPath, isBlocked: @MainActor (RepoPath) -> Bool
+    ) async -> Bool {
         while let document = document(for: path), document.isSaving {
             await withCheckedContinuation { saveWaiters[path, default: []].append($0) }
         }
         guard let document = document(for: path), document.hasUnsavedChanges else { return true }
+        guard !isBlocked(path) else { return false }
         return await save(path)
     }
 

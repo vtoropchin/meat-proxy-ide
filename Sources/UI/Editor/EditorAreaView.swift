@@ -287,6 +287,7 @@ final class EditorPanesContainer: NSView {
     private let openInBrowser: @MainActor (RepoPath, WebBrowser) -> Void
     /// Панель иконок браузеров; есть, пока выбрана вкладка HTML-файла.
     private(set) var browserBar: BrowserIconBar?
+    private var browserBarTop: NSLayoutConstraint?
     private var panes: [RepoPath: any EditorTabContent] = [:]
     /// Панель диффа коммита: создаётся при первом показе, освобождается с закрытием вкладки.
     private(set) var commitDiffPane: CommitDiffPane?
@@ -372,6 +373,7 @@ final class EditorPanesContainer: NSView {
 
     private func makeContent(for document: EditorDocument) -> any EditorTabContent {
         let editor = EditorPane(document: document, session: session)
+        editor.topInsetDidChange = { [weak self] in self?.positionBrowserBar() }
         let content: any EditorTabContent =
             MarkdownFile.matches(document.path)
             ? MarkdownPane(editor: editor, mode: markdownMode, session: session, openFile: openFile)
@@ -411,15 +413,25 @@ final class EditorPanesContainer: NSView {
             openInBrowser(path, browser)
         }
         browserBar = bar
-        guard bar.superview !== self || subviews.last !== bar else { return }
-        bar.removeFromSuperview()
-        bar.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(bar)
-        NSLayoutConstraint.activate([
-            bar.topAnchor.constraint(equalTo: topAnchor, constant: 6),
-            // Отступ оставляет свободным вертикальный скроллер.
-            bar.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -18),
-        ])
+        if bar.superview !== self || subviews.last !== bar {
+            bar.removeFromSuperview()
+            bar.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(bar)
+            let top = bar.topAnchor.constraint(equalTo: topAnchor)
+            browserBarTop = top
+            NSLayoutConstraint.activate([
+                top,
+                // Отступ оставляет свободным вертикальный скроллер.
+                bar.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -18),
+            ])
+        }
+        positionBrowserBar()
+    }
+
+    /// Панель иконок — под строкой поиска вкладки, если она открыта.
+    private func positionBrowserBar() {
+        guard browserBar != nil, let path = session.selectedPath else { return }
+        browserBarTop?.constant = 6 + (panes[path]?.editor.topInset ?? 0)
     }
 }
 

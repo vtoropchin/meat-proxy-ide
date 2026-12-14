@@ -193,7 +193,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         let repository = context.repository
         editor.autosave = EditorAutosave(
             session: editor, idleDelay: idleDelay,
-            isBlocked: { [weak openFiles] path in openFiles?.conflicts.contains { $0.path == path } ?? false },
+            isBlocked: { [weak openFiles] path in openFiles?.isAwaitingResolution(path) ?? false },
             isPaused: { [weak self] in self?.window?.attachedSheet != nil },
             didSave: { await repository.refresh() })
     }

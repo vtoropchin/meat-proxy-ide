@@ -28,12 +28,11 @@ public struct OpenInBrowser {
     /// - Returns: `nil`, если файл открыт.
     public func callAsFunction(
         _ path: RepoPath, in browser: WebBrowser?, root: RepositoryRoot, editor: EditorSession,
-        isBlocked: @MainActor (RepoPath) -> Bool = { _ in false }
+        isBlocked: @MainActor (RepoPath) -> Bool
     ) async -> Failure? {
         if let document = editor.document(for: path), document.hasUnsavedChanges || document.isSaving {
-            if isBlocked(path) { return .changedOnDisk(path) }
-            if await !editor.saveIfModified(path) {
-                return .notSaved(path, document.saveError?.message ?? "")
+            if await !editor.saveIfModified(path, isBlocked: isBlocked) {
+                return isBlocked(path) ? .changedOnDisk(path) : .notSaved(path, document.saveError?.message ?? "")
             }
         }
         do {
