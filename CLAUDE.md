@@ -71,6 +71,23 @@ make clean      # удалить .build и build
 Отдельный модуль: `swift build --target Core` (`Git`, `UI`, `Syntax`). Проверку импортов делает только полная
 сборка (`make build`/`make test`), сборка одной цели её не выполняет.
 
+## Тесты в GitHub Actions
+
+`.github/workflows/test.yml` гоняет `make test` на hosted-раннере `xcode-27` (macOS 27, arm64)
+при push в любую ветку и на PR; вручную — `gh workflow run test.yml --ref <ветка>`. Репозиторий
+публичный, минуты macOS бесплатны.
+
+- Полный `make test` предпочтительно гонять в CI, а не локально: прогоны разных веток идут
+  параллельно на отдельных раннерах и не нагружают машину пользователя. Особенно когда тесты
+  нужны многим сессиям сразу (orchestrate, несколько worktree): каждая сессия пушит свою ветку
+  и читает свой прогон, а не запускает `swift test` на общей машине.
+- Результат: `gh run list --branch <ветка>`, `gh run view <id> --log-failed`; у PR — `gh pr checks`.
+  Новый push в ту же ветку отменяет её незавершённый прогон (`concurrency`).
+- Локально остаются быстрые проверки по месту (`make arch-check`, `swift build --target …`,
+  `swift test --filter …`); если пользователь запретил нагрузку на машину — только CI.
+- Push, меняющий `.github/workflows/`, требует у токена права `workflow`
+  (`gh auth refresh -s workflow`, git через `gh auth setup-git`).
+
 ## Ядро git (порты Core, адаптер Git)
 
 Модель и порты — `Sources/Core/Repository`, адаптер git CLI — `Sources/Git`. UI и другие
