@@ -18,7 +18,7 @@ A native macOS app for reviewing changes, committing and opening pull requests, 
 - Branches: checkout, create, rename, delete, merge, rebase, fetch, update, push.
 - Merge and rebase conflict resolution; "Ask Agent" hands the conflict to a coding agent (`claude` by default).
 - GitHub pull requests and GitLab merge requests, including self-hosted GitLab: create, list, CI status, local diff.
-- Editor with tree-sitter highlighting for PHP, TypeScript, JavaScript, HTML, CSS, Rust, Go, Python, Swift, SQL, YAML, Markdown, Bash and `.env`.
+- Editor with tree-sitter highlighting for PHP, TypeScript, JavaScript, HTML, CSS, Rust, Go, Python, Swift, SQL, YAML, Markdown, Bash, Makefile and `.env`.
 - Project tree, file search, Find in Files, embedded terminal.
 
 Keymap: [docs/commands.md](docs/commands.md).

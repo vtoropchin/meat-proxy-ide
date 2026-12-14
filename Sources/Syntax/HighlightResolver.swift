@@ -35,6 +35,8 @@ enum CaptureClass: Equatable, Sendable {
     private static let table: [String: CaptureClass] = [
         // Служебные захваты nvim-treesitter и инъекции.
         "spell": .ignored, "nospell": .ignored, "none": .ignored, "conceal": .ignored, "embedded": .ignored,
+        // `@clean` в запросе make — только аргумент предиката `#match?`.
+        "clean": .ignored,
         "keyword": .kind(.keyword), "conditional": .kind(.keyword), "repeat": .kind(.keyword),
         "include": .kind(.keyword), "exception": .kind(.keyword), "storageclass": .kind(.keyword),
         "boolean": .kind(.keyword), "type.qualifier": .kind(.keyword),
