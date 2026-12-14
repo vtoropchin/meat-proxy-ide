@@ -55,6 +55,8 @@ extension CommandID {
     public static let updateProject: CommandID = "updateProject"
     public static let showDiff: CommandID = "showDiff"
     public static let rollback: CommandID = "rollback"
+    // Браузер
+    public static let openInDefaultBrowser: CommandID = "openInDefaultBrowser"
     // Окно
     public static let minimizeWindow: CommandID = "minimizeWindow"
 }
@@ -97,16 +99,21 @@ public struct MenuID: RawRepresentable, Hashable, Codable, Sendable, CustomStrin
     }
 }
 
-/// Место команды в меню: меню, группа (группы разделяются разделителем) и порядок в группе.
+/// Место команды в меню: меню, группа (группы разделяются разделителем), порядок в группе и,
+/// если нужно, подменю.
 public struct MenuPlacement: Hashable, Sendable {
     public let menu: MenuID
     public let group: Int
     public let order: Int
+    /// Название подменю внутри `menu`: команды группы с одним названием собираются в один пункт
+    /// на месте первой из них; `nil` — пункт самого меню.
+    public let submenu: String?
 
-    public init(_ menu: MenuID, group: Int = 0, order: Int = 0) {
+    public init(_ menu: MenuID, group: Int = 0, order: Int = 0, submenu: String? = nil) {
         self.menu = menu
         self.group = group
         self.order = order
+        self.submenu = submenu
     }
 }
 

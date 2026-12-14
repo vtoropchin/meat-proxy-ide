@@ -72,7 +72,24 @@ public final class CommandController: NSObject, NSMenuItemValidation {
             let submenu = NSMenu(title: title)
             for (index, group) in section.groups.enumerated() {
                 if index > 0 { submenu.addItem(.separator()) }
-                group.forEach { submenu.addItem(makeItem(for: $0, appName: appName)) }
+                var nested: [String: NSMenu] = [:]
+                for command in group {
+                    let item = makeItem(for: command, appName: appName)
+                    guard let name = command.spec.menu?.submenu else {
+                        submenu.addItem(item)
+                        continue
+                    }
+                    if let menu = nested[name] {
+                        menu.addItem(item)
+                        continue
+                    }
+                    let menu = NSMenu(title: name)
+                    menu.addItem(item)
+                    nested[name] = menu
+                    let host = NSMenuItem(title: name, action: nil, keyEquivalent: "")
+                    host.submenu = menu
+                    submenu.addItem(host)
+                }
             }
             let host = NSMenuItem(title: title, action: nil, keyEquivalent: "")
             host.submenu = submenu

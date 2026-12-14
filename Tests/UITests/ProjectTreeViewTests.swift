@@ -114,7 +114,8 @@ private func eventually(_ condition: () -> Bool) async {
     private let git = StatusGit()
 
     private func makeView(
-        ignored: Set<RepoPath> = [], watcher: WorkspaceWatcher? = nil, repository: Repository? = nil
+        ignored: Set<RepoPath> = [], watcher: WorkspaceWatcher? = nil, repository: Repository? = nil,
+        webBrowsers: RecordingBrowsers? = nil
     ) -> (ProjectTreeView, ProjectContext) {
         let root = RepositoryRoot(path: "/r")
         let project = ProjectLocation(path: "/r")
@@ -122,7 +123,7 @@ private func eventually(_ condition: () -> Bool) async {
         let context = ProjectContext(
             project: project, repository: repository,
             layout: ProjectLayout(project: project, panels: PanelRegistry.standard.panelIDsByZone, store: NoLayoutStore()),
-            watcher: watcher)
+            watcher: watcher, webBrowsers: webBrowsers)
         let tree = ProjectTree(root: root, listing: disk, ignore: FixedIgnore(ignored: ignored))
         let view = ProjectTreeView(context: context, tree: tree)
         view.frame = NSRect(x: 0, y: 0, width: 300, height: 600)
@@ -220,6 +221,26 @@ private func eventually(_ condition: () -> Bool) async {
         #expect(rows(view) == ["r", "a.swift"])
         view.toggleShowIgnored(nil)
         #expect(rows(view) == ["r", "build", "a.swift"])
+    }
+
+    @Test func contextMenuOfHTMLFileOffersOpenInBrowser() async throws {
+        await disk.set("/r", [file("a.swift"), file("b.html"), file("c.HTM")])
+        let browsers = RecordingBrowsers()
+        let (view, _) = makeView(webBrowsers: browsers)
+        await eventually { view.outlineView.numberOfRows == 4 }
+        let row = { view.outlineView.row(forItem: node(view, $0)) }
+        view.outlineView.selectRowIndexes(IndexSet([row("a.swift"), row("b.html"), row("c.HTM")]), byExtendingSelection: false)
+        let menu = view.outlineView.menu!
+        view.menuNeedsUpdate(menu)
+        let titles = menu.items.filter { !$0.isSeparatorItem }.map(\.title)
+        #expect(titles.prefix(2) == ["Open", "Open in Browser"])
+        let submenu = try #require(menu.items.first { $0.title == "Open in Browser" }?.submenu)
+        #expect(submenu.items.map(\.title) == ["Default Browser", "Safari", "Firefox"])
+
+        view.openInBrowser(submenu.items[2])
+        await eventually { browsers.opened.count == 2 }
+        #expect(browsers.opened.map(\.path) == ["/r/b.html", "/r/c.HTM"])
+        #expect(browsers.opened.map(\.browser) == [RecordingBrowsers.firefox, RecordingBrowsers.firefox])
     }
 
     @Test func watcherChangesUpdateTreeAndKeepExpansion() async throws {

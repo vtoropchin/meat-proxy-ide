@@ -32,8 +32,8 @@ extension FileTreeStatus {
 ///
 /// Обновляется от наблюдателя файлов окна (`context.watcher`), цвета — от снимка статуса
 /// `context.repository.status`. Двойной щелчок, Return и ⌘↓ открывают файл через
-/// `context.openFile`; контекстное меню — Reveal in Finder, копирование пути, показ
-/// игнорируемых файлов.
+/// `context.openFile`; контекстное меню — Open in Browser (HTML), Reveal in Finder,
+/// копирование пути, показ игнорируемых файлов.
 @MainActor
 final class ProjectTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate {
     let context: ProjectContext
@@ -218,6 +218,9 @@ final class ProjectTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         if !nodes.isEmpty {
             if nodes.contains(where: { !$0.isDirectory }) {
                 menu.addItem(item("Open", #selector(openAction(_:))))
+                if !htmlPaths.isEmpty {
+                    menu.addItem(openInBrowserItem())
+                }
                 menu.addItem(.separator())
             }
             if diffPath != nil || canRollback {
@@ -233,6 +236,30 @@ final class ProjectTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         let ignored = item("Show Ignored Files", #selector(toggleShowIgnored(_:)))
         ignored.state = tree.showIgnored ? .on : .off
         menu.addItem(ignored)
+    }
+
+    /// Выбранные HTML-файлы — для «Open in Browser».
+    private var htmlPaths: [RepoPath] {
+        actionNodes.filter { !$0.isDirectory && HTMLFile.matches($0.path) }.map(\.path)
+    }
+
+    private func openInBrowserItem() -> NSMenuItem {
+        let submenu = NSMenu(title: Command.openInBrowserTitle)
+        // Без сочетания: ⌥F2 в меню View действует на вкладку редактора, не на выделение дерева.
+        submenu.addItem(item("Default Browser", #selector(openInBrowser(_:))))
+        for browser in context.browserOpening.installedBrowsers {
+            let entry = item(browser.name, #selector(openInBrowser(_:)))
+            entry.representedObject = browser
+            entry.image = BrowserIcon.image(for: browser)
+            submenu.addItem(entry)
+        }
+        let host = NSMenuItem(title: Command.openInBrowserTitle, action: nil, keyEquivalent: "")
+        host.submenu = submenu
+        return host
+    }
+
+    @objc func openInBrowser(_ sender: NSMenuItem) {
+        context.openInBrowser(htmlPaths, in: sender.representedObject as? WebBrowser)
     }
 
     private func item(_ title: String, _ action: Selector, key: String = "", modifiers: NSEvent.ModifierFlags = []) -> NSMenuItem {

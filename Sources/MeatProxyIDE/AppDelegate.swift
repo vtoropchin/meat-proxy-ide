@@ -53,6 +53,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         // Режим Markdown-вкладок общий для всех окон и переживает перезапуск.
         projectEnvironment.markdownViewMode = MarkdownViewModeModel(store: UserDefaultsMarkdownViewModeStore())
+        let webBrowsers = WorkspaceWebBrowsers()
+        projectEnvironment.webBrowsers = webBrowsers
         let windows = WindowManager(product: product, projectEnvironment: projectEnvironment)
         let workspace = Workspace(
             locator: GitRepositoryLocator(cli: git),
@@ -67,7 +69,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let commands = CommandController(
             registry: AppCommands.registry(
                 AppCommands.Dependencies(
-                    hosting: hosting, pullRequests: pullRequests, fileSearch: FileSearchComposition.makeController())),
+                    hosting: hosting, pullRequests: pullRequests, fileSearch: FileSearchComposition.makeController(),
+                    browsers: OpenInBrowser(browsers: webBrowsers).installedBrowsers)),
             keymap: .jetBrainsMacOS,
             context: { [weak windows] in CommandContext(windows: windows, projectWindow: windows?.keyProjectWindow) })
         commands.install(appName: product.name)

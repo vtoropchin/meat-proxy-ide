@@ -17,6 +17,8 @@ public struct ProjectWindowEnvironment {
     public var autosaveIdleDelay: Duration = EditorAutosave.defaultIdleDelay
     /// Режим Markdown-вкладок, общий для всех окон; `nil` — у каждого окна свой, без сохранения.
     public var markdownViewMode: MarkdownViewModeModel?
+    /// Браузеры системы (Main); `nil` — «Open in Browser» без браузеров.
+    public var webBrowsers: (any WebBrowserOpening)?
 
     public init(
         panels: PanelRegistry, layoutStore: any WindowLayoutStore,
@@ -56,7 +58,8 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         let watcher = environment.fileWatching?.makeWatcher(repository: repository, openFiles: openFiles)
         context = ProjectContext(
             project: project, repository: repository, layout: layout, watcher: watcher, openFiles: openFiles,
-            editor: environment.makeEditor?(repository), markdownViewMode: environment.markdownViewMode)
+            editor: environment.makeEditor?(repository), markdownViewMode: environment.markdownViewMode,
+            webBrowsers: environment.webBrowsers)
 
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
@@ -80,6 +83,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         window.setFrameAutosaveName("project:\(project.path)")
         super.init(window: window)
         window.delegate = self
+        context.presentBrowserFailure = { [weak window] in BrowserFailureAlert.show($0, in: window) }
         conflictsAutoShow = ConflictsAutoShow(repository: repository, layout: layout)
         startAutosave(idleDelay: environment.autosaveIdleDelay)
         refreshRepository()
@@ -189,7 +193,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         let repository = context.repository
         editor.autosave = EditorAutosave(
             session: editor, idleDelay: idleDelay,
-            isBlocked: { [weak openFiles] path in openFiles?.conflicts.contains { $0.path == path } ?? false },
+            isBlocked: { [weak openFiles] path in openFiles?.isAwaitingResolution(path) ?? false },
             isPaused: { [weak self] in self?.window?.attachedSheet != nil },
             didSave: { await repository.refresh() })
     }

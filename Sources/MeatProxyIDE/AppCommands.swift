@@ -35,6 +35,9 @@ enum AppCommands {
 
         // Поиск файлов:
         var fileSearch: FileSearchController
+
+        // Браузеры:
+        var browsers: [WebBrowser]
     }
 
     static func registry(_ dependencies: Dependencies) -> CommandRegistry {
@@ -81,6 +84,9 @@ enum AppCommands {
 
         // Поиск файлов (Search Everywhere ⇧⇧, Go to File ⇧⌘O, Recent Files ⌘E):
         registry.register(dependencies.fileSearch.commands)
+
+        // Браузеры (View ▸ Open in Browser ▸ …, ⌥F2):
+        registry.register(Command.openInBrowserCommands(dependencies.browsers))
     }
 }
 

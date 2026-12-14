@@ -27,6 +27,12 @@ public final class ProjectContext {
     public let editor: EditorSession
     /// Режим Markdown-вкладок: один на приложение (Main), по умолчанию — свой у окна.
     public let markdownViewMode: MarkdownViewModeModel
+    /// «Открыть в браузере»: список установленных браузеров и «сохранить и открыть».
+    public let browserOpening: OpenInBrowser
+    /// Показать ошибку открытия в браузере; окно проекта показывает её своим листом.
+    public var presentBrowserFailure: @MainActor (OpenInBrowser.Failure) -> Void = {
+        BrowserFailureAlert.show($0, in: nil)
+    }
     /// Показать PR/MR в приложении (после создания). По умолчанию — запомнить его в
     /// `pendingPullRequest` и открыть панель `.pullRequests` (если она есть); панель при
     /// создании забирает запомненный PR/MR и ставит свой обработчик.
@@ -37,7 +43,7 @@ public final class ProjectContext {
     public init(
         project: ProjectLocation, repository: Repository, layout: ProjectLayout,
         watcher: WorkspaceWatcher? = nil, openFiles: OpenFilesMonitor? = nil, editor: EditorSession? = nil,
-        markdownViewMode: MarkdownViewModeModel? = nil
+        markdownViewMode: MarkdownViewModeModel? = nil, webBrowsers: (any WebBrowserOpening)? = nil
     ) {
         self.project = project
         self.repository = repository
@@ -45,6 +51,7 @@ public final class ProjectContext {
         self.watcher = watcher
         self.openFiles = openFiles
         self.markdownViewMode = markdownViewMode ?? MarkdownViewModeModel()
+        browserOpening = OpenInBrowser(browsers: webBrowsers ?? UnavailableWebBrowsers())
         let editor = editor ?? EditorSession(files: UnavailableTextFiles(), baseline: repository.reader)
         self.editor = editor
         // Редактор сообщает монитору об открытых файлах; указания монитора применяет окно.
@@ -54,6 +61,22 @@ public final class ProjectContext {
         openPullRequest = { [weak self] pullRequest in
             self?.pendingPullRequest = pullRequest
             self?.layout.showPanel(.pullRequests)
+        }
+    }
+}
+
+extension ProjectContext {
+    /// Открыть файлы в браузере (`nil` — браузер по умолчанию): сначала их правки
+    /// сохраняются; ошибки показываются по одной на файл.
+    @discardableResult
+    public func openInBrowser(_ paths: [RepoPath], in browser: WebBrowser?) -> Task<Void, Never> {
+        Task {
+            for path in paths {
+                let failure = await browserOpening(
+                    path, in: browser, root: repository.root, editor: editor,
+                    isBlocked: { [weak openFiles] path in openFiles?.isAwaitingResolution(path) ?? false })
+                if let failure { presentBrowserFailure(failure) }
+            }
         }
     }
 }
@@ -215,6 +238,15 @@ public struct PlaceholderPanelView: View {
         .foregroundStyle(Color.theme(.textDisabled))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.theme(.panelBackground))
+    }
+}
+
+/// Браузеры недоступны: окно собрано без адаптера системы (тесты, превью).
+struct UnavailableWebBrowsers: WebBrowserOpening {
+    func installedApplications() -> [WebBrowserCandidate] { [] }
+
+    func open(fileAtPath path: String, in browser: WebBrowser?) async throws(WebBrowserError) {
+        throw WebBrowserError(message: "Открытие в браузере не подключено")
     }
 }
 

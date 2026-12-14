@@ -351,6 +351,25 @@ make clean      # удалить .build и build
   вкладка редактора, `#якорь` — прокрутка; прочие схемы и пути вне репозитория игнорируются.
   Картинки — только из репозитория, удалённые не загружаются (alt-текст).
 
+## Открытие HTML в браузере (модель Core, адаптер Main, вью UI)
+
+Модель, порт и вариант использования — `Sources/Core/Browsers`, адаптер `NSWorkspace` —
+`Sources/MeatProxyIDE/WorkspaceWebBrowsers.swift`, меню, панель иконок и диалог ошибки —
+`Sources/UI/Browsers`.
+
+- `HTMLFile.matches` (`.html`, `.htm`, `.xhtml` без учёта регистра). Браузеры — приложения,
+  открывающие https, http и .html (`WebBrowser.browsers`; не-браузеры вроде iTerm — в
+  `WebBrowser.nonBrowserIDs`); порядок `WebBrowser.ordered` (известные первыми, затем по имени). Список
+  читается один раз за запуск. Открывается `file://` файла на диске, без веб-сервера; «по
+  умолчанию» — браузер для https, а не приложение для типа файла.
+- `OpenInBrowser` сначала записывает правки вкладки (`EditorSession.saveIfModified` дожидается
+  идущего автосохранения); не записались или файл с конфликтом «изменён на диске» — браузер не
+  открывается, ошибка показывается диалогом (`ProjectContext.presentBrowserFailure`).
+- Точки входа: панель иконок в правом верхнем углу HTML-вкладки (`BrowserIconBar`, под строкой поиска ⌘F, когда она открыта), View ▸ Open
+  in Browser ▸ Default Browser (⌥F2) и браузеры, контекстное меню дерева проекта. Все зовут
+  `ProjectContext.openInBrowser`. Окна получают порт `WebBrowserOpening` из
+  `ProjectWindowEnvironment.webBrowsers`; в тестах — фейк.
+
 ## Подсветка синтаксиса (порт Core, адаптер Syntax)
 
 Порт — `Sources/Core/Editor/SyntaxHighlighting.swift`, адаптер — `Sources/Syntax`
