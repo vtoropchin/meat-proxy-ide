@@ -277,10 +277,11 @@ final class EditorPane: NSView, NSTextViewDelegate, EditorTabContent {
             session?.didReveal(request, in: document.path)
             return
         }
-        willRevealHandler()
         // Переход выполняется после того, как вью попало в окно и получило размер.
         Task { @MainActor [weak self] in
             guard let self else { return }
+            // Здесь, а не выше: запрос может прийти из `init`, когда обработчик ещё не задан.
+            self.willRevealHandler()
             let offset = self.currentLineIndex().offset(of: request.position)
             let range = NSRange(location: offset, length: 0)
             self.textView.setSelectedRange(range)

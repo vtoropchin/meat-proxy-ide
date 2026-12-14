@@ -244,6 +244,17 @@ private struct Files: TextFileAccess {
         #expect(!f.pane.editor.isHidden)
     }
 
+    @Test func openingClosedFileAtPositionLeavesPreviewMode() async throws {
+        let session = EditorSession(files: Files(files: ["a.md": Array("# A\n".utf8)]), baseline: nil)
+        let model = MarkdownViewModeModel()
+        model.select(.preview)
+        let container = EditorPanesContainer(session: session, reader: NoDiffs(), markdownMode: model)
+        await session.open("a.md", at: TextPosition(line: 1, column: 1))
+        await wait { model.mode == .split }
+        #expect(model.mode == .split)
+        #expect((container.shown as? MarkdownPane)?.editor.isHidden == false)
+    }
+
     @Test func findCommandWorksFromPreview() async throws {
         let f = try await fixture(.preview)
         f.pane.focus()
