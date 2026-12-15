@@ -6,10 +6,12 @@ import Core
 @MainActor
 final class CommitDiffWindowController: NSWindowController, NSWindowDelegate {
     private let workflow: CommitWorkflow
-    private let viewer: DiffViewerController
+    let viewer: DiffViewerController
     private var head: ObjectID?
 
-    init(workflow: CommitWorkflow, sourceJump: DiffSourceJumpAction? = nil) {
+    init(
+        workflow: CommitWorkflow, sourceJump: DiffSourceJumpAction? = nil, fileNavigation: DiffFileNavigation? = nil
+    ) {
         self.workflow = workflow
         viewer = DiffViewerController(reader: workflow.repository.reader)
         let window = NSWindow(
@@ -21,6 +23,7 @@ final class CommitDiffWindowController: NSWindowController, NSWindowDelegate {
         window.backgroundColor = .theme(.windowBackground)
         window.contentView = viewer.view
         viewer.view.sourceJump = sourceJump
+        viewer.view.fileNavigation = fileNavigation
         window.setFrameAutosaveName("commitDiff:\(workflow.repository.root.path)")
         super.init(window: window)
         window.delegate = self

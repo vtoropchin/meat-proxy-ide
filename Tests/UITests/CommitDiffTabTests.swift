@@ -95,6 +95,59 @@ private struct NoFiles: TextFileAccess {
         #expect(viewer.currentChange == 0)
     }
 
+    /// F7 на последнем изменении: подсказка, второе нажатие открывает следующий файл коммита
+    /// (встраивание отдаёт соседа), вход — на первом изменении.
+    @Test func f7AtTheEdgeOpensTheNextFileOfTheCommit() async throws {
+        let session = EditorSession(files: NoFiles(), baseline: nil)
+        let files: [RepoPath] = ["a.swift", "b.swift"]
+        let container = EditorPanesContainer(
+            session: session, reader: CommitDiffReader(),
+            commitDiffNavigation: { tab in
+                DiffFileNavigation(
+                    neighborName: { direction in
+                        DiffFileStepping.neighbor(of: tab.path, in: files, direction: direction)?.fileName
+                    },
+                    open: { direction in
+                        guard let next = DiffFileStepping.neighbor(of: tab.path, in: files, direction: direction)
+                        else { return }
+                        session.showCommitDiff(tab.commit, next)
+                    })
+            })
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 900, height: 600), styleMask: [.titled, .closable],
+            backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = container
+        defer { window.close() }
+        let commit = ObjectID("abc")
+        session.showCommitDiff(commit, "a.swift")
+        await settle()
+        let pane = try #require(container.commitDiffPane)
+        await pane.viewer.waitUntilLoaded()
+        let viewer = pane.viewer.view
+        func press() throws {
+            let key = String(Character(UnicodeScalar(NSF7FunctionKey)!))
+            let event = try #require(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [.function], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, characters: key, charactersIgnoringModifiers: key,
+                isARepeat: false, keyCode: 98))
+            viewer.keyDown(with: event)
+        }
+        viewer.go(toChange: 2)
+        try press()
+        #expect(pane.viewer.source == .commit(commit, "a.swift"))
+        try press()
+        await settle()
+        await pane.viewer.waitUntilLoaded()
+        #expect(pane.viewer.source == .commit(commit, "b.swift"))
+        #expect(session.commitDiff?.path == "b.swift")
+        #expect(viewer.currentChange == 0)
+        // У последнего файла соседа нет: край списка.
+        viewer.go(toChange: 2)
+        try press()
+        #expect(pane.viewer.source == .commit(commit, "b.swift"))
+    }
+
     /// Закрытие вкладки диффа (кнопка на полосе, ⌘W): панель освобождается, окно остаётся;
     /// следующий выбор открывает вкладку снова. ⌘W целиком — `CloseTabCommandTests`.
     @Test func closingCommitDiffTabReleasesPaneAndKeepsWindow() async throws {

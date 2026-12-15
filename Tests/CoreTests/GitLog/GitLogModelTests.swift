@@ -180,6 +180,31 @@ private struct LogGit: GitClient {
         ])
     }
 
+    @Test func neighborFilesFollowTheListAndSelectedFileResetsWithTheCommit() async {
+        let (model, git) = await makeModel()
+        await git.state.set(files: [
+            ObjectID("b"): [
+                FileDiff(oldPath: "x/a.swift", newPath: "x/a.swift", change: .modified),
+                FileDiff(oldPath: "b.txt", newPath: "b.txt", change: .modified),
+                FileDiff(oldPath: "c.txt", newPath: "c.txt", change: .modified),
+            ]
+        ])
+        await model.reload()
+        model.select(ObjectID("b"))
+        #expect(model.neighborFile(of: "x/a.swift", in: ObjectID("b"), direction: .forward) == nil)  // файлы не прочитаны
+        await model.waitForDetails()
+        #expect(model.neighborFile(of: "x/a.swift", in: ObjectID("b"), direction: .forward) == "b.txt")
+        #expect(model.neighborFile(of: "b.txt", in: ObjectID("b"), direction: .backward) == "x/a.swift")
+        #expect(model.neighborFile(of: "x/a.swift", in: ObjectID("b"), direction: .backward) == nil)
+        #expect(model.neighborFile(of: "c.txt", in: ObjectID("b"), direction: .forward) == nil)
+        #expect(model.neighborFile(of: "b.txt", in: ObjectID("other"), direction: .forward) == nil)
+        model.selectFile("b.txt")
+        model.select(ObjectID("b"))
+        #expect(model.selectedFile == "b.txt")
+        model.select(ObjectID("m"))
+        #expect(model.selectedFile == nil)
+    }
+
     @Test func selectionIsClearedWhenCommitLeavesHistory() async {
         let (model, _) = await makeModel()
         await model.reload()

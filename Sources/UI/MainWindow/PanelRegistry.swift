@@ -23,6 +23,9 @@ public final class ProjectContext {
     /// Показать дифф файла коммита в центральной области (лог). По умолчанию — preview-вкладка
     /// `editor.showCommitDiff`: одна на окно, следующий вызов заменяет её содержимое.
     public var openCommitDiff: @MainActor (ObjectID, RepoPath) -> Void = { _, _ in }
+    /// Переход F7 / ⇧F7 к соседнему файлу из диффа коммита (коммит, файл): соседи берутся из
+    /// списка файлов лога; `nil` — лог не знает этого коммита. Ставит панель Git log.
+    public var commitDiffNavigation: @MainActor (ObjectID, RepoPath) -> DiffFileNavigation? = { _, _ in nil }
     /// Ветки и синхронизация с remote: попап статус-бара и команды Push/Update Project.
     public private(set) lazy var branches = BranchesModel(repository: repository)
     /// Вкладки редактора: панели открывают файлы через `editor.open(path, at:)`.

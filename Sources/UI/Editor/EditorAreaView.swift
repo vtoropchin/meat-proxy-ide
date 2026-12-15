@@ -17,6 +17,7 @@ public struct EditorAreaView: View {
     let browsers: [WebBrowser]
     let openInBrowser: @MainActor (RepoPath, WebBrowser) -> Void
     let sourceJump: DiffSourceJumpAction
+    let commitDiffNavigation: @MainActor (CommitDiffTab) -> DiffFileNavigation?
     /// Связь полосы вкладок с панелями: выбор вкладки диффа щелчком отдаёт ей фокус.
     @State private var panes = EditorPanesLink()
 
@@ -27,6 +28,7 @@ public struct EditorAreaView: View {
         markdownMode = context.markdownViewMode
         openFile = { [weak context] path in context?.openFile(path) }
         sourceJump = context.diffSourceJump
+        commitDiffNavigation = { [weak context] tab in context?.commitDiffNavigation(tab.commit, tab.path) }
         browsers = context.browserOpening.installedBrowsers
         openInBrowser = { [weak context] path, browser in context?.openInBrowser([path], in: browser) }
     }
@@ -62,7 +64,8 @@ public struct EditorAreaView: View {
             ZStack {
                 EditorPanesRepresentable(
                     session: session, reader: repository.reader, link: panes, markdownMode: markdownMode,
-                    openFile: openFile, browsers: browsers, openInBrowser: openInBrowser, sourceJump: sourceJump)
+                    openFile: openFile, browsers: browsers, openInBrowser: openInBrowser, sourceJump: sourceJump,
+                    commitDiffNavigation: commitDiffNavigation)
                 if session.tabs.isEmpty {
                     EmptyEditorView()
                 }
@@ -262,11 +265,13 @@ struct EditorPanesRepresentable: NSViewRepresentable {
     let browsers: [WebBrowser]
     let openInBrowser: @MainActor (RepoPath, WebBrowser) -> Void
     var sourceJump: DiffSourceJumpAction?
+    var commitDiffNavigation: (@MainActor (CommitDiffTab) -> DiffFileNavigation?)?
 
     func makeNSView(context: Context) -> EditorPanesContainer {
         let container = EditorPanesContainer(
             session: session, reader: reader, markdownMode: markdownMode, openFile: openFile,
-            browsers: browsers, openInBrowser: openInBrowser, sourceJump: sourceJump)
+            browsers: browsers, openInBrowser: openInBrowser, sourceJump: sourceJump,
+            commitDiffNavigation: commitDiffNavigation)
         link.container = container
         return container
     }
@@ -289,6 +294,7 @@ final class EditorPanesContainer: NSView {
     private let browsers: [WebBrowser]
     private let openInBrowser: @MainActor (RepoPath, WebBrowser) -> Void
     private let sourceJump: DiffSourceJumpAction?
+    private let commitDiffNavigation: (@MainActor (CommitDiffTab) -> DiffFileNavigation?)?
     /// Панель иконок браузеров; есть, пока выбрана вкладка HTML-файла.
     private(set) var browserBar: BrowserIconBar?
     private var browserBarTop: NSLayoutConstraint?
@@ -303,9 +309,11 @@ final class EditorPanesContainer: NSView {
         session: EditorSession, reader: any DiffReading, markdownMode: MarkdownViewModeModel = MarkdownViewModeModel(),
         openFile: @escaping @MainActor (RepoPath) -> Void = { _ in }, browsers: [WebBrowser] = [],
         openInBrowser: @escaping @MainActor (RepoPath, WebBrowser) -> Void = { _, _ in },
-        sourceJump: DiffSourceJumpAction? = nil
+        sourceJump: DiffSourceJumpAction? = nil,
+        commitDiffNavigation: (@MainActor (CommitDiffTab) -> DiffFileNavigation?)? = nil
     ) {
         self.sourceJump = sourceJump
+        self.commitDiffNavigation = commitDiffNavigation
         self.browsers = browsers
         self.openInBrowser = openInBrowser
         self.session = session
@@ -341,7 +349,7 @@ final class EditorPanesContainer: NSView {
         if selectedTab != .commitDiff { wantsCommitDiffFocus = false }
         if let commitDiff {
             if commitDiffPane == nil { commitDiffPane = CommitDiffPane(reader: reader, sourceJump: sourceJump) }
-            commitDiffPane?.show(commitDiff)
+            commitDiffPane?.show(commitDiff, navigation: commitDiffNavigation?(commitDiff))
         } else if let pane = commitDiffPane {
             pane.removeFromSuperview()
             commitDiffPane = nil
@@ -469,7 +477,8 @@ final class CommitDiffPane: NSView {
     }
 
     /// Показать дифф вкладки; тот же файл коммита не перечитывается.
-    func show(_ tab: CommitDiffTab) {
+    func show(_ tab: CommitDiffTab, navigation: DiffFileNavigation? = nil) {
+        viewer.view.fileNavigation = navigation
         let source = DiffSource.commit(tab.commit, tab.path)
         guard viewer.source != source else { return }
         viewer.show(source)
