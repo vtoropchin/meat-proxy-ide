@@ -5,6 +5,7 @@
 #   UI   — без Git, Hosting и FileSystem (адаптеры подключает только Main).
 #   Hosting — без UI-фреймворков, UI и Git.
 #   FileSystem — без AppKit/SwiftUI/Cocoa, без UI и Git.
+#   SymbolStore — без AppKit/SwiftUI/Cocoa и других адаптеров; SQLite3 не выходит за его пределы.
 #   Syntax — без AppKit/SwiftUI/Cocoa и других адаптеров; tree-sitter не выходит за его пределы.
 # Граф целей в Package.swift это тоже запрещает компилятором; скрипт ловит
 # импорт системных UI-фреймворков, которых граф не видит.
@@ -31,6 +32,13 @@ check Sources/UI   'Hosting' 'UI imports the Hosting adapter'
 check Sources/FileSystem 'AppKit|SwiftUI|Cocoa|UIKit|Git|UI' 'FileSystem imports UI or another adapter'
 check Sources/UI   'FileSystem' 'UI imports the FileSystem adapter'
 check Sources/Syntax 'AppKit|SwiftUI|Cocoa|UIKit|Git|UI|Hosting|FileSystem' 'Syntax imports UI or another adapter'
+check Sources/SymbolStore 'AppKit|SwiftUI|Cocoa|UIKit|Git|UI|Hosting|FileSystem|Syntax|SwiftTreeSitter|TreeSitter[A-Za-z]*' 'SymbolStore imports UI or another adapter'
+check Sources/Git 'SymbolStore|SQLite3' 'Git imports the SymbolStore adapter or SQLite'
+check Sources/Hosting 'SymbolStore|SQLite3' 'Hosting imports the SymbolStore adapter or SQLite'
+check Sources/FileSystem 'SymbolStore|SQLite3' 'FileSystem imports the SymbolStore adapter or SQLite'
+check Sources/Core 'SymbolStore|SQLite3' 'Core imports the SymbolStore adapter or SQLite'
+check Sources/UI   'SymbolStore|SQLite3' 'UI imports the SymbolStore adapter or SQLite'
+check Sources/Syntax 'SymbolStore|SQLite3' 'Syntax imports the SymbolStore adapter or SQLite'
 check Sources/Core 'Syntax|SwiftTreeSitter|TreeSitter[A-Za-z]*' 'Core imports the Syntax adapter or tree-sitter'
 check Sources/UI   'Syntax|SwiftTreeSitter|TreeSitter[A-Za-z]*' 'UI imports the Syntax adapter or tree-sitter'
 

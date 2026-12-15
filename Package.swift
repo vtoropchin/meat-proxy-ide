@@ -69,6 +69,8 @@ let package = Package(
             "TreeSitterDotenv",
             "TreeSitterMake",
         ]),
+        // Адаптер хранилища индекса символов (SQLite3 системной библиотеки): реализует порты Core.
+        .target(name: "SymbolStore", dependencies: ["Core"]),
         // Доставка: AppKit/SwiftUI, видит только Core.
         .target(name: "UI", dependencies: [
             "Core",
@@ -82,5 +84,6 @@ let package = Package(
         .testTarget(name: "UITests", dependencies: ["UI", "Core"]),
         .testTarget(name: "FileSystemTests", dependencies: ["FileSystem", "Git", "Core"]),
         .testTarget(name: "SyntaxTests", dependencies: ["Syntax", "Core"]),
+        .testTarget(name: "SymbolStoreTests", dependencies: ["SymbolStore", "Core"]),
     ]
 )
