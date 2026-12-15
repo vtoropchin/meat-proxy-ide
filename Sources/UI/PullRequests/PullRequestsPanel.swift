@@ -32,14 +32,21 @@ final class PullRequestsPanelView: NSView {
         self.model = model
         diffWindow = PullRequestDiffWindowController(reader: model.repository.reader, sourceJump: context.diffSourceJump)
         super.init(frame: .zero)
-        let diffWindow = diffWindow
+        diffWindow.viewer.view.fileNavigation = DiffFileNavigation(
+            neighborName: { [weak self] direction in
+                guard let self, let path = self.model.openedFile else { return nil }
+                return self.model.neighborFile(of: path, direction: direction)?.path.fileName
+            },
+            open: { [weak self] direction in
+                guard let self, let path = self.model.openedFile,
+                    let next = self.model.neighborFile(of: path, direction: direction)
+                else { return }
+                self.showDiff(of: next)
+            })
         let hosting = NSHostingView(
             rootView: PullRequestsView(
                 model: model,
-                openDiff: { file in
-                    guard let source = model.diffSource(for: file) else { return }
-                    diffWindow.show(source, number: model.selectedNumber)
-                }))
+                openDiff: { [weak self] file in self?.showDiff(of: file) }))
         hosting.translatesAutoresizingMaskIntoConstraints = false
         addSubview(hosting)
         NSLayoutConstraint.activate([
@@ -75,6 +82,14 @@ final class PullRequestsPanelView: NSView {
     }
 
     /// Открыть панель и выбрать PR/MR.
+    /// Дифф файла PR/MR в окне; файл подсвечивается в списке (переход F7 / ⇧F7 идёт от него).
+    func showDiff(of file: PullRequestListModel.ChangedFile) {
+        guard let source = model.diffSource(for: file) else { return }
+        model.openedFile = file.path
+        diffWindow.show(source, number: model.selectedNumber)
+        diffWindow.viewer.view.refreshFileNavigation()
+    }
+
     func show(_ pullRequest: PullRequest) {
         context.layout.showPanel(.pullRequests)
         Task { await model.show(pullRequest) }
@@ -414,6 +429,7 @@ struct PullRequestDetailsView: View {
                         }
                     }
                     .buttonStyle(.icon(.fitting(horizontal: 4, vertical: 2)))
+                    .background(file.path == model.openedFile ? Color.theme(.selectionBackground) : .clear)
                     .help("Show diff")
                 }
             }

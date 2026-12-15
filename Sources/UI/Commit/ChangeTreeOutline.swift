@@ -221,6 +221,31 @@ final class ChangeTreeOutline: NSObject, NSOutlineViewDataSource, NSOutlineViewD
         selectedItems.lazy.compactMap(\.node.entry).first
     }
 
+    /// Файлы дерева в порядке показа: видимые листья сверху вниз (файлы в свёрнутых каталогах
+    /// не в счёте).
+    var visibleEntries: [StatusEntry] {
+        (0..<outlineView.numberOfRows).compactMap { (outlineView.item(atRow: $0) as? ChangeTreeItem)?.node.entry }
+    }
+
+    /// Сосед файла `path` среди видимых; `nil` — край списка или файла не видно.
+    func neighbor(of path: RepoPath, direction: DiffStepDirection) -> StatusEntry? {
+        let entries = visibleEntries
+        guard let next = DiffFileStepping.neighbor(of: path, in: entries.map(\.path), direction: direction) else {
+            return nil
+        }
+        return entries.first { $0.path == next }
+    }
+
+    /// Выделить файл и показать строку; фокус остаётся где был (в окне диффа).
+    func select(_ entry: StatusEntry) {
+        let row = (0..<outlineView.numberOfRows).first {
+            (outlineView.item(atRow: $0) as? ChangeTreeItem)?.node.entry?.path == entry.path
+        }
+        guard let row else { return }
+        outlineView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+        outlineView.scrollRowToVisible(row)
+    }
+
     private func toggleSelected() {
         let nodes = selectedItems.map(\.node).filter(\.group.isSelectable)
         guard !nodes.isEmpty else { return }

@@ -56,6 +56,20 @@ public final class DiffViewerView: NSView, NSMenuItemValidation {
         }
     }
 
+    /// Переход к соседнему файлу списка на краю диффа; `nil` — встраивание его не поддерживает
+    /// (F7 на последнем изменении только сигналит).
+    public var fileNavigation: DiffFileNavigation? {
+        didSet { updateNavigationState() }
+    }
+
+    /// Направление, в котором переход к соседнему файлу взведён предыдущим нажатием.
+    private var armed: DiffStepDirection?
+    /// Подсказка или сообщение о крае вместо счётчика в заголовке.
+    private var statusMessage: String?
+    /// Файл открыт переходом F7 / ⇧F7: на следующем показанном документе встать на первое
+    /// (вперёд) или последнее (назад) изменение.
+    private var pendingEntry: DiffStepDirection?
+
     /// Строка последнего щелчка мышью в тексте диффа (в текущем виде): от неё считается переход.
     private var clickedRow: Int?
     private var availabilityGeneration = 0
@@ -128,6 +142,8 @@ public final class DiffViewerView: NSView, NSMenuItemValidation {
         syntax = .none
         isSelectionEnabled = selectionEnabled && document.supportsPartialSelection
         self.selection = selection ?? (isSelectionEnabled ? .all(in: document) : DiffSelection())
+        armed = nil
+        statusMessage = nil
         currentChange = nil
         clickedRow = nil
         pathLabel.stringValue = document.path.rawValue
@@ -137,6 +153,23 @@ public final class DiffViewerView: NSView, NSMenuItemValidation {
         if !keepPosition { alignColumnsToLeftPane() }
         scroll(toRow: min(topRow, max(document.rowCount(in: layoutMode) - 1, 0)), alignment: .top)
         refreshSourceAvailability()
+        if let entry = pendingEntry {
+            pendingEntry = nil
+            if let block = DiffFileStepping.entryBlock(for: entry, blockCount: document.blocks.count) {
+                move(to: block)
+            }
+        }
+    }
+
+    /// Файл, открытый переходом, не показал документа (ошибка, нет изменений): вход на
+    /// изменение отменяется, иначе он достался бы следующему файлу.
+    public func discardPendingEntry() {
+        pendingEntry = nil
+    }
+
+    /// Соседние файлы списка изменились (выделение переехало): кнопки пересчитываются.
+    public func refreshFileNavigation() {
+        updateNavigationState()
     }
 
     /// Подсветка синтаксиса показанного документа (приходит позже документа, вне главного
@@ -153,6 +186,8 @@ public final class DiffViewerView: NSView, NSMenuItemValidation {
         syntax = .none
         isSelectionEnabled = false
         selection = DiffSelection()
+        armed = nil
+        statusMessage = nil
         currentChange = nil
         clickedRow = nil
         pathLabel.stringValue = path?.rawValue ?? ""
@@ -164,42 +199,67 @@ public final class DiffViewerView: NSView, NSMenuItemValidation {
 
     // MARK: Навигация
 
-    /// F7: следующее изменение. Возвращает `false`, если дальше изменений нет.
+    /// F7: следующее изменение; на последнем — подсказка, второе нажатие открывает следующий файл
+    /// списка. Возвращает `false`, если дальше некуда (край последнего файла).
     @discardableResult
-    public func goToNextChange() -> Bool {
-        guard let document else { return false }
-        let target = DiffNavigation.next(
-            after: currentChange, row: topVisibleRow(in: layoutMode), in: document, layout: layoutMode)
-        return go(to: target)
-    }
+    public func goToNextChange() -> Bool { step(.forward) }
 
-    /// ⇧F7: предыдущее изменение. Возвращает `false`, если выше изменений нет.
+    /// ⇧F7: предыдущее изменение; на первом — подсказка, второе нажатие открывает предыдущий файл.
     @discardableResult
-    public func goToPreviousChange() -> Bool {
-        guard let document else { return false }
-        let target = DiffNavigation.previous(
-            before: currentChange, row: topVisibleRow(in: layoutMode) + 1, in: document, layout: layoutMode)
-        return go(to: target)
-    }
+    public func goToPreviousChange() -> Bool { step(.backward) }
 
     /// Перейти к блоку изменений по номеру.
     @discardableResult
     public func go(toChange index: Int) -> Bool {
         guard let document, document.blocks.indices.contains(index) else { return false }
-        return go(to: index)
+        move(to: index)
+        return true
     }
 
-    private func go(to block: Int?) -> Bool {
-        guard let block, let document else {
+    private func step(_ direction: DiffStepDirection) -> Bool {
+        pendingEntry = nil
+        let outcome = DiffFileStepping.step(
+            direction, current: currentChange,
+            row: topVisibleRow(in: layoutMode) + (direction == .backward ? 1 : 0), in: document, layout: layoutMode,
+            hasNeighbor: fileNavigation?.neighborName(direction) != nil, armed: armed)
+        switch outcome {
+        case .moveToBlock(let block):
+            move(to: block)
+            return true
+        case .arm(let direction):
+            armed = direction
+            statusMessage = fileNavigation?.neighborName(direction).map {
+                DiffFileStepping.hint(for: direction, neighborName: $0)
+            }
+            updateNavigationState()
+            return true
+        case .openNeighbor(let direction):
+            armed = nil
+            statusMessage = nil
+            clickedRow = nil
+            pendingEntry = direction
+            updateNavigationState()
+            fileNavigation?.open(direction)
+            return true
+        case .atEdge(let direction):
             NSSound.beep()
+            armed = nil
+            statusMessage = DiffFileStepping.edgeMessage(for: direction)
+            updateNavigationState()
             return false
         }
+    }
+
+    private func move(to block: Int) {
+        guard let document else { return }
+        armed = nil
+        statusMessage = nil
         currentChange = block
         clickedRow = nil
+        updateNavigationState()
         let rows = document.rows(of: block, in: layoutMode)
         highlight(rows)
         scroll(toRow: rows.lowerBound, alignment: .third)
-        return true
     }
 
     /// F4 / кнопка: открыть файл рабочего дерева на строке новой стороны, соответствующей месту
@@ -285,6 +345,7 @@ public final class DiffViewerView: NSView, NSMenuItemValidation {
             scroll.contentView.postsBoundsChangedNotifications = true
             pane.onMouseDown = { [weak self] row in
                 self?.clickedRow = row
+                self?.resetStepping()
                 self?.takeFocus()
             }
             addSubview(scroll)
@@ -383,9 +444,20 @@ public final class DiffViewerView: NSView, NSMenuItemValidation {
         }
     }
 
+    /// Любое другое действие снимает взвод и сообщение (таймера нет).
+    private func resetStepping() {
+        pendingEntry = nil
+        guard armed != nil || statusMessage != nil else { return }
+        armed = nil
+        statusMessage = nil
+        updateNavigationState()
+    }
+
     private func updateNavigationState() {
         let count = document?.blocks.count ?? 0
-        if document == nil {
+        if let statusMessage {
+            counterLabel.stringValue = statusMessage
+        } else if document == nil {
             counterLabel.stringValue = ""
         } else if count == 0 {
             counterLabel.stringValue = "No differences"
@@ -394,8 +466,8 @@ public final class DiffViewerView: NSView, NSMenuItemValidation {
         } else {
             counterLabel.stringValue = count == 1 ? "1 difference" : "\(count) differences"
         }
-        previousButton.isEnabled = count > 0
-        nextButton.isEnabled = count > 0
+        previousButton.isEnabled = count > 0 || fileNavigation?.neighborName(.backward) != nil
+        nextButton.isEnabled = count > 0 || fileNavigation?.neighborName(.forward) != nil
         // Ширина счётчика меняется — заголовок раскладывается заново.
         needsLayout = true
     }

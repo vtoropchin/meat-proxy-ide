@@ -115,6 +115,30 @@ private final class NoLayoutStore: WindowLayoutStore {
         (0..<outline.numberOfRows).compactMap { (outline.item(atRow: $0) as? ChangeTreeItem)?.node.title }
     }
 
+    @Test func diffWindowStepsToNeighborFilesOfTheTreeAndSelectsThem() async throws {
+        let (_, panel, _) = await makePanel()
+        let outline = outline(panel)
+        outline.selectRowIndexes(IndexSet(integer: 2), byExtendingSelection: false)  // src/a.txt
+        panel.showDiff(nil)
+        let window = try #require(panel.diffWindowController)
+        defer { window.close() }
+        let navigation = try #require(window.viewer.view.fileNavigation)
+        #expect(window.shownPath == "src/a.txt")
+        #expect(navigation.neighborName(.backward) == nil)
+        #expect(navigation.neighborName(.forward) == "b.txt")
+        navigation.open(.forward)
+        #expect(window.shownPath == "src/b.txt")
+        #expect(outline.selectedRow == 3)
+        // Строки групп не файлы: следующий после b.txt — notes.txt.
+        #expect(navigation.neighborName(.forward) == "notes.txt")
+        navigation.open(.forward)
+        #expect(window.shownPath == "notes.txt")
+        #expect(outline.selectedRow == 5)
+        #expect(navigation.neighborName(.forward) == nil)
+        navigation.open(.backward)
+        #expect(window.shownPath == "src/b.txt")
+    }
+
     @Test func messageFieldHasNoFocusRing() async {
         let (_, panel, _) = await makePanel()
         #expect(!panel.descendants(of: CommitMessageTextView.self).isEmpty)

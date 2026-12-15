@@ -106,6 +106,7 @@ public final class GitLogViewController: NSObject {
         container.wantsLayer = true
         container.controller = self
         buildViews()
+        context?.commitDiffNavigation = { [weak self] commit, path in self?.fileNavigation(commit: commit, path: path) }
         model.startReload()
         model.startObservingRefs()
         trackHistory()
@@ -323,6 +324,22 @@ public final class GitLogViewController: NSObject {
     /// центральной области окна.
     func openDiff(commit: ObjectID, path: RepoPath) {
         context?.openCommitDiff(commit, path)
+    }
+
+    /// F7 / ⇧F7 на краю диффа коммита: соседний файл из списка файлов. Открытие выделяет его в
+    /// списке (`selectedFile`) и показывает дифф; фокус остаётся в диффе.
+    func fileNavigation(commit: ObjectID, path: RepoPath) -> DiffFileNavigation? {
+        guard model.details?.commit.id == commit else { return nil }
+        return DiffFileNavigation(
+            neighborName: { [weak self] direction in
+                self?.model.neighborFile(of: path, in: commit, direction: direction)?.fileName
+            },
+            open: { [weak self] direction in
+                guard let self, let next = self.model.neighborFile(of: path, in: commit, direction: direction)
+                else { return }
+                self.model.selectedFile = next
+                self.openDiff(commit: commit, path: next)
+            })
     }
 
     private func makeMenu() -> NSMenu {

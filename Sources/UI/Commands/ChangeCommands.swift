@@ -125,6 +125,12 @@ final class ChangeDiffWindowController: NSWindowController, NSWindowDelegate {
         window.setFrameAutosaveName(frameName)
         super.init(window: window)
         window.delegate = self
+        viewer.view.fileNavigation = DiffFileNavigation(
+            neighborName: { [weak self] direction in self?.neighbor(direction)?.path.fileName },
+            open: { [weak self] direction in
+                guard let self, let next = self.neighbor(direction) else { return }
+                self.show(next)
+            })
         if let projectWindow {
             projectWindowObserver = NotificationCenter.default.addObserver(
                 forName: NSWindow.willCloseNotification, object: projectWindow, queue: .main
@@ -148,6 +154,18 @@ final class ChangeDiffWindowController: NSWindowController, NSWindowDelegate {
         }
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
+    }
+
+    /// Соседний файл с локальными изменениями (по алфавиту пути): списка на экране у окна нет,
+    /// порядок — стабильный порядок путей.
+    private func neighbor(_ direction: DiffStepDirection) -> DiffSource? {
+        guard let context, let current = viewer.source?.path else { return nil }
+        let status = context.repository.status
+        let paths = Set(status?.entries.map(\.path) ?? []).filter {
+            ChangeDiffWindows.source(for: $0, in: status) != nil
+        }.sorted()
+        guard let path = DiffFileStepping.neighbor(of: current, in: paths, direction: direction) else { return nil }
+        return ChangeDiffWindows.source(for: path, in: status)
     }
 
     static func title(for source: DiffSource) -> String {

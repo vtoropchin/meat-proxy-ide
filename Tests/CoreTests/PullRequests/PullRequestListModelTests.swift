@@ -228,6 +228,23 @@ private func item(
                 == .range(base: ObjectID(baseSHA), head: ObjectID(headSHA), "a.swift"))
     }
 
+    @Test func neighborFilesFollowTheFileListAndOpenedFileResetsWithAnotherPullRequest() async {
+        hosting.items = [item(7, source: "other"), item(8, source: "other")]
+        let model = makeModel()
+        await model.load()
+        #expect(model.neighborFile(of: "a.swift", direction: .forward) == nil)  // файлы не загружены
+        await model.select(7)
+        #expect(model.neighborFile(of: "a.swift", direction: .forward)?.path == "new.swift")
+        #expect(model.neighborFile(of: "new.swift", direction: .backward)?.path == "a.swift")
+        #expect(model.neighborFile(of: "a.swift", direction: .backward) == nil)
+        #expect(model.neighborFile(of: "added.swift", direction: .forward) == nil)
+        model.openedFile = "a.swift"
+        await model.select(7)
+        #expect(model.openedFile == "a.swift")
+        await model.select(8)
+        #expect(model.openedFile == nil)
+    }
+
     @Test func selectUsesLocalObjectsWithoutFetch() async {
         await state.setObjectsPresent()
         hosting.items = [item(7, source: "other")]

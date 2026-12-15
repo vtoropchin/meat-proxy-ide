@@ -68,6 +68,8 @@ public final class PullRequestListModel {
     public private(set) var selectedNumber: Int?
     public private(set) var selectedCI: CIStatus?
     public private(set) var files: FilesState?
+    /// Файл, дифф которого открыт (подсвечен в списке файлов); сбрасывается выбором другого PR/MR.
+    public var openedFile: RepoPath?
     /// Коммиты, между которыми показывается дифф выбранного PR/MR.
     public private(set) var diffRange: (base: ObjectID, head: ObjectID)?
 
@@ -212,6 +214,7 @@ public final class PullRequestListModel {
     public func select(_ number: Int?) async {
         selectionGeneration += 1
         let generation = selectionGeneration
+        if selectedNumber != number { openedFile = nil }
         selectedNumber = number
         selectedCI = nil
         diffRange = nil
@@ -234,6 +237,15 @@ public final class PullRequestListModel {
         case .failure(let message):
             files = .failed(message.text)
         }
+    }
+
+    /// Сосед файла `path` в списке файлов выбранного PR/MR в порядке показа; `nil` — край списка,
+    /// файлы не загружены или пути в списке нет.
+    public func neighborFile(of path: RepoPath, direction: DiffStepDirection) -> ChangedFile? {
+        guard case .loaded(let changed)? = files,
+            let next = DiffFileStepping.neighbor(of: path, in: changed.map(\.path), direction: direction)
+        else { return nil }
+        return changed.first { $0.path == next }
     }
 
     /// Источник diff-вьюера для файла выбранного PR/MR.

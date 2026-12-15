@@ -103,12 +103,15 @@ public final class DiffViewerController {
             }
             highlightSyntax(of: document)
         case .success(.identical):
+            view.discardPendingEntry()
             view.showMessage("Contents are identical", path: source.path)
         case .failure(is CancellationError):
             return
         case .failure(let error as GitError):
+            view.discardPendingEntry()
             view.showMessage(error.message.isEmpty ? "Cannot load diff" : error.message, path: source.path)
         case .failure(let error):
+            view.discardPendingEntry()
             view.showMessage("Cannot load diff: \(error)", path: source.path)
         }
         reportScope()

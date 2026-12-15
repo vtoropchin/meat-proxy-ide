@@ -66,6 +66,9 @@ public final class GitLogModel {
 
     public private(set) var selection: ObjectID?
     public private(set) var details: CommitDetails?
+    /// Выбранный файл коммита (его дифф открыт в центральной области); сбрасывается сменой коммита.
+    /// Меняется списком файлов и переходом F7 / ⇧F7 на границе диффа.
+    public var selectedFile: RepoPath?
     /// Ошибка последнего действия; сбрасывается следующим действием.
     public private(set) var actionError: GitError?
     public private(set) var isPerformingAction = false
@@ -214,6 +217,7 @@ public final class GitLogModel {
         // Файлы прежнего коммита больше не нужны: отмена останавливает их git.
         detailsTask?.cancel()
         detailsTask = nil
+        if selection != id { selectedFile = nil }
         selection = id
         guard let id, let index = indexByID[id] else {
             details = nil
@@ -230,6 +234,13 @@ public final class GitLogModel {
             case .failure(let error): self.details?.filesError = error
             }
         }
+    }
+
+    /// Сосед файла `path` в списке файлов коммита `commit` в порядке показа; `nil` — края списка,
+    /// другой коммит или файлы не прочитаны.
+    public func neighborFile(of path: RepoPath, in commit: ObjectID, direction: DiffStepDirection) -> RepoPath? {
+        guard let details, details.commit.id == commit, let files = details.files else { return nil }
+        return DiffFileStepping.neighbor(of: path, in: files.map(\.path), direction: direction)
     }
 
     /// Ожидание чтения файлов выбранного коммита.

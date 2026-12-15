@@ -10,8 +10,6 @@ struct CommitDetailsView: View {
     let model: GitLogModel
     let onOpenFile: (ObjectID, RepoPath) -> Void
 
-    @State private var selectedPath: RepoPath?
-
     var body: some View {
         Group {
             if let details = model.details {
@@ -24,9 +22,6 @@ struct CommitDetailsView: View {
             }
         }
         .background(Color.theme(.panelBackground))
-        .onChange(of: model.details?.commit.id) {
-            selectedPath = nil
-        }
     }
 
     private func content(_ details: CommitDetails) -> some View {
@@ -76,9 +71,9 @@ struct CommitDetailsView: View {
                 message("No changed files")
             } else {
                 List(files, selection: Binding(
-                    get: { selectedPath },
+                    get: { model.selectedFile },
                     set: { path in
-                        selectedPath = path
+                        model.selectedFile = path
                         if let path { onOpenFile(details.commit.id, path) }
                     }
                 )) { file in
