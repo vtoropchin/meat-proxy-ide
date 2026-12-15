@@ -44,6 +44,17 @@ public final class ProjectContext {
     public var openPullRequest: @MainActor (PullRequest) -> Void = { _ in }
     /// PR/MR, открытый до создания панели списка PR/MR.
     public var pendingPullRequest: PullRequest?
+    /// Индекс символов окна (Go to Declaration, Find Usages, Go to Symbol); `nil` — индекса нет,
+    /// команды навигации недоступны. Создаёт Main (`ProjectWindowEnvironment.makeSymbolIndex`).
+    public let symbols: SymbolIndex?
+    /// Навигация по символам окна поверх `symbols`: переход, Usages, сообщения статус-бара.
+    public private(set) lazy var symbolNavigation: SymbolNavigation? = symbols.map { index in
+        SymbolNavigation(
+            index: index,
+            open: { [weak self] in self?.open($0) },
+            showUsagesPanel: { [weak self] in self?.layout.showPanel(.usages) },
+            sourceText: { [weak self] path in await self?.sourceText(of: path) })
+    }
     /// Выбрать путь в дереве проекта (ставит вью дерева); `nil`, пока вью не создано.
     public var projectTreeReveal: (@MainActor (RepoPath) -> Void)?
     /// Путь, запрошенный до создания вью дерева: вью забирает его при создании.
@@ -52,9 +63,11 @@ public final class ProjectContext {
     public init(
         project: ProjectLocation, repository: Repository, layout: ProjectLayout,
         watcher: WorkspaceWatcher? = nil, openFiles: OpenFilesMonitor? = nil, editor: EditorSession? = nil,
-        markdownViewMode: MarkdownViewModeModel? = nil, webBrowsers: (any WebBrowserOpening)? = nil
+        markdownViewMode: MarkdownViewModeModel? = nil, webBrowsers: (any WebBrowserOpening)? = nil,
+        symbols: SymbolIndex? = nil
     ) {
         self.project = project
+        self.symbols = symbols
         self.repository = repository
         self.layout = layout
         self.watcher = watcher
@@ -104,6 +117,20 @@ extension ProjectContext {
 }
 
 extension ProjectContext {
+    /// Открыть определение или использование символа: вкладка на его строке и колонке, окно проекта
+    /// выходит вперёд.
+    public func open(_ occurrence: SymbolOccurrence) {
+        bringWindowToFront()
+        Task { [editor] in await editor.open(occurrence.path, at: occurrence.position) }
+    }
+
+    /// Текст файла для навигации: буфер открытой вкладки (с несохранёнными правками), иначе диск
+    /// (до 1 МБ, UTF-8); `nil` — не читается.
+    func sourceText(of path: RepoPath) async -> String? {
+        if let text = editor.document(for: path)?.textSource?() { return text }
+        guard let bytes = await editor.fileBytes(path, maxBytes: SymbolIndex.maxFileBytes) else { return nil }
+        return String(decoding: bytes, as: UTF8.self)
+    }
 
     /// Открыть файл в постоянной вкладке на строке (1-based): окно проекта выходит вперёд, фокус —
     /// в редакторе, строка прокручена в видимую область. Недоступный файл — `editor.openFailure`.

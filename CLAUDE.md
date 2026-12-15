@@ -468,6 +468,16 @@ FileSystem — `SourceFileStatting`) и UI; Core не знает SQLite, tree-si
   `[SymbolMatch]` (точное > префикс > подстрока > подпоследовательность, `matchedOffsets` для подсветки);
   `[SymbolOccurrence].groupedByPath()` для панели Usages. Несколько кандидатов — выбор пользователем в попапе.
 - Тесты — `Tests/CoreTests/SymbolIndex` (фейки файлов, извлекателя и хранилища в `SymbolIndexFakes.swift`).
+- UI навигации — `Sources/UI/Symbols` (+ `UI/Editor/EditorSymbolNavigation.swift`). UI получает `SymbolIndex?` опционально:
+  `ProjectWindowEnvironment.makeSymbolIndex(repository, watcher)` (Main) → `ProjectContext.symbols`; без индекса команды
+  недоступны, панель Usages пуста. Окно запускает `start()` вместе с наблюдением и вызывает `stop()` при закрытии.
+  `SymbolNavigation` (`context.symbolNavigation`): `goToDeclaration` (⌘B, ⌘-щелчок в `EditorTextView.commandClick`) — один
+  кандидат открывается, несколько — меню `SymbolChooser` у каретки, курсор на определении — Usages; `findUsages` (⌥F7) —
+  `UsagesModel` и панель `.usages` (`PanelDescriptor.usagesPanel`, снизу; строки с текстом строки, щелчок/Return открывает
+  место); сообщение «Cannot find declaration…» — в статус-бар (4 с) и сигнал. Go to Symbol (⌥⌘O) — попап `SymbolSearchPopup`
+  (`MainWindowController.showGoToSymbol`, `SymbolSearchModel`: поиск через 80 мс после ввода, подсветка `matchedOffsets`).
+  Ход индексации — `SymbolIndexStatusView` слева в статус-баре. Команды — `Command.symbolNavigationCommands` (слот Main
+  «Индекс символов»), тесты — `Tests/UITests/SymbolNavigationTests.swift`. Не сделано: подчёркивание под ⌘ при наведении.
 
 ## Архитектура
 
