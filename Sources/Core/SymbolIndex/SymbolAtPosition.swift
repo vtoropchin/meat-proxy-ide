@@ -38,6 +38,22 @@ public enum SymbolAtPosition {
         return SymbolWord(name: name, line: line, column: start - lineStart)
     }
 
+    /// Диапазон слова (UTF-16), внутри которого стоит `offset`: символ в `offset` — часть слова.
+    /// Позиция сразу после слова не считается (для наведения указателя, а не каретки).
+    public static func wordRange(in text: String, utf16Offset offset: Int) -> Range<Int>? {
+        let units = text.utf16
+        guard offset >= 0, offset < units.count else { return nil }
+        let at = units.index(units.startIndex, offsetBy: offset)
+        guard isWord(units[at]) else { return nil }
+        var start = at
+        while start > units.startIndex, isWord(units[units.index(before: start)]) { start = units.index(before: start) }
+        var end = units.index(after: at)
+        while end < units.endIndex, isWord(units[end]) { end = units.index(after: end) }
+        guard !isDigit(units[start]) else { return nil }
+        let lower = units.distance(from: units.startIndex, to: start)
+        return lower ..< lower + units.distance(from: start, to: end)
+    }
+
     private static func isDigit(_ unit: UInt16) -> Bool { unit >= 0x30 && unit <= 0x39 }
 
     private static func isWord(_ unit: UInt16) -> Bool {

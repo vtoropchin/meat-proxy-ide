@@ -1,3 +1,4 @@
+import AppKit
 import Core
 import SwiftUI
 
@@ -7,15 +8,20 @@ extension PanelID {
 }
 
 extension PanelDescriptor {
-    /// Панель Usages: результаты ⌥F7 по файлам, щелчок или Return открывает место. Без индекса
+    /// Панель Usages: результаты ⌥F7 по файлам. Щелчок только выбирает строку и отдаёт фокус
+    /// списку (↑/↓ ходят по строкам), Return или двойной щелчок открывают место. Без индекса
     /// символов остаётся пустой.
     public static var usagesPanel: PanelDescriptor {
         PanelDescriptor(
             id: .usages, title: "Usages", zone: .bottom, order: 350, symbol: "text.magnifyingglass"
-        ) { (context: ProjectContext) in
-            UsagesPanelView(
-                model: context.symbolNavigation?.usages ?? UsagesModel(),
-                open: { [weak context] in context?.open($0) })
+        ) { (context: ProjectContext) -> NSView in
+            let view = NSHostingView(
+                rootView: UsagesPanelView(
+                    model: context.symbolNavigation?.usages ?? UsagesModel(),
+                    open: { [weak context] in context?.open($0) }))
+            // SwiftUI `List` по щелчку первым респондером не становится: стрелки ушли бы редактору.
+            view.addGestureRecognizer(FileListFocusRecognizer())
+            return view
         }
     }
 }
@@ -24,6 +30,8 @@ struct UsagesPanelView: View {
     let model: UsagesModel
     let open: @MainActor (SymbolOccurrence) -> Void
     @State private var selection: SymbolOccurrence?
+    /// Строка под указателем мыши.
+    @State private var hovered: SymbolOccurrence?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -57,9 +65,15 @@ struct UsagesPanelView: View {
                             UsageRowView(row: row)
                                 .tag(row.occurrence)
                                 .contentShape(Rectangle())
-                                .onTapGesture {
-                                    selection = row.occurrence
-                                    open(row.occurrence)
+                                .listRowBackground(
+                                    hovered == row.occurrence && selection != row.occurrence
+                                        ? Color.theme(.hoverBackground) : nil)
+                                .onHover { inside in
+                                    if inside {
+                                        hovered = row.occurrence
+                                    } else if hovered == row.occurrence {
+                                        hovered = nil
+                                    }
                                 }
                         }
                     } header: {
@@ -72,10 +86,9 @@ struct UsagesPanelView: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .environment(\.defaultMinListRowHeight, 18)
-            .onKeyPress(.return) {
-                guard let selection else { return .ignored }
-                open(selection)
-                return .handled
+            // Return и двойной щелчок; одиночный щелчок только выбирает.
+            .contextMenu(forSelectionType: SymbolOccurrence.self, menu: { _ in EmptyView() }) { items in
+                if let item = items.first { open(item) }
             }
         }
     }
@@ -95,8 +108,7 @@ private struct UsageRowView: View {
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundStyle(Color.theme(.textSecondary))
                 .frame(width: 44, alignment: .trailing)
-            Text(row.preview).font(.system(size: 12, design: .monospaced)).lineLimit(1)
-                .foregroundStyle(Color.theme(.textPrimary))
+            Text(SymbolCodeText.attributed(row.line, size: 12)).lineLimit(1)
             Spacer(minLength: 0)
         }
     }

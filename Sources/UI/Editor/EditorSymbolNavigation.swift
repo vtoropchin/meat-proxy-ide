@@ -22,7 +22,8 @@ extension EditorPane {
         let text = textView.string
         let offset = textView.selectedRange().location
         let anchor = caretScreenPoint()
-        Task { await navigation.findUsages(in: path, text: text, utf16Offset: offset, anchor: anchor) }
+        let window = textView.window
+        Task { await navigation.findUsages(in: path, text: text, utf16Offset: offset, anchor: anchor, window: window) }
     }
 
     /// Переход к определению символа в позиции; `false` — навигации нет (нет индекса).
@@ -31,7 +32,10 @@ extension EditorPane {
         guard let navigation = symbolNavigation else { return false }
         let path = document.path
         let text = textView.string
-        Task { await navigation.goToDeclaration(in: path, text: text, utf16Offset: offset, anchor: anchor) }
+        let window = textView.window
+        Task {
+            await navigation.goToDeclaration(in: path, text: text, utf16Offset: offset, anchor: anchor, window: window)
+        }
         return true
     }
 
@@ -39,6 +43,10 @@ extension EditorPane {
         guard let view = textView as? EditorTextView else { return }
         view.commandClick = { [weak self] offset in
             self?.goToDeclaration(atUTF16Offset: offset, anchor: NSEvent.mouseLocation) ?? false
+        }
+        view.commandHover = { [weak self] offset in
+            guard let self, let navigation = self.symbolNavigation else { return nil }
+            return await navigation.navigableRange(in: self.document.path, text: self.textView.string, utf16Offset: offset)
         }
     }
 

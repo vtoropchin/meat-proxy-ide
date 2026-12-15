@@ -29,6 +29,20 @@ import Testing
         ])
     }
 
+    @Test func phpFragmentWithoutOpeningTag() async {
+        let text = "public function handle(Request $request): int\nreturn 'ok';"
+        let highlighter = TreeSitterHighlighter()
+        // Без `<?php` полная грамматика видит HTML-текст; фрагмент раскрашивается как код.
+        let spans = await highlighter.highlightFragment(text, path: "app/Job.php")
+        #expect(kind(of: "public", in: text, spans: spans) == .keyword)
+        #expect(kind(of: "function", in: text, spans: spans) == .keyword)
+        #expect(kind(of: "'ok'", in: text, spans: spans) == .string)
+        #expect(spans.allSatisfy { $0.range.lowerBound >= 0 && $0.range.upperBound <= text.utf16.count })
+        // Не PHP — как обычная подсветка.
+        let ts = "const x = 1;"
+        #expect(await highlighter.highlightFragment(ts, path: "a.ts") == (await highlighter.highlight(ts, path: "a.ts")))
+    }
+
     @Test func typescript() async {
         await check("a.ts", "interface User { id: number }\nconst x: string = 'v'; // c\nfoo(1);\n", [
             ("interface", .keyword), ("'v'", .string), ("// c", .comment), ("foo", .function), ("1", .number),
