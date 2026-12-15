@@ -18,6 +18,6 @@
 (user_type (type_identifier) @ref.type)
 (inheritance_specifier inherits_from: (user_type (type_identifier) @ref.class))
 
-(function_declaration (parameter name: (simple_identifier) @local.def))
+(parameter name: (simple_identifier) @local.def)
 (property_declaration (pattern bound_identifier: (simple_identifier) @local.def))
 (simple_identifier) @local.ref
