@@ -107,7 +107,8 @@ public final class EditorSession {
         if let position { requestReveal(position, in: document) }
     }
 
-    /// Файл можно открыть: он есть на диске и читается (содержимое не загружается).
+    /// Файл можно открыть: он есть на диске и читается. `maxBytes: 0` — порт не обязан читать
+    /// содержимое, если файл больше предела (адаптер диска отвечает `.tooLarge`).
     public func canOpen(_ path: RepoPath) async -> Bool {
         if document(for: path) != nil { return true }
         do {

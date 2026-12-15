@@ -269,3 +269,12 @@ struct UnavailableTextFiles: TextFileAccess {
         throw EditorFileError(kind: .other, message: "Запись файлов не подключена")
     }
 }
+
+extension ProjectContext {
+    /// Переход из диффа в файл окна проекта для всех встроенных вьюеров.
+    public var diffSourceJump: DiffSourceJumpAction {
+        DiffSourceJumpAction(
+            exists: { [editor] path in await editor.canOpen(path) },
+            open: { [weak self] path, line in self?.openFile(path, line: line) })
+    }
+}

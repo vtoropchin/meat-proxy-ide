@@ -33,7 +33,7 @@ extension Command {
         [
             Command(
                 spec: CommandSpec(
-                    id: .diffJumpToSource, title: "Jump to Source", menu: MenuPlacement(.navigate, group: 1, order: 100),
+                    id: .diffJumpToSource, title: "Jump to Source", menu: MenuPlacement(.navigate, group: 1, order: 200),
                     defaultShortcut: .stroke(.function(4), [])),
                 action: .responder(#selector(DiffSourceActions.jumpToSource(_:)))),
             .responder(.showDiff, "Show Diff", MenuPlacement(.git, group: 1, order: 100), #selector(ChangeActions.showDiff(_:))),

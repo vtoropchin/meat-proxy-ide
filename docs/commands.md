@@ -141,7 +141,7 @@ App, File, Edit, View, Navigate, Git, Window, Help (пустые не показ
 
 Jump to Source (F4, Navigate) — там же, в `changeCommands`: `diffJumpToSource` с сочетанием в
 `CommandSpec.defaultShortcut` (в keymap не заводится) и действием `DiffSourceActions.jumpToSource(_:)`,
-которое реализует `DiffViewerView`. Вне вьюера в цепочке ответчиков действия нет — пункт недоступен.
+которое реализует `DiffViewerView`. Для диффа коммита и PR строка приблизительна: файл рабочего дерева мог измениться. Вне вьюера в цепочке ответчиков действия нет — пункт недоступен.
 
 - Дифф вне панели коммита — `ChangeDiffWindows.show(path, in: context, projectWindow:)`: окно с
   общим `DiffViewerController`, по одному на окно проекта, закрывается вместе с ним; файл без
