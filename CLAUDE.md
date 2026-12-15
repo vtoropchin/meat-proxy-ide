@@ -448,11 +448,11 @@ FileSystem — `SourceFileStatting`) и UI; Core не знает SQLite, tree-si
   функции, `position` для перехода), `SourceFingerprint` (mtime+size), `SymbolFileUpdate`, `SymbolIndexState`
   (idle, indexing(done,total), ready, failed). Имена PHP-переменных — без `$`.
 - Порты (`SymbolPorts.swift`): `SymbolExtracting.supports(path)` + `occurrences(in:path:)` (определения и
-  использования, локальные — с `scopeLines`; дерево освободить до возврата); `SourceFileStatting.fingerprint(of:)`
+  использования, локальные — с `scopeLines`; разбор вне главного потока — вызывается и с главного актора; дерево освободить до возврата); `SourceFileStatting.fingerprint(of:)`
   (`nil` — файла нет); `SymbolIndexStoring` (`fingerprints`, `replace(updates)` — пачка в одной транзакции,
   `remove`, `removeAll`, `definitions(named:kinds:)`, `references(named:kinds:)` — без локальных,
-  `searchDefinitions(matching:limit:)` — подпоследовательность без регистра, порядок любой, `occurrences(in:)`,
-  `close`); `SymbolIndexStoreOpening.openStore(for: RepositoryRoot)`. Список файлов — существующий
+  `searchDefinitions(matching:limit:)` — подпоследовательность без регистра, порядок обязателен (точное → префикс → прочее, короче имя раньше), `occurrences(in:)`,
+  `close`); `SymbolIndexStoreOpening.openStore(for: RepositoryRoot)` (допускает повторное открытие, пока прежнее хранилище закрывается). Список файлов — существующий
   `ProjectFileListing`, чтение — `TextFileAccess` (макс. 1 МБ), правила текста — `TextDecodingPolicy`.
 - `SymbolIndex` (`@MainActor @Observable`, одно на окно проекта): `init(root:files:stat:reader:extractor:store:
   changes:changeDelay:sleep:)` (`changes` — `WorkspaceWatcher.changes`, `sleep` — пауза склейки, в тестах мгновенная),
