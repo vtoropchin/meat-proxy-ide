@@ -434,6 +434,41 @@ make clean      # удалить .build и build
 - Новый язык: грамматика в `Package.swift`, случай в `SyntaxLanguage`, запросы —
   `scripts/generate-syntax-queries.sh`. Подробнее — `docs/panels.md`.
 
+## Индекс символов (модель и порты Core, адаптеры Syntax и SymbolStore)
+
+Модель, порты и вариант использования — `Sources/Core/SymbolIndex`. Контракт для адаптеров
+(Syntax — `SymbolExtracting`, SymbolStore — `SymbolIndexStoring`/`SymbolIndexStoreOpening`,
+FileSystem — `SourceFileStatting`) и UI; Core не знает SQLite, tree-sitter и AppKit.
+
+- Модель (`SymbolModel.swift`): `SymbolKind` (class, interface, trait, enum, function, method, property,
+  constant, variable, namespace, type; `declarationKinds`/`usageKinds`/`canResolve` — какие использования
+  указывают на какие определения: вызов function≈method, class≈interface≈trait≈enum≈type, property≈constant),
+  `SymbolRole` (definition/reference), `SymbolOccurrence` (name, kind, role, `path: RepoPath`, `line` с 1,
+  `column` с 0 и `length` в UTF-16, `container?`, `scopeLines?` — у локальной переменной строки охватывающей
+  функции, `position` для перехода), `SourceFingerprint` (mtime+size), `SymbolFileUpdate`, `SymbolIndexState`
+  (idle, indexing(done,total), ready, failed). Имена PHP-переменных — без `$`.
+- Порты (`SymbolPorts.swift`): `SymbolExtracting.supports(path)` + `occurrences(in:path:)` (определения и
+  использования, локальные — с `scopeLines`; разбор вне главного потока — вызывается и с главного актора; дерево освободить до возврата); `SourceFileStatting.fingerprint(of:)`
+  (`nil` — файла нет); `SymbolIndexStoring` (`fingerprints`, `replace(updates)` — пачка в одной транзакции,
+  `remove`, `removeAll`, `definitions(named:kinds:)`, `references(named:kinds:)` — без локальных,
+  `searchDefinitions(matching:limit:)` — подпоследовательность без регистра, порядок обязателен (точное → префикс → прочее, короче имя раньше), `occurrences(in:)`,
+  `close`); `SymbolIndexStoreOpening.openStore(for: RepositoryRoot)` (допускает повторное открытие, пока прежнее хранилище закрывается). Список файлов — существующий
+  `ProjectFileListing`, чтение — `TextFileAccess` (макс. 1 МБ), правила текста — `TextDecodingPolicy`.
+- `SymbolIndex` (`@MainActor @Observable`, одно на окно проекта): `init(root:files:stat:reader:extractor:store:
+  changes:changeDelay:sleep:)` (`changes` — `WorkspaceWatcher.changes`, `sleep` — пауза склейки, в тестах мгновенная),
+  `start()` (не блокирует; открыть хранилище, сверка отпечатков, индексация пачками по 200, параллелизм 2,
+  потом подписка на `WorkspaceChange`: пути и каталоги `…/` — точечно, `requiresRescan` — полная сверка),
+  `stop()` (закрывает БД), `rebuild()`, `settled()` (дождаться, для тестов), `state`, `revision`.
+  Файлы > 1 МБ, бинарные, не UTF-8 и со строкой > 10 000 символов записываются без символов.
+- Запросы: `declarations(in:text:utf16Offset:) -> SymbolLookup?` (слово под курсором — `SymbolAtPosition`;
+  вхождения текущего файла берутся из переданного текста, в том числе несохранённого; `declarations` отранжированы
+  `SymbolRanking`: тот же файл > тот же каталог > тот же контейнер > остальные; `showUsages` — курсор на
+  определении, вместо перехода открыть usages); `usages(of:fileText:)` (глобальные — из хранилища по видам
+  `usageKinds`, локальная переменная — по `fileText` в пределах `scopeLines`); `searchSymbols(_:limit:)` →
+  `[SymbolMatch]` (точное > префикс > подстрока > подпоследовательность, `matchedOffsets` для подсветки);
+  `[SymbolOccurrence].groupedByPath()` для панели Usages. Несколько кандидатов — выбор пользователем в попапе.
+- Тесты — `Tests/CoreTests/SymbolIndex` (фейки файлов, извлекателя и хранилища в `SymbolIndexFakes.swift`).
+
 ## Архитектура
 
 Дисциплина: чистая архитектура (набор скилов в `.agents/skills`, точка входа — скил `dev`).
