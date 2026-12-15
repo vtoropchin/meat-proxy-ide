@@ -28,4 +28,12 @@ jobs:
           restore-keys: spm-${{ runner.os }}-${{ runner.arch }}-
 
       - name: make test
-        run: make test
+        run: |
+          set -o pipefail
+          make test 2>&1 | tee test.log
+          # Пакет тестов, вышедший посреди прогона с кодом 0, swift test не считает ошибкой:
+          # каждый начатый прогон Swift Testing должен закончиться итоговой строкой.
+          started=$(grep -ac '◇ Test run started' test.log || true)
+          finished=$(grep -acE '[✔✘] Test run with' test.log || true)
+          echo "Swift Testing runs: started $started, finished $finished"
+          test "$started" -eq "$finished"
