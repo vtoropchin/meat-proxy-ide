@@ -108,7 +108,8 @@ final class DiffPaneView: NSView {
     var highlightedRows: Range<Int>? {
         didSet { if oldValue != highlightedRows { needsDisplay = true } }
     }
-    var onMouseDown: (() -> Void)?
+    /// Щелчок мышью; аргумент — строка под курсором (`nil` — ниже последней).
+    var onMouseDown: ((Int?) -> Void)?
 
     let metrics: DiffMetrics
     private let colors = DiffColors()
@@ -142,7 +143,7 @@ final class DiffPaneView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        onMouseDown?()
+        onMouseDown?(row(at: convert(event.locationInWindow, from: nil).y))
         super.mouseDown(with: event)
     }
 

@@ -26,12 +26,14 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
     let emptyLabel = NSTextField(labelWithString: "No changes")
     /// Окно диффа создаётся при первом показе.
     private var diffWindowController: CommitDiffWindowController?
+    private let sourceJump: DiffSourceJumpAction?
     private var observedTree: [ChangeTreeNode] = []
     private var observedInclusion = CommitInclusion()
     private var observedRevision = -1
 
-    public init(workflow: CommitWorkflow) {
+    public init(workflow: CommitWorkflow, sourceJump: DiffSourceJumpAction? = nil) {
         self.workflow = workflow
+        self.sourceJump = sourceJump
         outline = ChangeTreeOutline(workflow: workflow)
         super.init(frame: NSRect(x: 0, y: 0, width: 320, height: 600))
         setUp()
@@ -199,7 +201,7 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
 
     @objc func showDiff(_ sender: Any?) {
         guard let entry = outline.selectedEntry else { return }
-        let controller = diffWindowController ?? CommitDiffWindowController(workflow: workflow)
+        let controller = diffWindowController ?? CommitDiffWindowController(workflow: workflow, sourceJump: sourceJump)
         diffWindowController = controller
         controller.show(entry)
     }

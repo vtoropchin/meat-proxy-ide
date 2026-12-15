@@ -65,6 +65,24 @@ private final class RecordingObserver: OpenDocumentsObserver {
         EditorSession(files: files, baseline: FakeHead(files: head), policy: TextDecodingPolicy(readOnlyThreshold: 50, maxBytes: 100))
     }
 
+    @Test func canOpenChecksExistenceWithoutLoadingTheFile() async {
+        await files.set("a.swift", "a")
+        let editor = session()
+        #expect(await editor.canOpen("a.swift"))
+        #expect(!(await editor.canOpen("gone.swift")))
+        #expect(editor.documents.isEmpty)
+        await editor.open("a.swift")
+        #expect(await editor.canOpen("a.swift"))
+    }
+
+    @Test func openAtPositionRevealsLineInPermanentTab() async {
+        await files.set("a.swift", "1\n2\n3")
+        let editor = session()
+        await editor.open("a.swift", at: TextPosition(line: 3))
+        #expect(editor.selectedPath == "a.swift")
+        #expect(editor.documents.map(\.path) == ["a.swift"])
+    }
+
     @Test func openCreatesSelectedTabAndReusesIt() async {
         await files.set("a.swift", "a")
         await files.set("b.swift", "b")
@@ -289,6 +307,18 @@ private final class RecordingObserver: OpenDocumentsObserver {
         editor.showCommitDiff(ObjectID("2222222222bb"), "b.txt")
         #expect(editor.tabs == [.file("a.txt"), .commitDiff])
         #expect(editor.commitDiff == CommitDiffTab(commit: ObjectID("2222222222bb"), path: "b.txt"))
+    }
+
+    @Test func selectedFilePathCoversFileAndCommitDiffTabs() async {
+        await files.set("a.txt", "a")
+        let editor = session()
+        #expect(editor.selectedFilePath == nil, "вкладок нет")
+        await editor.open("a.txt")
+        #expect(editor.selectedFilePath == "a.txt")
+        editor.showCommitDiff(ObjectID("1111111111aa"), "src/x.swift")
+        #expect(editor.selectedFilePath == "src/x.swift")
+        editor.closeCommitDiff()
+        #expect(editor.selectedFilePath == "a.txt")
     }
 
     @Test func sameCommitDiffOnlyActivatesTab() async {

@@ -58,8 +58,8 @@ enum AppCommands {
         // Markdown: View ▸ Markdown: Source / Split / Preview (без сочетаний).
         registry.register(Command.markdownViewCommands)
 
-        // Дерево проекта (⌘1 уже переключает панель Project):
-        // registry.register(...)
+        // Дерево проекта (⌘1 уже переключает панель Project; Navigate ▸ Select Opened File ⌥F1):
+        registry.register(Command.selectOpenedFile)
 
         // Коммит (⌘K, Rollback ⌥⌘Z):
         registry.register(commitCommands)

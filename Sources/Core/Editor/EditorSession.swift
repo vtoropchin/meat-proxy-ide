@@ -68,6 +68,16 @@ public final class EditorSession {
         return nil
     }
 
+    /// Путь файла выбранной вкладки — и файловой, и диффа коммита; `nil` — вкладок нет.
+    /// Так Select Opened File находит строку дерева.
+    public var selectedFilePath: RepoPath? {
+        switch selectedTab {
+        case .file(let path): path
+        case .commitDiff: commitDiff?.path
+        case nil: nil
+        }
+    }
+
     public var selected: EditorDocument? {
         selectedPath.flatMap(document(for:))
     }
@@ -105,6 +115,18 @@ public final class EditorSession {
         guard let document = document(for: path) else { return }
         selectedTab = .file(path)
         if let position { requestReveal(position, in: document) }
+    }
+
+    /// Файл можно открыть: он есть на диске и читается. `maxBytes: 0` — порт не обязан читать
+    /// содержимое, если файл больше предела (адаптер диска отвечает `.tooLarge`).
+    public func canOpen(_ path: RepoPath) async -> Bool {
+        if document(for: path) != nil { return true }
+        do {
+            _ = try await files.read(path, maxBytes: 0)
+            return true
+        } catch {
+            return error.kind != .notFound && error.kind != .isDirectory
+        }
     }
 
     public func select(_ path: RepoPath) {

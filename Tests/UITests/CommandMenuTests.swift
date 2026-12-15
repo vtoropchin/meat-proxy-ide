@@ -207,6 +207,20 @@ import Testing
         #expect(rollback.action == #selector(ChangeActions.rollbackSelected(_:)) && rollback.target == nil)
     }
 
+    @Test func jumpToSourceIsInNavigateMenuOnF4ThroughResponderChain() throws {
+        let registry = CommandRegistry.standard.registering(Command.changeCommands)
+        #expect(registry.catalog(keymap: .jetBrainsMacOS).issues.isEmpty)
+        let controller = CommandController(registry: registry, keymap: .jetBrainsMacOS) {
+            CommandContext(windows: nil, projectWindow: nil)
+        }
+        let menu = controller.makeMainMenu(appName: "App")
+        let navigate = try #require(menu.items.first { $0.title == "Navigate" }?.submenu)
+        let jump = try #require(navigate.items.first { $0.commandID == .diffJumpToSource })
+        #expect(jump.title == "Jump to Source")
+        #expect(jump.keyEquivalent == String(UnicodeScalar(NSF4FunctionKey)!) && jump.keyEquivalentModifierMask.isEmpty)
+        #expect(jump.action == #selector(DiffSourceActions.jumpToSource(_:)) && jump.target == nil)
+    }
+
     @Test func rollbackDialogListsFiles() {
         let text = RollbackConfirmation.message(for: (1...12).map { RepoPath("f\($0).txt") }, limit: 10)
         #expect(text.title == "Rollback 12 files?")

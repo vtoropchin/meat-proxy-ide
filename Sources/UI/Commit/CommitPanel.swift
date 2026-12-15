@@ -10,7 +10,8 @@ extension PanelDescriptor {
             let view = CommitPanelView(
                 workflow: CommitWorkflow(
                     repository: context.repository, historyStore: historyStore,
-                    saveOpenFiles: { await editor.saveAllFailures() }))
+                    saveOpenFiles: { await editor.saveAllFailures() }),
+                sourceJump: context.diffSourceJump)
             CommitPanels.register(view, for: context)
             return view
         }

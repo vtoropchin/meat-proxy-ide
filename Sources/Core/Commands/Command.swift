@@ -43,6 +43,7 @@ extension CommandID {
     // Навигация
     public static let searchEverywhere: CommandID = "searchEverywhere"
     public static let recentFiles: CommandID = "recentFiles"
+    public static let selectOpenedFile: CommandID = "selectOpenedFile"
     // Окна инструментов
     public static let projectToolWindow: CommandID = "projectToolWindow"
     public static let commitToolWindow: CommandID = "commitToolWindow"

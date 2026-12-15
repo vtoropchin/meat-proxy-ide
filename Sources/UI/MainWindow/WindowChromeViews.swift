@@ -54,15 +54,29 @@ struct ZoneHeaderView: View {
     let zone: PanelZone
     let registry: PanelRegistry
     let layout: ProjectLayout
+    let context: ProjectContext
 
     var body: some View {
-        let title = layout.layout[zone].activePanel.flatMap { registry.descriptor(for: $0)?.title } ?? ""
+        let active = layout.layout[zone].activePanel.flatMap { registry.descriptor(for: $0) }
+        let title = active?.title ?? ""
         HStack(spacing: 6) {
             Text(title)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Color.theme(.textPrimary))
                 .lineLimit(1)
             Spacer()
+            ForEach(active?.headerActions ?? []) { action in
+                Button {
+                    action.perform(context)
+                } label: {
+                    Image(systemName: action.symbol)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(Color.theme(.textSecondary))
+                }
+                .buttonStyle(.icon)
+                .help(ButtonTooltip.text(action.title, command: action.command))
+                .accessibilityLabel(action.title)
+            }
             Button {
                 layout.toggleZone(zone)
             } label: {

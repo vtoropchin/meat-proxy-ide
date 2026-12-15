@@ -163,6 +163,16 @@ make clean      # удалить .build и build
 - UI: `DiffViewerController(reader:)` + `show(source)` / `reload()`, вью — `DiffViewerView`
   (`NSView`), для SwiftUI — `DiffViewer`. Выбор отдаётся через `onCommitScopeChange`.
   Команды для меню и keymap: `selectNextChange(_:)` / `selectPreviousChange(_:)`.
+- Jump to Source (F4, кнопка `pencil` в заголовке вьюера, Navigate ▸ Jump to Source): файл рабочего
+  дерева по пути диффа (новый путь) открывается в постоянной вкладке на строке новой стороны,
+  фокус — в редактор, окно проекта выходит вперёд (дифф бывает в отдельном окне, оно не закрывается).
+  Строка диффа: последний щелчок мышью в тексте (`DiffViewerView.clickedRow`; F7 его сбрасывает),
+  иначе первая строка `currentChange`, иначе верхняя видимая — `DiffSourceJump.anchorRow`; затем
+  `DiffSourceJump.line(forRow:in:layout:)` (Core, чистая функция): удалённая строка и пропуск берут
+  ближайшую следующую строку новой стороны, иначе предыдущую, иначе 1. Встраивание задаёт
+  `DiffViewerView.sourceJump` (`DiffSourceJumpAction`: `exists` + `open`; для окон проекта —
+  `ProjectContext.diffSourceJump`, `ProjectContext.openFile(_:line:)`, `EditorSession.canOpen`); без него
+  и для бинарного файла или файла, которого нет на диске, кнопка и F4 недоступны.
 
 ## Git log (модель Core, панель UI)
 
@@ -214,6 +224,18 @@ make clean      # удалить .build и build
 - Клиенты API (`GitHubAPI` REST+GraphQL, `GitLabAPI` REST v4) — внутренности адаптера: новые
   функции (PR/MR) добавляют свои порты в Core с моделями Core, принимающие `HostingConnection`,
   и реализуют их в `Hosting`; UI и Main клиентов API не вызывают.
+
+## Select Opened File (⌥F1)
+
+Логика — `ProjectTree.reveal(_:)` (Core, `ProjectTreeReveal`: узел, каталоги для раскрытия от корня,
+`isExact`), путь — `EditorSession.selectedFilePath` (файловая вкладка или дифф коммита), вью —
+`ProjectTreeView.reveal`, команда — `Command.selectOpenedFile` (Navigate, `UI/ProjectTree`).
+
+- Каталоги вдоль пути загружаются по мере спуска; пути нет (удалён, игнорируется при скрытых
+  игнорируемых) — выбирается ближайший видимый предок. Пустой путь и `..` — `nil` (beep).
+- `ProjectContext.selectOpenedFile()`/`selectInProjectView(_:)` показывают панель Project и зовут вью дерева
+  (`projectTreeReveal`); пока вью нет — путь ждёт в `pendingTreeReveal`. Доступна, когда есть вкладка и в окне есть панель Project.
+- Кнопка `scope` в шапке — `PanelDescriptor.headerActions` (`docs/panels.md`). Контекстного меню у вкладок нет.
 
 ## Наблюдение за файлами (FSEvents)
 

@@ -56,7 +56,7 @@ final class MainLayoutViewController: NSViewController, NSSplitViewDelegate {
         let root = NSView()
         for zone in PanelZone.allCases {
             zoneViews[zone] = ZoneContainerView(
-                header: NSHostingView(rootView: ZoneHeaderView(zone: zone, registry: registry, layout: layout)),
+                header: NSHostingView(rootView: ZoneHeaderView(zone: zone, registry: registry, layout: layout, context: context)),
                 headerHeight: Self.headerHeight
             )
         }

@@ -30,7 +30,7 @@ final class PullRequestsPanelView: NSView {
     init(context: ProjectContext, model: PullRequestListModel) {
         self.context = context
         self.model = model
-        diffWindow = PullRequestDiffWindowController(reader: model.repository.reader)
+        diffWindow = PullRequestDiffWindowController(reader: model.repository.reader, sourceJump: context.diffSourceJump)
         super.init(frame: .zero)
         let diffWindow = diffWindow
         let hosting = NSHostingView(
@@ -500,8 +500,9 @@ enum ChangeText {
 final class PullRequestDiffWindowController: NSWindowController {
     let viewer: DiffViewerController
 
-    init(reader: any DiffReading) {
+    init(reader: any DiffReading, sourceJump: DiffSourceJumpAction? = nil) {
         viewer = DiffViewerController(reader: reader)
+        viewer.view.sourceJump = sourceJump
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
             styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
