@@ -301,3 +301,85 @@ private func names(_ tree: ProjectTree, _ node: ProjectTreeNode) -> [String]? {
         #expect(FileStatusMap(nil).status(of: "a", isDirectory: true) == .unchanged)
     }
 }
+
+// MARK: - Select Opened File (reveal)
+
+@MainActor
+@Suite struct ProjectTreeRevealTests {
+    private let disk = FakeDirectories()
+    private let rules = FakeIgnoreRules()
+
+    private func makeTree(showIgnored: Bool = true) -> ProjectTree {
+        ProjectTree(root: RepositoryRoot(path: "/r"), listing: disk, ignore: rules, showIgnored: showIgnored)
+    }
+
+    private func populate() async {
+        await disk.set("/r", [dir("src"), file("README.md")])
+        await disk.set("/r/src", [dir("ui"), file("main.swift")])
+        await disk.set("/r/src/ui", [file("View.swift")])
+    }
+
+    @Test func revealsNestedFileAndListsAncestorsRootFirst() async {
+        await populate()
+        let tree = makeTree()
+        let result = await tree.reveal("src/ui/View.swift")
+        #expect(result?.node.path == "src/ui/View.swift")
+        #expect(result?.isExact == true)
+        #expect(result?.expand.map(\.path) == ["", "src", "src/ui"])
+        // Каталоги вдоль пути загружены, посторонние — нет.
+        #expect(tree.loadedNode(at: "src/ui") != nil)
+    }
+
+    @Test func rootLevelFileExpandsOnlyRoot() async {
+        await populate()
+        let result = await makeTree().reveal("README.md")
+        #expect(result?.node.name == "README.md")
+        #expect(result?.expand.map(\.path) == [""])
+    }
+
+    @Test func missingFileSelectsNearestExistingAncestor() async {
+        await populate()
+        let result = await makeTree().reveal("src/ui/Gone.swift")
+        #expect(result?.node.path == "src/ui")
+        #expect(result?.isExact == false)
+        #expect(result?.expand.map(\.path) == ["", "src"])
+    }
+
+    @Test func missingTopLevelDirectorySelectsRoot() async {
+        await populate()
+        let result = await makeTree().reveal("nope/deep/file.txt")
+        #expect(result?.node.isRoot == true)
+        #expect(result?.isExact == false)
+        #expect(result?.expand.isEmpty == true)
+    }
+
+    @Test func hiddenIgnoredFileFallsBackToVisibleParent() async {
+        await disk.set("/r", [dir("build"), file("a.txt")])
+        await disk.set("/r/build", [file("out.o")])
+        await rules.set(["build/"])
+        let tree = makeTree(showIgnored: false)
+        let result = await tree.reveal("build/out.o")
+        #expect(result?.node.isRoot == true)
+        #expect(result?.isExact == false)
+        // Показ игнорируемых возвращает точное совпадение.
+        tree.showIgnored = true
+        let shown = await tree.reveal("build/out.o")
+        #expect(shown?.node.path == "build/out.o" && shown?.isExact == true)
+    }
+
+    @Test func pathThroughFileStopsAtFile() async {
+        await populate()
+        let result = await makeTree().reveal("README.md/sub/x")
+        #expect(result?.node.path == "README.md")
+        #expect(result?.isExact == false)
+    }
+
+    @Test func emptyOrEscapingPathsHaveNoTarget() async {
+        await populate()
+        let tree = makeTree()
+        #expect(await tree.reveal("") == nil)
+        #expect(await tree.reveal("../etc/passwd") == nil)
+        #expect(await tree.reveal("src/../README.md") == nil)
+    }
+}
+

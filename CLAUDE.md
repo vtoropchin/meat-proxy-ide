@@ -215,6 +215,18 @@ make clean      # удалить .build и build
   функции (PR/MR) добавляют свои порты в Core с моделями Core, принимающие `HostingConnection`,
   и реализуют их в `Hosting`; UI и Main клиентов API не вызывают.
 
+## Select Opened File (⌥F1)
+
+Логика — `ProjectTree.reveal(_:)` (Core, `ProjectTreeReveal`: узел, каталоги для раскрытия от корня,
+`isExact`), путь — `EditorSession.selectedFilePath` (файловая вкладка или дифф коммита), вью —
+`ProjectTreeView.reveal`, команда — `Command.selectOpenedFile` (Navigate, `UI/ProjectTree`).
+
+- Каталоги вдоль пути загружаются по мере спуска; пути нет (удалён, игнорируется при скрытых
+  игнорируемых) — выбирается ближайший видимый предок. Пустой путь и `..` — `nil` (beep).
+- `ProjectContext.selectOpenedFile()`/`selectInProjectView(_:)` показывают панель Project и зовут вью дерева
+  (`projectTreeReveal`); пока вью нет — путь ждёт в `pendingTreeReveal`. Доступна, когда есть вкладка и в окне есть панель Project.
+- Кнопка `scope` в шапке — `PanelDescriptor.headerActions` (`docs/panels.md`). Контекстного меню у вкладок нет.
+
 ## Наблюдение за файлами (FSEvents)
 
 Модель и порты — `Sources/Core/FileWatching`, адаптеры — `Sources/FileSystem` (FSEvents,

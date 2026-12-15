@@ -95,6 +95,7 @@ App, File, Edit, View, Navigate, Git, Window, Help (пустые не показ
 | Find…, Replace… | `editorFind`, `editorReplace` | ⌘F / ⌘R | панель поиска/замены в тексте вкладки (цепочка ответчиков: только с фокусом в редакторе) |
 | Line/Column… | `editorGoToLine` | ⌘L | переход к строке и столбцу во вкладке (цепочка ответчиков) |
 | Markdown: Source / Split / Preview | `markdownSource`, `markdownSplit`, `markdownPreview` | — | режим вкладок Markdown-файлов (View; доступны, пока выбрана такая вкладка) |
+| Select Opened File | `selectOpenedFile` | ⌥F1 | Navigate; показать панель Project, раскрыть предков файла выбранной вкладки (файл или дифф коммита), выбрать и прокрутить строку, фокус в дерево; пути нет в дереве — выбирается ближайший существующий предок; нет вкладки — недоступна (⌥F1 без вкладки — сигнал). Та же команда — кнопка `scope` в шапке панели Project |
 | Open in Browser ▸ Default Browser, <браузер> | `openInDefaultBrowser`, `openInBrowser.<bundle id>` | ⌥F2 / — | открыть файл выбранной HTML-вкладки в браузере (View ▸ Open in Browser; правки сначала сохраняются; доступны, пока выбрана такая вкладка) |
 | Project / Commit / Find / Git / Terminal | `projectToolWindow`, `commitToolWindow`, `findToolWindow`, `gitToolWindow`, `terminalToolWindow` | ⌘1 / ⌘0 / ⌘3 / ⌘9 / ⌥F12 | открыть панель или спрятать её зону |
 | Open…, Clone Repository…, Welcome Screen | `openProject`, `cloneRepository`, `welcomeScreen` | ⌘O / — / — | окна рабочего пространства |

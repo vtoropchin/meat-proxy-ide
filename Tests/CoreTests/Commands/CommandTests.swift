@@ -41,6 +41,7 @@ import Testing
         #expect(keymap.shortcut(for: .recentFiles) == .stroke("e", [.command]))
         #expect(keymap.shortcut(for: .terminalToolWindow) == .stroke(.function(12), [.option]))
         #expect(keymap.shortcut(for: .projectToolWindow) == .stroke("1", [.command]))
+        #expect(keymap.shortcut(for: .selectOpenedFile) == .stroke(.function(1), [.option]))
         #expect(keymap.shortcut(for: .gitToolWindow) == .stroke("9", [.command]))
         #expect(keymap.shortcut(for: .showDiff) == .stroke("d", [.command]))
         #expect(keymap.shortcut(for: .closeTab) == .stroke("w", [.command]))
