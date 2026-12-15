@@ -163,6 +163,20 @@ make clean      # удалить .build и build
 - UI: `DiffViewerController(reader:)` + `show(source)` / `reload()`, вью — `DiffViewerView`
   (`NSView`), для SwiftUI — `DiffViewer`. Выбор отдаётся через `onCommitScopeChange`.
   Команды для меню и keymap: `selectNextChange(_:)` / `selectPreviousChange(_:)`.
+- F7/⇧F7 на краю диффа идут к соседнему файлу списка встраивания (как в PhpStorm). Правило — `DiffFileStepping.step`
+  (Core, `Sources/Core/DiffView/DiffFileStepping.swift`; внутри файла — `DiffNavigation`): на последнем (первом)
+  изменении первое нажатие только взводит переход и пишет в строке счётчика «Press F7 again to go to <файл>»
+  («⇧F7» назад), второе подряд того же направления открывает соседа — F7 на его первом изменении, ⇧F7 на последнем
+  (`DiffFileStepping.entryBlock`). Без соседа — сигнал и «Last change in the last file» / «First change in the first
+  file», по кругу не идёт. Файл без блоков (бинарный, без изменений, ошибка) открывается как обычно, а F7 из него
+  идёт дальше сразу. Взвод снимают щелчок в тексте, шаг в другую сторону, переход к блоку, показ другого документа;
+  таймера нет. Вьюер соседей не знает: встраивание задаёт `DiffViewerView.fileNavigation`
+  (`DiffFileNavigation`: `neighborName(direction)` и `open(direction)`; `refreshFileNavigation()` — список
+  изменился) и само выделяет открытый файл в своём списке, фокус остаётся в диффе. Кнопки next/prev ведут себя как
+  F7/⇧F7 и включены, пока есть блоки или сосед. Порядок файлов — как список показан: дерево коммит-панели —
+  видимые листья сверху вниз (`ChangeTreeOutline.neighbor(of:direction:)`), файлы коммита в логе
+  (`GitLogModel.neighborFile`, выбор — `GitLogModel.selectedFile`, `ProjectContext.commitDiffNavigation`), файлы
+  PR/MR (`PullRequestListModel.neighborFile`, открытый — `openedFile`), окно ⌘D — изменённые файлы по алфавиту путей.
 - Jump to Source (F4, кнопка `pencil` в заголовке вьюера, Navigate ▸ Jump to Source): файл рабочего
   дерева по пути диффа (новый путь) открывается в постоянной вкладке на строке новой стороны,
   фокус — в редактор, окно проекта выходит вперёд (дифф бывает в отдельном окне, оно не закрывается).

@@ -25,7 +25,7 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
     /// Пустое состояние дерева: изменённых файлов нет.
     let emptyLabel = NSTextField(labelWithString: "No changes")
     /// Окно диффа создаётся при первом показе.
-    private var diffWindowController: CommitDiffWindowController?
+    private(set) var diffWindowController: CommitDiffWindowController?
     private let sourceJump: DiffSourceJumpAction?
     private var observedTree: [ChangeTreeNode] = []
     private var observedInclusion = CommitInclusion()
@@ -201,9 +201,26 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
 
     @objc func showDiff(_ sender: Any?) {
         guard let entry = outline.selectedEntry else { return }
-        let controller = diffWindowController ?? CommitDiffWindowController(workflow: workflow, sourceJump: sourceJump)
+        let controller = diffWindowController ?? CommitDiffWindowController(
+            workflow: workflow, sourceJump: sourceJump, fileNavigation: fileNavigation)
         diffWindowController = controller
         controller.show(entry)
+    }
+
+    /// F7 / ⇧F7 на краю диффа: соседний файл дерева изменений (видимые строки сверху вниз);
+    /// открытие выделяет его в дереве, окно диффа показывает его по смене выделения.
+    private var fileNavigation: DiffFileNavigation {
+        DiffFileNavigation(
+            neighborName: { [weak self] direction in
+                guard let self, let path = self.diffWindowController?.shownPath else { return nil }
+                return self.outline.neighbor(of: path, direction: direction)?.path.fileName
+            },
+            open: { [weak self] direction in
+                guard let self, let path = self.diffWindowController?.shownPath,
+                    let next = self.outline.neighbor(of: path, direction: direction)
+                else { return }
+                self.outline.select(next)
+            })
     }
 
     @objc private func expandAll(_ sender: Any?) { outline.expandAll() }
