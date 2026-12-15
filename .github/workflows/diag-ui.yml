@@ -15,14 +15,24 @@ jobs:
           restore-keys: spm-${{ runner.os }}-${{ runner.arch }}-
       - name: build tests
         run: swift build --build-tests
-      - name: UITests with exit logger
+      - name: UITests helper direct
         run: |
           set +e
-          clang -dynamiclib -arch arm64 -arch arm64e -o /tmp/exitlog.dylib .github/diag/exitlog.c
-          DYLD_INSERT_LIBRARIES=/tmp/exitlog.dylib swift test --skip-build --filter UITests > ui-exitlog.log 2>&1
+          H="$(dirname "$(xcrun --find swift)")/../libexec/swift/pm/swiftpm-testing-helper"
+          B="$PWD/.build/debug/UITests.xctest/Contents/MacOS/UITests"
+          P="$(xcode-select -p)/Platforms/MacOSX.platform/Developer"
+          DYLD_FRAMEWORK_PATH=$P/Library/Frameworks DYLD_LIBRARY_PATH=$P/usr/lib "$H" --test-bundle-path "$B" --testing-library swift-testing > ui-direct.log 2>&1
           echo "exit=$?"
-          grep -aE "Test run with" ui-exitlog.log; grep -ac "started" ui-exitlog.log
-          for f in /tmp/exitlog-*.log; do echo "=== $f"; cat "$f"; done
+          grep -aE "Test run with" ui-direct.log; grep -ac "started" ui-direct.log; grep -acE "(passed|failed) after" ui-direct.log
+          DYLD_FRAMEWORK_PATH=$P/Library/Frameworks DYLD_LIBRARY_PATH=$P/usr/lib "$H" --test-bundle-path "$B" --testing-library swift-testing 2>&1 | cat > ui-direct-pipe.log
+          grep -aE "Test run with" ui-direct-pipe.log; grep -ac "started" ui-direct-pipe.log
+      - name: UITests swift test xunit
+        run: |
+          set +e
+          swift test --skip-build --filter UITests --xunit-output ui.xml > ui-xunit.log 2>&1
+          echo "exit=$?"
+          grep -aE "Test run with" ui-xunit.log; grep -ac "started" ui-xunit.log
+          ls ui*.xml; for f in ui*.xml; do echo "$f testcases: $(grep -c '<testcase' $f)"; head -c 400 $f; echo; done
       - name: crash reports and log
         if: always()
         run: |
@@ -33,4 +43,6 @@ jobs:
         if: always()
         with:
           name: ui-logs
-          path: ui*.log
+          path: |
+            ui*.log
+            ui*.xml
