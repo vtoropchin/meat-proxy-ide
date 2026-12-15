@@ -23,7 +23,7 @@
 | `Git` | `Sources/Git` | адаптер git CLI, реализует порты `Core` | `Core`, Foundation |
 | `Hosting` | `Sources/Hosting` | адаптер хостингов: токены gh/glab и Keychain, HTTP API GitHub/GitLab | `Core`, Foundation, Security, CryptoKit |
 | `FileSystem` | `Sources/FileSystem` | адаптер FSEvents и чтения файлов, реализует порты `Core` | `Core`, Foundation, CoreServices |
-| `Syntax` | `Sources/Syntax` | адаптер подсветки tree-sitter, реализует порт `Core` `SyntaxHighlighting` | `Core`, Foundation, SwiftTreeSitter и грамматики tree-sitter |
+| `Syntax` | `Sources/Syntax` | адаптер подсветки tree-sitter, реализует порты `Core` `SyntaxHighlighting` и `SymbolExtracting` | `Core`, Foundation, SwiftTreeSitter и грамматики tree-sitter |
 | `SymbolStore` | `Sources/SymbolStore` | адаптер хранилища индекса символов (системный SQLite3), реализует порты `Core` `SymbolIndexStoring`/`SymbolIndexStoreOpening` | `Core`, Foundation, CryptoKit, SQLite3 |
 | `UI` | `Sources/UI` | окна, вью AppKit/SwiftUI, терминал | `Core`, AppKit, SwiftUI, SwiftTerm |
 | `MeatProxyIDE` | `Sources/MeatProxyIDE` | Main: composition root, точка входа | всё |

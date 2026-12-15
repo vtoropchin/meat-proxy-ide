@@ -225,7 +225,12 @@ private final class SymbolEngine {
                     taken.insert(hit.range.location)
                 }
             }
-            for hit in localRefs {
+            // Имя после `.`/`->` и метка аргумента — не локальная переменная, даже если имя совпало с параметром.
+            let members = Set(globals.filter { $0.role == .reference && ($0.kind == .property || $0.kind == .method) }
+                .map(\.hit.range.location))
+            for hit in localRefs where !members.contains(hit.range.location)
+                && hit.node.parent?.nodeType != "value_argument_label"
+            {
                 let name = string.substring(with: hit.range)
                 var scope = enclosingScope(of: hit.node)
                 while let current = scope {

@@ -270,6 +270,14 @@ import Testing
         #expect(has(r, .definition, .variable, "count"))
     }
 
+    @Test func memberAccessIsNotALocalReference() async {
+        let text = "struct A {\n    var name: String\n    init(name: String) { self.name = name; g(name: name) }\n}\n"
+        let r = await extract("a.swift", text)
+        #expect(has(r, .reference, .property, "name", line: 3))
+        let locals = r.filter { $0.name == "name" && $0.kind == .variable }
+        #expect(locals.map(\.role) == [.definition, .reference, .reference])
+    }
+
     @Test func positionsAreUTF16() async {
         // Эмодзи занимает две единицы UTF-16: колонка считается в них.
         let r = await extract("a.js", "const s = '😀'; function go() {}\n")
