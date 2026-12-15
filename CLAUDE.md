@@ -23,12 +23,13 @@
 | `Git` | `Sources/Git` | адаптер git CLI, реализует порты `Core` | `Core`, Foundation |
 | `Hosting` | `Sources/Hosting` | адаптер хостингов: токены gh/glab и Keychain, HTTP API GitHub/GitLab | `Core`, Foundation, Security, CryptoKit |
 | `FileSystem` | `Sources/FileSystem` | адаптер FSEvents и чтения файлов, реализует порты `Core` | `Core`, Foundation, CoreServices |
-| `Syntax` | `Sources/Syntax` | адаптер подсветки tree-sitter, реализует порт `Core` `SyntaxHighlighting` | `Core`, Foundation, SwiftTreeSitter и грамматики tree-sitter |
+| `Syntax` | `Sources/Syntax` | адаптер подсветки tree-sitter, реализует порты `Core` `SyntaxHighlighting` и `SymbolExtracting` | `Core`, Foundation, SwiftTreeSitter и грамматики tree-sitter |
+| `SymbolStore` | `Sources/SymbolStore` | адаптер хранилища индекса символов (системный SQLite3), реализует порты `Core` `SymbolIndexStoring`/`SymbolIndexStoreOpening` | `Core`, Foundation, CryptoKit, SQLite3 |
 | `UI` | `Sources/UI` | окна, вью AppKit/SwiftUI, терминал | `Core`, AppKit, SwiftUI, SwiftTerm |
 | `MeatProxyIDE` | `Sources/MeatProxyIDE` | Main: composition root, точка входа | всё |
 
 Тесты: `Tests/CoreTests`, `Tests/GitTests`, `Tests/HostingTests`, `Tests/UITests`, `Tests/FileSystemTests`,
-`Tests/SyntaxTests`. Info.plist бандла — `Support/Info.plist`
+`Tests/SyntaxTests`, `Tests/SymbolStoreTests`. Info.plist бандла — `Support/Info.plist`
 (единственный источник имени и версии).
 Иконка: исходник `Support/AppIcon.svg`, сборка `make icon` (`scripts/make-icon.sh`, AppKit + iconutil) → `Support/AppIcon.icns` (коммитится).
 
@@ -38,7 +39,7 @@
 
 ## Dependency Rule
 
-Зависимости только внутрь: `MeatProxyIDE → UI, Git, Hosting, FileSystem, Syntax → Core`.
+Зависимости только внутрь: `MeatProxyIDE → UI, Git, Hosting, FileSystem, Syntax, SymbolStore → Core`.
 
 - `Core` не импортирует AppKit, SwiftUI, Cocoa, Combine, `Git`, `UI`.
 - `Git` не импортирует AppKit/SwiftUI и `UI`.
@@ -46,7 +47,9 @@
 - `FileSystem` не импортирует AppKit/SwiftUI, `UI` и `Git`.
 - `Syntax` не импортирует AppKit/SwiftUI и другие адаптеры; tree-sitter не выходит за его пределы
   (`Core` и `UI` не импортируют `Syntax` и модули tree-sitter).
-- `UI` не импортирует `Git`, `Hosting`, `FileSystem` и `Syntax`: адаптеры передаются в UI через порты `Core` из Main.
+- `SymbolStore` не импортирует AppKit/SwiftUI и другие адаптеры; SQLite3 не выходит за его пределы
+  (`Core`, `UI`, `Syntax` не импортируют `SymbolStore` и `SQLite3`).
+- `UI` не импортирует `Git`, `Hosting`, `FileSystem`, `Syntax` и `SymbolStore`: адаптеры передаются в UI через порты `Core` из Main.
 - Время, процессы, файловая система, сеть — через порты `Core`, реализации во внешних модулях.
 
 Граф целей в `Package.swift` запрещает лишние зависимости компилятором (Makefile передаёт
@@ -68,7 +71,7 @@ make run        # открыть установленное приложение
 make clean      # удалить .build и build
 ```
 
-Отдельный модуль: `swift build --target Core` (`Git`, `UI`, `Syntax`). Проверку импортов делает только полная
+Отдельный модуль: `swift build --target Core` (`Git`, `UI`, `Syntax`, `SymbolStore`). Проверку импортов делает только полная
 сборка (`make build`/`make test`), сборка одной цели её не выполняет.
 
 ## Тесты в GitHub Actions
@@ -433,6 +436,74 @@ make clean      # удалить .build и build
   без кэша — `cacheLimit: 0`). Без подсветчика текст показывается одним цветом.
 - Новый язык: грамматика в `Package.swift`, случай в `SyntaxLanguage`, запросы —
   `scripts/generate-syntax-queries.sh`. Подробнее — `docs/panels.md`.
+
+## Индекс символов (модель и порты Core, адаптеры Syntax и SymbolStore)
+
+Модель, порты и вариант использования — `Sources/Core/SymbolIndex`. Контракт для адаптеров
+(Syntax — `SymbolExtracting`, SymbolStore — `SymbolIndexStoring`/`SymbolIndexStoreOpening`,
+FileSystem — `SourceFileStatting`) и UI; Core не знает SQLite, tree-sitter и AppKit.
+
+- Модель (`SymbolModel.swift`): `SymbolKind` (class, interface, trait, enum, function, method, property,
+  constant, variable, namespace, type; `declarationKinds`/`usageKinds`/`canResolve` — какие использования
+  указывают на какие определения: вызов function≈method, class≈interface≈trait≈enum≈type, property≈constant),
+  `SymbolRole` (definition/reference), `SymbolOccurrence` (name, kind, role, `path: RepoPath`, `line` с 1,
+  `column` с 0 и `length` в UTF-16, `container?`, `scopeLines?` — у локальной переменной строки охватывающей
+  функции, `position` для перехода), `SourceFingerprint` (mtime+size), `SymbolFileUpdate`, `SymbolIndexState`
+  (idle, indexing(done,total), ready, failed). Имена PHP-переменных — без `$`.
+- Порты (`SymbolPorts.swift`): `SymbolExtracting.supports(path)` + `occurrences(in:path:)` (определения и
+  использования, локальные — с `scopeLines`; разбор вне главного потока — вызывается и с главного актора; дерево освободить до возврата); `SourceFileStatting.fingerprint(of:)`
+  (`nil` — файла нет); `SymbolIndexStoring` (`fingerprints`, `replace(updates)` — пачка в одной транзакции,
+  `remove`, `removeAll`, `definitions(named:kinds:)`, `references(named:kinds:)` — без локальных,
+  `searchDefinitions(matching:limit:)` — подпоследовательность без регистра, порядок обязателен (точное → префикс → прочее, короче имя раньше), `occurrences(in:)`,
+  `close`); `SymbolIndexStoreOpening.openStore(for: RepositoryRoot)` (допускает повторное открытие, пока прежнее хранилище закрывается). Список файлов — существующий
+  `ProjectFileListing`, чтение — `TextFileAccess` (макс. 1 МБ), правила текста — `TextDecodingPolicy`.
+- `SymbolIndex` (`@MainActor @Observable`, одно на окно проекта): `init(root:files:stat:reader:extractor:store:
+  changes:changeDelay:sleep:)` (`changes` — `WorkspaceWatcher.changes`, `sleep` — пауза склейки, в тестах мгновенная),
+  `start()` (не блокирует; открыть хранилище, сверка отпечатков, индексация пачками по 200, параллелизм 2,
+  потом подписка на `WorkspaceChange`: пути и каталоги `…/` — точечно, `requiresRescan` — полная сверка),
+  `stop()` (закрывает БД), `rebuild()`, `settled()` (дождаться, для тестов), `state`, `revision`.
+  Файлы > 1 МБ, бинарные, не UTF-8 и со строкой > 10 000 символов записываются без символов.
+- Запросы: `declarations(in:text:utf16Offset:) -> SymbolLookup?` (слово под курсором — `SymbolAtPosition`;
+  вхождения текущего файла берутся из переданного текста, в том числе несохранённого; `declarations` отранжированы
+  `SymbolRanking`: тот же файл > тот же каталог > тот же контейнер > остальные; `showUsages` — курсор на
+  определении, вместо перехода открыть usages); `usages(of:fileText:)` (глобальные — из хранилища по видам
+  `usageKinds`, локальная переменная — по `fileText` в пределах `scopeLines`); `searchSymbols(_:limit:)` →
+  `[SymbolMatch]` (точное > префикс > подстрока > подпоследовательность, `matchedOffsets` для подсветки);
+  `[SymbolOccurrence].groupedByPath()` для панели Usages. Несколько кандидатов — выбор пользователем в попапе.
+- Тесты — `Tests/CoreTests/SymbolIndex` (фейки файлов, извлекателя и хранилища в `SymbolIndexFakes.swift`).
+- Адаптер Syntax — `TreeSitterSymbolExtractor` (актор; PHP, TS, TSX, JS, Go, Rust, Python, Swift). Запросы свои,
+  не upstream `tags.scm`: `scripts/syntax-queries/symbols/<язык>.scm` → `scripts/generate-symbol-queries.sh` →
+  `Sources/Syntax/SymbolQueries.swift` (после правки `.scm` перегенерировать). Захваты: `@def.<вид>`/`@ref.<вид>` — узел
+  имени (вид — `SymbolKind.rawValue`), `@local.def`/`@local.ref` — переменные в функции (область — `scopeTypes` языка,
+  первое определение в области — definition, остальные — reference, `scopeLines` — строки функции). На одно имя
+  остаётся одно вхождение: определение, затем первый паттерн в файле (специфичные — выше общих). Контейнер — ближайший
+  `containerTypes` предок. Вызов `Имя(…)` с заглавной буквы в Swift/Python — `class`. Константа без вызова
+  (`^[A-Z][A-Z0-9_]*$`) — `reference` вида `constant`. Файл > 1 МБ или строка > 10 000 — пусто.
+- Адаптер SymbolStore — `SymbolStoreOpener(directory:)` (`userCache(bundleIdentifier:)` →
+  `~/Library/Caches/<bundle id>/SymbolIndex`, файл `<sha256 корня>.sqlite`) и `SQLiteSymbolStore`: WAL, кэш 2 МБ,
+  два соединения (запись и чтение на своих очередях — чтение идёт во время индексации), схема в `user_version`
+  (другая версия — таблицы пересоздаются в транзакции, повторное открытие во время закрытия допустимо), таблицы
+  `files(path, mtime, size)` и `symbols(name, kind, role, file, line, col, len, container, scope_start, scope_end)`,
+  индексы по `name` и `file`. `searchDefinitions` — `LIKE` по подпоследовательности (регистр — только ASCII),
+  порядок точное → префикс → прочее, короче раньше.
+- UI навигации — `Sources/UI/Symbols` (+ `UI/Editor/EditorSymbolNavigation.swift`). UI получает `SymbolIndex?` опционально:
+  `ProjectWindowEnvironment.makeSymbolIndex(repository, watcher)` (Main) → `ProjectContext.symbols`; без индекса команды
+  недоступны, панель Usages пуста. Окно запускает `start()` вместе с наблюдением и вызывает `stop()` при закрытии.
+  `SymbolNavigation` (`context.symbolNavigation`): `goToDeclaration` (⌘B, ⌘-щелчок в `EditorTextView.commandClick`) — один
+  кандидат открывается, несколько — меню `SymbolChooser` у каретки, курсор на определении — Usages; `findUsages` (⌥F7) —
+  `UsagesModel` и панель `.usages` (`PanelDescriptor.usagesPanel`, снизу; строки с текстом строки, щелчок/Return открывает
+  место); сообщение «Cannot find declaration…» — в статус-бар (4 с) и сигнал. Go to Symbol (⌥⌘O) — попап `SymbolSearchPopup`
+  (`MainWindowController.showGoToSymbol`, `SymbolSearchModel`: поиск через 80 мс после ввода, подсветка `matchedOffsets`).
+  Ход индексации — `SymbolIndexStatusView` слева в статус-баре. Команды — `Command.symbolNavigationCommands` (слот Main
+  «Индекс символов»), тесты — `Tests/UITests/SymbolNavigationTests.swift`. Не сделано: подчёркивание под ⌘ при наведении.
+- Main — `Sources/MeatProxyIDE/SymbolIndexComposition.swift`: фабрика `ProjectWindowEnvironment.makeSymbolIndex` (в `AppDelegate`)
+  собирает на окно `SymbolIndex(files: GitRepositoryClient, stat: DiskFileStat (FileSystem), reader: DiskTextFileStore,
+  extractor: TreeSitterSymbolExtractor, store: SymbolStoreOpener.userCache(bundleIdentifier:), changes: watcher.changes)`.
+  Извлекатель один на приложение и отдельный от подсветки редактора и диффа (своя очередь, дерево освобождается сразу).
+  `DiskFileStat` — порт `SourceFileStatting` (mtime+size обычного файла). БД — `~/Library/Caches/<bundle id>/SymbolIndex`;
+  удалить каталог безопасно (индекс построится заново), Navigate ▸ Rebuild Symbol Index делает то же. Бюджет — `docs/budget.md`.
+- Вне задачи (D13): LSP, rename, разрешение типов, индекс vendor/игнорируемых, несохранённые буферы, настройки исключений.
+  Индекс по имени и виду, без типов: `$o->m()` находит все методы `m`; языки — PHP, TS/TSX, JS, Go, Rust, Python, Swift.
 
 ## Архитектура
 

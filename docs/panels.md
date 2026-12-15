@@ -30,6 +30,7 @@
 | Панель коммита: модель и вариант использования / вью | `Sources/Core/Commit` / `Sources/UI/Commit` |
 | Панель конфликтов (`.conflicts`, снизу): модель / вью | `Sources/Core/Conflicts` / `Sources/UI/Conflicts` |
 | Find in Files: модель, запрос, порт `TextSearching` / адаптеры rg и git grep / панель | `Sources/Core/Search` / `Sources/Git/Search` / `Sources/UI/Find` |
+| Usages (`.usages`, снизу): результаты Find Usages ⌥F7: модель `UsagesModel`, навигация `SymbolNavigation` / панель | `Sources/UI/Symbols` |
 
 ## Добавить или заменить панель
 

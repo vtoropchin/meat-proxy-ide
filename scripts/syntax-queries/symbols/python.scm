@@ -1,0 +1,13 @@
+(class_definition name: (identifier) @def.class)
+(class_definition body: (block (function_definition name: (identifier) @def.method)))
+(class_definition body: (block (decorated_definition (function_definition name: (identifier) @def.method))))
+(function_definition name: (identifier) @def.function)
+(module (expression_statement (assignment left: (identifier) @def.constant)))
+(class_definition body: (block (expression_statement (assignment left: (identifier) @def.property))))
+
+(call function: (identifier) @ref.function)
+(call function: (attribute attribute: (identifier) @ref.method))
+(class_definition superclasses: (argument_list (identifier) @ref.class))
+(attribute attribute: (identifier) @ref.property)
+(type (identifier) @ref.class)
+((identifier) @ref.constant (#match? @ref.constant "^[A-Z][A-Z0-9_]*$"))

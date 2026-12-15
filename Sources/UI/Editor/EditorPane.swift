@@ -67,6 +67,7 @@ final class EditorPane: NSView, NSTextViewDelegate, EditorTabContent {
             self?.topInsetDidChange()
         }
         track()
+        installSymbolNavigation()
     }
 
     @available(*, unavailable)
@@ -448,7 +449,7 @@ final class EditorClipView: NSClipView {
 // Дифф файла вкладки против HEAD. Rollback из редактора не предлагается: несохранённый текст
 // вкладки разошёлся бы с откатом на диске.
 extension EditorPane: NSMenuItemValidation {
-    private var projectContext: ProjectContext? {
+    var projectContext: ProjectContext? {
         (window?.windowController as? MainWindowController)?.context
     }
 
@@ -458,6 +459,7 @@ extension EditorPane: NSMenuItemValidation {
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if let symbolResult = validateSymbolItem(menuItem) { return symbolResult }
         guard menuItem.action == #selector(showDiff(_:)) else { return true }
         guard let context = projectContext else { return false }
         return ChangeDiffWindows.source(for: document.path, in: context.repository.status) != nil
@@ -478,6 +480,28 @@ final class EditorTextView: NSTextView {
         view.minSize = original.minSize
         view.maxSize = original.maxSize
         return view
+    }
+
+    /// ⌘-щелчок: Go to Declaration по символу под указателем (`commandClick` получает смещение
+    /// UTF-16; `false` — навигации нет, щелчок обычный).
+    var commandClick: ((Int) -> Bool)?
+
+    /// Смещение указывает на символ строки; конец текста и перевод строки (щелчок правее конца
+    /// строки) — нет.
+    static func hitsCharacter(at offset: Int, in text: String) -> Bool {
+        let units = text.utf16
+        guard offset >= 0, offset < units.count else { return false }
+        return units[units.index(units.startIndex, offsetBy: offset)] != 0x0A
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        if flags == .command, let commandClick, !isCovered(at: event.locationInWindow) {
+            let point = convert(event.locationInWindow, from: nil)
+            let offset = characterIndexForInsertion(at: point)
+            if Self.hitsCharacter(at: offset, in: string), commandClick(offset) { return }
+        }
+        super.mouseDown(with: event)
     }
 
     override func mouseMoved(with event: NSEvent) {

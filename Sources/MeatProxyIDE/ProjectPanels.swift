@@ -41,6 +41,9 @@ enum ProjectPanels {
         // PR/MR (слева):
         registry.register(dependencies.pullRequests.listPanel)
 
+        // Usages (снизу): результаты Find Usages ⌥F7.
+        registry.register(.usagesPanel)
+
         // Редактор (центр):
         registry.setEditorArea { context in EditorAreaView.make(context: context) }
     }
