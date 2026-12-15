@@ -1,0 +1,43 @@
+name: diag-ui
+on:
+  push:
+    branches: [ci/green-tests]
+jobs:
+  ui:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .build
+          key: spm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.resolved') }}
+          restore-keys: spm-${{ runner.os }}-${{ runner.arch }}-
+      - name: build tests
+        run: swift build --build-tests
+      - name: UITests parallel
+        run: |
+          set +e
+          date
+          swift test --skip-build --filter UITests > ui1.log 2>&1
+          echo "exit=$?"
+          tail -30 ui1.log
+          grep -cE "◇ Test .* started" ui1.log; grep -cE "(passed|failed) after" ui1.log
+          date
+      - name: UITests serial
+        run: |
+          set +e
+          swift test --skip-build --filter UITests --no-parallel > ui2.log 2>&1
+          echo "exit=$?"
+          tail -30 ui2.log
+      - name: crash reports and log
+        if: always()
+        run: |
+          ls -la ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports 2>&1 | tail -30
+          for f in $(ls -t ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -3); do echo "== $f"; head -c 6000 "$f"; echo; done
+          log show --last 30m --style compact --predicate 'eventMessage CONTAINS[c] "UITests" OR eventMessage CONTAINS[c] "xctest" OR eventMessage CONTAINS[c] "swiftpm-testing-helper"' 2>/dev/null | grep -iE "exit|termin|kill|jetsam|crash|signal" | tail -60
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-logs
+          path: ui*.log
