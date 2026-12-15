@@ -10,6 +10,7 @@ extension CommandID {
     public static let goToDeclaration: CommandID = "goToDeclaration"
     public static let findUsages: CommandID = "findUsages"
     public static let goToSymbol: CommandID = "goToSymbol"
+    public static let rebuildSymbolIndex: CommandID = "rebuildSymbolIndex"
 }
 
 extension Command {
@@ -30,6 +31,10 @@ extension Command {
                 shortcut: .stroke("o", [.command, .option]),
                 isEnabled: { $0.projectWindow?.context.symbols != nil },
                 perform: { $0.projectWindow?.showGoToSymbol() }),
+            Command(
+                id: .rebuildSymbolIndex, title: "Rebuild Symbol Index", menu: MenuPlacement(.navigate, group: 2, order: 400),
+                isEnabled: { $0.projectWindow?.context.symbols != nil },
+                perform: { $0.projectWindow?.context.symbols?.rebuild() }),
         ]
     }
 }

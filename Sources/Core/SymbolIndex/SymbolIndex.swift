@@ -30,6 +30,9 @@ public struct SymbolLookup: Equatable, Sendable {
 public final class SymbolIndex {
     public static let batchSize = 200
     public static let parallelism = 2
+    /// Пачка закрывается досрочно, когда накопила столько вхождений: результаты ждут записи в памяти
+    /// (бюджет D8), а у файла в 1 МБ их десятки тысяч.
+    public nonisolated static let maxBatchOccurrences = 20_000
     public static let maxFileBytes = 1 << 20
     public static let maxLineLength = 10_000
     public static let defaultChangeDelay: Duration = .milliseconds(300)
@@ -233,15 +236,18 @@ public final class SymbolIndex {
             return
         }
         state = .indexing(done: 0, total: total)
-        for start in stride(from: 0, to: total, by: Self.batchSize) {
-            let batch = Array(paths[start ..< min(start + Self.batchSize, total)])
-            let updates = await Self.extract(
+        var cursor = 0
+        while cursor < total {
+            let batch = Array(paths[cursor ..< min(cursor + Self.batchSize, total)])
+            let (updates, rest) = await Self.extract(
                 batch, stat: stat, reader: reader, extractor: extractor, parallelism: Self.parallelism)
             guard generation == current, !Task.isCancelled else { return }
             try await store.replace(updates)
-            let missing = Set(batch).subtracting(updates.map(\.path))
+            let processed = batch.dropLast(rest.count)
+            let missing = Set(processed).subtracting(updates.map(\.path))
             if !missing.isEmpty { try await store.remove(Array(missing)) }
-            done += batch.count
+            cursor += processed.count
+            done += processed.count
             revision += 1
             state = .indexing(done: done, total: total)
             await Task.yield()
@@ -256,12 +262,15 @@ public final class SymbolIndex {
     private static func extract(
         _ paths: [RepoPath], stat: any SourceFileStatting, reader: any TextFileAccess,
         extractor: any SymbolExtracting, parallelism: Int
-    ) async -> [SymbolFileUpdate] {
+    ) async -> (updates: [SymbolFileUpdate], rest: [RepoPath]) {
         await withTaskGroup(of: SymbolFileUpdate?.self) { group in
             var updates: [SymbolFileUpdate] = []
-            var iterator = paths.makeIterator()
+            var occurrences = 0
+            var next = 0
             func add() -> Bool {
-                guard let path = iterator.next() else { return false }
+                guard next < paths.count else { return false }
+                let path = paths[next]
+                next += 1
                 group.addTask {
                     await Self.extractOne(path, stat: stat, reader: reader, extractor: extractor)
                 }
@@ -269,10 +278,17 @@ public final class SymbolIndex {
             }
             for _ in 0 ..< parallelism { if !add() { break } }
             while let result = await group.next() {
-                if let result { updates.append(result) }
-                if Task.isCancelled { group.cancelAll() } else { _ = add() }
+                if let result {
+                    updates.append(result)
+                    occurrences += result.occurrences.count
+                }
+                if Task.isCancelled {
+                    group.cancelAll()
+                } else if occurrences < maxBatchOccurrences {
+                    _ = add()
+                }
             }
-            return updates
+            return (updates, Array(paths[next...]))
         }
     }
 

@@ -100,6 +100,7 @@ App, File, Edit, View, Navigate, Git, Window, Help (пустые не показ
 | Go to Declaration or Usages | `goToDeclaration` | ⌘B (и ⌘-щелчок) | Navigate; переход к определению символа под кареткой по индексу символов; несколько кандидатов — меню у каретки; курсор на определении — вместо перехода панель Usages (действие цепочки ответчиков `editorGoToDeclaration(_:)`: фокус в тексте вкладки и индекс есть) |
 | Find Usages | `findUsages` | ⌥F7 | Navigate; использования символа в панель Usages (`editorFindUsages(_:)`, как ⌘B) |
 | Go to Symbol… | `goToSymbol` | ⌥⌘O | Navigate; попап поиска определений по имени (`UI/Symbols`); без индекса символов недоступна |
+| Rebuild Symbol Index | `rebuildSymbolIndex` | — | Navigate; стереть индекс символов окна проекта и построить заново (`SymbolIndex.rebuild()`); без индекса недоступна |
 | Open in Browser ▸ Default Browser, <браузер> | `openInDefaultBrowser`, `openInBrowser.<bundle id>` | ⌥F2 / — | открыть файл выбранной HTML-вкладки в браузере (View ▸ Open in Browser; правки сначала сохраняются; доступны, пока выбрана такая вкладка) |
 | Project / Commit / Find / Git / Terminal | `projectToolWindow`, `commitToolWindow`, `findToolWindow`, `gitToolWindow`, `terminalToolWindow` | ⌘1 / ⌘0 / ⌘3 / ⌘9 / ⌥F12 | открыть панель или спрятать её зону |
 | Open…, Clone Repository…, Welcome Screen | `openProject`, `cloneRepository`, `welcomeScreen` | ⌘O / — / — | окна рабочего пространства |
