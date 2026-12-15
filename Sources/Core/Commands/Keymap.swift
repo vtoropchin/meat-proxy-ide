@@ -51,6 +51,7 @@ public struct Keymap: Hashable, Sendable {
         .findInFiles: .stroke("f", [.command, .shift]),
         .searchEverywhere: .doubleTap(.shift),
         .recentFiles: .stroke("e", [.command]),
+        .selectOpenedFile: .stroke(.function(1), [.option]),
         .projectToolWindow: .stroke("1", [.command]),
         .commitToolWindow: .stroke("0", [.command]),
         .findToolWindow: .stroke("3", [.command]),

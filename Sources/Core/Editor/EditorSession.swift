@@ -68,6 +68,16 @@ public final class EditorSession {
         return nil
     }
 
+    /// Путь файла выбранной вкладки — и файловой, и диффа коммита; `nil` — вкладок нет.
+    /// Так Select Opened File находит строку дерева.
+    public var selectedFilePath: RepoPath? {
+        switch selectedTab {
+        case .file(let path): path
+        case .commitDiff: commitDiff?.path
+        case nil: nil
+        }
+    }
+
     public var selected: EditorDocument? {
         selectedPath.flatMap(document(for:))
     }

@@ -39,6 +39,10 @@ public final class ProjectContext {
     public var openPullRequest: @MainActor (PullRequest) -> Void = { _ in }
     /// PR/MR, открытый до создания панели списка PR/MR.
     public var pendingPullRequest: PullRequest?
+    /// Выбрать путь в дереве проекта (ставит вью дерева); `nil`, пока вью не создано.
+    public var projectTreeReveal: (@MainActor (RepoPath) -> Void)?
+    /// Путь, запрошенный до создания вью дерева: вью забирает его при создании.
+    public var pendingTreeReveal: RepoPath?
 
     public init(
         project: ProjectLocation, repository: Repository, layout: ProjectLayout,
@@ -61,6 +65,35 @@ public final class ProjectContext {
         openPullRequest = { [weak self] pullRequest in
             self?.pendingPullRequest = pullRequest
             self?.layout.showPanel(.pullRequests)
+        }
+    }
+}
+
+extension ProjectContext {
+    /// Путь для Select Opened File: файл выбранной вкладки (файл или дифф коммита); `nil` —
+    /// вкладок нет или панели Project в окне нет.
+    public var selectOpenedFilePath: RepoPath? {
+        layout.zone(of: .project) == nil ? nil : editor.selectedFilePath
+    }
+
+    /// Select Opened File (⌥F1): показать панель Project, раскрыть предков файла выбранной
+    /// вкладки, выбрать строку и отдать фокус дереву. Нет пути — сигнал и ничего больше.
+    public func selectOpenedFile() {
+        guard let path = selectOpenedFilePath else {
+            NSSound.beep()
+            return
+        }
+        selectInProjectView(path)
+    }
+
+    /// Показать панель Project и выбрать в ней `path` (ближайшего существующего предка, если
+    /// самого пути в дереве нет).
+    public func selectInProjectView(_ path: RepoPath) {
+        layout.showPanel(.project)
+        if let projectTreeReveal {
+            projectTreeReveal(path)
+        } else {
+            pendingTreeReveal = path
         }
     }
 }
@@ -94,6 +127,8 @@ public struct PanelDescriptor: Identifiable {
     /// Создаёт вью панели. Вызывается один раз на окно, при первом показе панели;
     /// вью живёт, пока открыто окно, и сохраняет своё состояние при переключении панелей.
     public let makeView: @MainActor (ProjectContext) -> NSView
+    /// Кнопки в шапке зоны, пока панель открыта (слева от «спрятать зону»).
+    public var headerActions: [PanelHeaderAction] = []
 
     public init(
         id: PanelID, title: String, zone: PanelZone, order: Int, icon: PanelIcon,
@@ -130,6 +165,28 @@ public struct PanelDescriptor: Identifiable {
         self.init(id: id, title: title, zone: zone, order: order, icon: icon) { context in
             NSHostingView(rootView: content(context))
         }
+    }
+}
+
+/// Кнопка-иконка в шапке зоны панели (например, Select Opened File у дерева проекта).
+public struct PanelHeaderAction: Identifiable {
+    public let id: String
+    /// SF Symbol.
+    public let symbol: String
+    /// Название без сочетания; сочетание команды `command` добавляется в подсказку.
+    public let title: String
+    public let command: CommandID?
+    public let perform: @MainActor (ProjectContext) -> Void
+
+    public init(
+        id: String, symbol: String, title: String, command: CommandID? = nil,
+        perform: @escaping @MainActor (ProjectContext) -> Void
+    ) {
+        self.id = id
+        self.symbol = symbol
+        self.title = title
+        self.command = command
+        self.perform = perform
     }
 }
 

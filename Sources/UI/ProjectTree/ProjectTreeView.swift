@@ -6,9 +6,15 @@ extension PanelDescriptor {
     /// Панель Project (слева): дерево файлов проекта. `makeTree` собирается в Main
     /// (чтение каталогов и правила игнорирования — адаптеры, UI их не видит).
     public static func projectTree(makeTree: @escaping @MainActor (ProjectContext) -> ProjectTree) -> PanelDescriptor {
-        PanelDescriptor(id: .project, title: "Project", zone: .left, order: 100, symbol: "folder") { context in
+        var descriptor = PanelDescriptor(id: .project, title: "Project", zone: .left, order: 100, symbol: "folder") { context in
             ProjectTreeView(context: context, tree: makeTree(context))
         }
+        descriptor.headerActions = [
+            PanelHeaderAction(
+                id: "selectOpenedFile", symbol: "scope", title: "Select Opened File", command: .selectOpenedFile,
+                perform: { $0.selectOpenedFile() })
+        ]
+        return descriptor
     }
 }
 
@@ -55,7 +61,14 @@ final class ProjectTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         statusMap = FileStatusMap(context.repository.status)
         observeStatus()
         subscribeToChanges()
-        Task { await loadRoot() }
+        context.projectTreeReveal = { [weak self] path in self?.startReveal(path) }
+        Task {
+            await loadRoot()
+            if let path = context.pendingTreeReveal {
+                context.pendingTreeReveal = nil
+                await reveal(path)
+            }
+        }
     }
 
     @available(*, unavailable)
@@ -70,6 +83,38 @@ final class ProjectTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         await tree.load(tree.rootNode)
         outlineView.reloadData()
         outlineView.expandItem(tree.rootNode)
+    }
+
+    private var revealTask: Task<Void, Never>?
+
+    func startReveal(_ path: RepoPath) {
+        revealTask?.cancel()
+        revealTask = Task { await reveal(path) }
+    }
+
+    /// Select Opened File: раскрыть предков `path`, выбрать строку (ближайшего существующего
+    /// предка, если пути нет), прокрутить к ней и отдать фокус дереву.
+    func reveal(_ path: RepoPath) async {
+        guard let target = await tree.reveal(path) else {
+            NSSound.beep()
+            return
+        }
+        guard !Task.isCancelled else { return }
+        if !outlineView.isItemExpanded(tree.rootNode) { outlineView.reloadData() }
+        for directory in target.expand {
+            outlineView.reloadItem(directory, reloadChildren: true)
+            outlineView.expandItem(directory)
+        }
+        let row = outlineView.row(forItem: target.node)
+        guard row >= 0 else {
+            NSSound.beep()
+            return
+        }
+        // Панель могла только что открыться: к окну вью подключается на следующем ходу.
+        if window == nil { await Task.yield() }
+        outlineView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+        outlineView.scrollRowToVisible(row)
+        outlineView.window?.makeFirstResponder(outlineView)
     }
 
     /// Перерисовать каталоги, содержимое которых изменилось (родители раньше детей).

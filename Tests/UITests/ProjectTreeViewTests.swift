@@ -189,6 +189,75 @@ private func eventually(_ condition: () -> Bool) async {
         #expect(color(view, "a.swift") == .theme(.textPrimary))
     }
 
+    @Test func revealExpandsAncestorsSelectsRowAndFocusesTree() async {
+        await disk.set("/r", [dir("src"), file("a.swift")])
+        await disk.set("/r/src", [dir("ui")])
+        await disk.set("/r/src/ui", [file("View.swift")])
+        let (view, _) = makeView()
+        let window = NSWindow(contentRect: view.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = view
+        await eventually { view.outlineView.numberOfRows == 3 }
+        await view.reveal("src/ui/View.swift")
+        #expect(rows(view) == ["r", "src", "ui", "View.swift", "a.swift"])
+        let selected = view.outlineView.selectedRow
+        #expect((view.outlineView.item(atRow: selected) as? ProjectTreeNode)?.path == "src/ui/View.swift")
+        #expect(window.firstResponder === view.outlineView)
+    }
+
+    @Test func revealOfMissingFileSelectsNearestAncestor() async {
+        await disk.set("/r", [dir("src")])
+        await disk.set("/r/src", [file("a.swift")])
+        let (view, _) = makeView()
+        await eventually { view.outlineView.numberOfRows == 2 }
+        await view.reveal("src/deleted.swift")
+        let selected = view.outlineView.selectedRow
+        #expect((view.outlineView.item(atRow: selected) as? ProjectTreeNode)?.path == "src")
+    }
+
+    @Test func requestBeforeTreeViewExistsIsPickedUpOnCreation() async {
+        await disk.set("/r", [dir("src")])
+        await disk.set("/r/src", [file("a.swift")])
+        let root = RepositoryRoot(path: "/r")
+        let project = ProjectLocation(path: "/r")
+        let context = ProjectContext(
+            project: project, repository: Repository(root: root, git: git),
+            layout: ProjectLayout(project: project, panels: PanelRegistry.standard.panelIDsByZone, store: NoLayoutStore()))
+        context.selectInProjectView("src/a.swift")
+        #expect(context.pendingTreeReveal == "src/a.swift")
+        let view = ProjectTreeView(context: context, tree: ProjectTree(root: root, listing: disk, ignore: FixedIgnore()))
+        view.frame = NSRect(x: 0, y: 0, width: 300, height: 600)
+        await eventually { view.outlineView.selectedRow >= 0 }
+        #expect(context.pendingTreeReveal == nil)
+        let node = view.outlineView.item(atRow: view.outlineView.selectedRow) as? ProjectTreeNode
+        #expect(node?.path == "src/a.swift")
+    }
+
+    @Test func selectOpenedFilePathFollowsSelectedTabAndPanelPresence() async {
+        let root = RepositoryRoot(path: "/r")
+        let project = ProjectLocation(path: "/r")
+        let context = ProjectContext(
+            project: project, repository: Repository(root: root, git: git),
+            layout: ProjectLayout(project: project, panels: PanelRegistry.standard.panelIDsByZone, store: NoLayoutStore()))
+        #expect(context.selectOpenedFilePath == nil)
+        context.editor.showCommitDiff(ObjectID("1111111111aa"), "src/x.swift")
+        #expect(context.selectOpenedFilePath == "src/x.swift")
+        #expect(Command.selectOpenedFile.id == .selectOpenedFile)
+
+        let noProject = ProjectLayout(project: project, panels: [.bottom: [.terminal]], store: NoLayoutStore())
+        let bare = ProjectContext(project: project, repository: Repository(root: root, git: git), layout: noProject)
+        bare.editor.showCommitDiff(ObjectID("1111111111aa"), "src/x.swift")
+        #expect(bare.selectOpenedFilePath == nil)
+    }
+
+    @Test func projectPanelHasSelectOpenedFileHeaderButton() {
+        let descriptor = PanelDescriptor.projectTree(makeTree: { _ in
+            ProjectTree(root: RepositoryRoot(path: "/r"), listing: MemoryDirectories(), ignore: FixedIgnore())
+        })
+        let action = descriptor.headerActions.first
+        #expect(action?.symbol == "scope")
+        #expect(action.map { ButtonTooltip.text($0.title, command: $0.command) } == "Select Opened File (⌥F1)")
+    }
+
     @Test func openingFileCallsEditorPortAndDirectoryToggles() async {
         await disk.set("/r", [dir("src"), file("a.swift")])
         let (view, context) = makeView()

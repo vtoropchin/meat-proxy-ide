@@ -165,3 +165,13 @@ registry.setEditorArea { context in NSHostingView(rootView: EditorAreaView(conte
   `ButtonTooltipAudit.hoverViolations` (`Tests/UITests/ButtonTooltipTests.swift`): каждая
   кнопка-значок собранной панели — `HoverIconButton`; SwiftUI-кнопки аудит не видит, их проверяют на ревью.
 - Поля ввода не рисуют системную рамку фокуса: SwiftUI — `.noFocusRing()`, AppKit — `disableFocusRing()` (`Sources/UI/Controls/NoFocusRing.swift`). Защита — `Tests/UITests/NoFocusRingTests.swift`.
+
+## Кнопки в шапке зоны
+
+`PanelDescriptor.headerActions` — иконки `PanelHeaderAction` (SF Symbol, название, `CommandID` для
+сочетания в подсказке, действие над `ProjectContext`) слева от «спрятать зону», пока панель открыта.
+У панели Project — `scope` «Select Opened File (⌥F1)».
+
+Панель, которую команды просят выделить что-то в её вью, регистрирует обработчик в `ProjectContext`
+при создании вью (`projectTreeReveal`); запрос до создания вью ждёт в `pendingTreeReveal`.
+

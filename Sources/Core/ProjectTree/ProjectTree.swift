@@ -48,6 +48,17 @@ public final class ProjectTreeNode {
     }
 }
 
+/// Результат `ProjectTree.reveal`: что выбрать и какие каталоги раскрыть (корень первым).
+@MainActor
+public struct ProjectTreeReveal {
+    /// Выбираемый узел: сам путь либо его ближайший существующий предок.
+    public let node: ProjectTreeNode
+    /// Каталоги, которые надо раскрыть, от корня вглубь.
+    public let expand: [ProjectTreeNode]
+    /// `false` — самого пути в дереве нет, выбран предок.
+    public let isExact: Bool
+}
+
 /// Дерево файлов открытого проекта с ленивой загрузкой.
 ///
 /// Каталог читается только при раскрытии (`load`), поэтому большой репозиторий открывается
@@ -164,6 +175,24 @@ public final class ProjectTree {
     /// Загруженный узел по пути относительно корня; `nil`, если путь не загружен.
     public func loadedNode(at path: RepoPath) -> ProjectTreeNode? {
         loadedNode(at: path.rawValue.split(separator: "/").map(String.init))
+    }
+
+    /// Найти в дереве узел для пути (Select Opened File): каталоги от корня загружаются по
+    /// мере спуска. Нет самого пути (удалён, скрыт как игнорируемый, не существует) — ближайший
+    /// существующий видимый предок. `nil` — путь пуст или выходит за репозиторий (`..`).
+    public func reveal(_ path: RepoPath) async -> ProjectTreeReveal? {
+        let components = path.rawValue.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
+        guard !components.isEmpty, !components.contains(".."), !components.contains(".") else { return nil }
+        var node = rootNode
+        var expand: [ProjectTreeNode] = []
+        for name in components {
+            await load(node)
+            guard let next = children(of: node)?.first(where: { $0.name == name }) else { break }
+            expand.append(node)
+            node = next
+        }
+        // Предки раскрываются все; сам каталог-результат — нет (его только выбирают).
+        return ProjectTreeReveal(node: node, expand: expand, isExact: node.path == path)
     }
 
     // MARK: - Внутреннее

@@ -291,6 +291,18 @@ private final class RecordingObserver: OpenDocumentsObserver {
         #expect(editor.commitDiff == CommitDiffTab(commit: ObjectID("2222222222bb"), path: "b.txt"))
     }
 
+    @Test func selectedFilePathCoversFileAndCommitDiffTabs() async {
+        await files.set("a.txt", "a")
+        let editor = session()
+        #expect(editor.selectedFilePath == nil, "вкладок нет")
+        await editor.open("a.txt")
+        #expect(editor.selectedFilePath == "a.txt")
+        editor.showCommitDiff(ObjectID("1111111111aa"), "src/x.swift")
+        #expect(editor.selectedFilePath == "src/x.swift")
+        editor.closeCommitDiff()
+        #expect(editor.selectedFilePath == "a.txt")
+    }
+
     @Test func sameCommitDiffOnlyActivatesTab() async {
         await files.set("a.txt", "a")
         let editor = session()
