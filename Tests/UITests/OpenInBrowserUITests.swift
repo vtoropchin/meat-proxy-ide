@@ -198,6 +198,27 @@ private func settle() async {
         #expect(ButtonTooltipAudit.hoverViolations(in: bar).isEmpty)
     }
 
+    @Test func pointerOverTheBarIsAnArrow() async throws {
+        let area = area()
+        defer { area.window.close() }
+        await area.session.open("a.html")
+        await settle()
+        let bar = try #require(area.container.browserBar)
+        bar.updateTrackingAreas()
+        let options = bar.trackingAreas.filter { $0.owner === bar }.map(\.options)
+        #expect(options.contains { $0.contains(.cursorUpdate) && $0.contains(.mouseMoved) })
+        let event = try #require(
+            NSEvent.mouseEvent(
+                with: .mouseMoved, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: area.window.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0))
+        NSCursor.iBeam.set()
+        bar.cursorUpdate(with: event)
+        #expect(NSCursor.current == NSCursor.arrow)
+        NSCursor.iBeam.set()
+        bar.mouseMoved(with: event)
+        #expect(NSCursor.current == NSCursor.arrow)
+    }
+
     /// Строка поиска (⌘F) не должна оказаться под панелью иконок.
     @Test func movesBelowTheFindBar() async throws {
         let area = area()

@@ -64,8 +64,27 @@ final class BrowserIconBar: NSView {
         shape.stroke()
     }
 
-    // Под панелью — текст с I-курсором: над ней курсор — стрелка.
+    // Под панелью — текст с I-курсором: над ней курсор — стрелка. Курсорные прямоугольники
+    // не перебивают текстовый вид под панелью — он ставит I-курсор в `cursorUpdate`/`mouseMoved`
+    // своей области отслеживания, поэтому у панели своя область с теми же событиями.
     override func resetCursorRects() {
         addCursorRect(bounds, cursor: .arrow)
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if trackingAreas.contains(where: { $0.owner === self }) { return }
+        addTrackingArea(
+            NSTrackingArea(
+                rect: .zero, options: [.cursorUpdate, .mouseMoved, .activeInKeyWindow, .inVisibleRect],
+                owner: self))
+    }
+
+    override func cursorUpdate(with event: NSEvent) {
+        NSCursor.arrow.set()
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        NSCursor.arrow.set()
     }
 }
