@@ -108,23 +108,30 @@ private func searchRepository() throws -> TestRepository {
     }
 
     /// Остановка чтения на первой пачке огромного вывода завершает поиск сразу, не дожидаясь
-    /// конца git grep.
+    /// конца git grep: первая пачка — лишь часть совпадений, процесс git после остановки снят.
     @Test func stoppingEarlyEndsLongSearch() async throws {
         let repo = try TestRepository()
         let line = "needle needle needle needle needle needle needle needle\n"
-        try repo.write("big.txt", String(repeating: line, count: 400_000))
+        let lineCount = 400_000
+        try repo.write("big.txt", String(repeating: line, count: lineCount))
         try repo.commitAll("big")
         let searcher = GitGrepSearcher(root: repo.root, environment: repo.environment)
-        let clock = ContinuousClock()
-        let start = clock.now
+        let token = "zq\(Int.random(in: 100_000...999_999))"
         var batches = 0
-        for try await batch in searcher.search(TextSearchQuery(pattern: "needle")) {
+        for try await batch in searcher.search(TextSearchQuery(pattern: "needle|\(token)", isCaseSensitive: true, isRegex: true)) {
             #expect(!batch.isEmpty)
+            #expect(batch.count < lineCount, "совпадения приходят пачками по мере вывода git")
             batches += 1
             break
         }
         #expect(batches == 1)
-        #expect(clock.now - start < .seconds(5))
+        // Ждём снятия git без порога скорости: на занятом раннере это может занять секунды.
+        var alive = true
+        for _ in 0..<300 where alive {
+            try await Task.sleep(for: .milliseconds(100))
+            alive = isRunning(token)
+        }
+        #expect(!alive, "git grep снят после остановки чтения")
     }
 
     /// Отмена медленного поиска (PCRE на плотных совпадениях) останавливает процесс git.
