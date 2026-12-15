@@ -6,12 +6,13 @@ import Core
 /// частичного коммита. Данные получает готовым `DiffDocument`; загрузку через порт делает
 /// `DiffViewerController`. Панели коммита, конфликтов и PR встраивают его как обычное `NSView`.
 @MainActor
-public final class DiffViewerView: NSView {
+public final class DiffViewerView: NSView, NSMenuItemValidation {
     /// Вид показа; переключается и пользователем в заголовке.
     public var layoutMode: DiffLayout = .sideBySide {
         didSet {
             guard oldValue != layoutMode else { return }
             let topRow = topVisibleRow(in: oldValue)
+            clickedRow = clickedRow.map { equivalentRow($0, from: oldValue, to: layoutMode) }
             layoutSegments.selectedSegment = layoutMode == .sideBySide ? 0 : 1
             applyDocument()
             alignColumnsToLeftPane()
@@ -41,6 +42,24 @@ public final class DiffViewerView: NSView {
         didSet { updateNavigationState() }
     }
 
+    /// Переход из диффа в файл (F4, кнопка «Jump to Source»); `nil` — встраивание его не
+    /// поддерживает: кнопка и команда недоступны.
+    public var sourceJump: DiffSourceJumpAction? {
+        didSet { refreshSourceAvailability() }
+    }
+
+    /// Файл показанного диффа можно открыть: он есть на диске, дифф не бинарный.
+    public private(set) var canJumpToSource = false {
+        didSet {
+            guard oldValue != canJumpToSource else { return }
+            jumpButton.isEnabled = canJumpToSource
+        }
+    }
+
+    /// Строка последнего щелчка мышью в тексте диффа (в текущем виде): от неё считается переход.
+    private var clickedRow: Int?
+    private var availabilityGeneration = 0
+
     /// Пользователь изменил выбор флажками.
     public var onSelectionChange: ((DiffSelection) -> Void)?
     /// Пользователь переключил вид.
@@ -56,6 +75,7 @@ public final class DiffViewerView: NSView {
         labels: ["Side-by-side", "Unified"], trackingMode: .selectOne, target: nil, action: nil)
     private let previousButton = HoverIconButton()
     private let nextButton = HoverIconButton()
+    private let jumpButton = HoverIconButton()
     private let messageLabel = NSTextField(labelWithString: "")
 
     private let leftScroll = NSScrollView()
@@ -109,12 +129,14 @@ public final class DiffViewerView: NSView {
         isSelectionEnabled = selectionEnabled && document.supportsPartialSelection
         self.selection = selection ?? (isSelectionEnabled ? .all(in: document) : DiffSelection())
         currentChange = nil
+        clickedRow = nil
         pathLabel.stringValue = document.path.rawValue
         messageLabel.isHidden = !document.diff.isBinary
         messageLabel.stringValue = document.diff.isBinary ? "Binary files differ" : ""
         applyDocument()
         if !keepPosition { alignColumnsToLeftPane() }
         scroll(toRow: min(topRow, max(document.rowCount(in: layoutMode) - 1, 0)), alignment: .top)
+        refreshSourceAvailability()
     }
 
     /// Подсветка синтаксиса показанного документа (приходит позже документа, вне главного
@@ -132,10 +154,12 @@ public final class DiffViewerView: NSView {
         isSelectionEnabled = false
         selection = DiffSelection()
         currentChange = nil
+        clickedRow = nil
         pathLabel.stringValue = path?.rawValue ?? ""
         messageLabel.stringValue = text
         messageLabel.isHidden = false
         applyDocument()
+        refreshSourceAvailability()
     }
 
     // MARK: Навигация
@@ -171,14 +195,50 @@ public final class DiffViewerView: NSView {
             return false
         }
         currentChange = block
+        clickedRow = nil
         let rows = document.rows(of: block, in: layoutMode)
         highlight(rows)
         scroll(toRow: rows.lowerBound, alignment: .third)
         return true
     }
 
+    /// F4 / кнопка: открыть файл рабочего дерева на строке новой стороны, соответствующей месту
+    /// в диффе. Недоступно — сигнал (кнопка в этом случае выключена).
+    @objc public func jumpToSource(_ sender: Any?) {
+        guard canJumpToSource, let document, let sourceJump else {
+            NSSound.beep()
+            return
+        }
+        let row = DiffSourceJump.anchorRow(
+            clickedRow: clickedRow, currentChange: currentChange, topVisibleRow: topVisibleRow(in: layoutMode),
+            in: document, layout: layoutMode)
+        sourceJump.open(document.path, DiffSourceJump.line(forRow: row, in: document, layout: layoutMode))
+    }
+
+    /// Доступность перехода: есть показанный текстовый дифф, встраивание умеет открывать файл,
+    /// файл есть на диске (проверяется асинхронно при показе документа).
+    private func refreshSourceAvailability() {
+        availabilityGeneration += 1
+        let generation = availabilityGeneration
+        guard let document, !document.diff.isBinary, let sourceJump else {
+            canJumpToSource = false
+            return
+        }
+        let path = document.path
+        canJumpToSource = false
+        Task { [weak self] in
+            let exists = await sourceJump.exists(path)
+            guard let self, self.availabilityGeneration == generation else { return }
+            self.canJumpToSource = exists
+        }
+    }
+
     @objc public func selectNextChange(_ sender: Any?) { goToNextChange() }
     @objc public func selectPreviousChange(_ sender: Any?) { goToPreviousChange() }
+
+    public func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        menuItem.action == #selector(jumpToSource(_:)) ? canJumpToSource : true
+    }
 
     public override func keyDown(with event: NSEvent) {
         let key = event.charactersIgnoringModifiers?.unicodeScalars.first.map { Int($0.value) }
@@ -206,7 +266,10 @@ public final class DiffViewerView: NSView {
                   action: #selector(selectPreviousChange(_:)))
         configure(nextButton, symbol: "arrow.down", title: "Next Difference", shortcut: "F7",
                   action: #selector(selectNextChange(_:)))
-        for view in [pathLabel, counterLabel, layoutSegments, previousButton, nextButton] as [NSView] {
+        configure(jumpButton, symbol: "pencil", title: "Jump to Source", shortcut: "F4",
+                  action: #selector(jumpToSource(_:)))
+        jumpButton.isEnabled = false
+        for view in [pathLabel, counterLabel, layoutSegments, previousButton, nextButton, jumpButton] as [NSView] {
             header.addSubview(view)
         }
         addSubview(header)
@@ -220,7 +283,10 @@ public final class DiffViewerView: NSView {
             scroll.backgroundColor = .theme(.editorBackground)
             scroll.documentView = pane
             scroll.contentView.postsBoundsChangedNotifications = true
-            pane.onMouseDown = { [weak self] in self?.takeFocus() }
+            pane.onMouseDown = { [weak self] row in
+                self?.clickedRow = row
+                self?.takeFocus()
+            }
             addSubview(scroll)
             let observer = NotificationCenter.default.addObserver(
                 forName: NSView.boundsDidChangeNotification, object: scroll.contentView, queue: .main
@@ -396,6 +462,8 @@ public final class DiffViewerView: NSView {
         layoutSegments.sizeToFit()
         x -= layoutSegments.frame.width
         layoutSegments.frame.origin = NSPoint(x: x, y: (height - layoutSegments.frame.height) / 2)
+        x -= margin + buttonSize
+        jumpButton.frame = NSRect(x: x, y: (height - buttonSize) / 2, width: buttonSize, height: buttonSize)
         x -= margin + buttonSize
         nextButton.frame = NSRect(x: x, y: (height - buttonSize) / 2, width: buttonSize, height: buttonSize)
         x -= buttonSize

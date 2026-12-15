@@ -9,7 +9,7 @@ final class CommitDiffWindowController: NSWindowController, NSWindowDelegate {
     private let viewer: DiffViewerController
     private var head: ObjectID?
 
-    init(workflow: CommitWorkflow) {
+    init(workflow: CommitWorkflow, sourceJump: DiffSourceJumpAction? = nil) {
         self.workflow = workflow
         viewer = DiffViewerController(reader: workflow.repository.reader)
         let window = NSWindow(
@@ -20,6 +20,7 @@ final class CommitDiffWindowController: NSWindowController, NSWindowDelegate {
         window.tabbingMode = .disallowed
         window.backgroundColor = .theme(.windowBackground)
         window.contentView = viewer.view
+        viewer.view.sourceJump = sourceJump
         window.setFrameAutosaveName("commitDiff:\(workflow.repository.root.path)")
         super.init(window: window)
         window.delegate = self

@@ -86,6 +86,7 @@ App, File, Edit, View, Navigate, Git, Window, Help (пустые не показ
 | Resolve Conflicts… | `conflictsResolve` | — | панель Conflicts (только во время merge/rebase/cherry-pick/revert) |
 | Remotes… | `hostingAccounts` | — | окно Remotes текущего окна проекта: хостинг и аккаунт каждого remote, «Set Token…» (PAT в Keychain); без окна проекта недоступна |
 | Show Diff | `showDiff` | ⌘D | дифф выбранного файла активной панели: коммит (окно с флажками строк), дерево проекта, вкладка редактора |
+| Jump to Source | `diffJumpToSource` | F4 | Navigate: из diff-вьюера в файл рабочего дерева на строке новой стороны (действие цепочки ответчиков `jumpToSource(_:)`; доступно, когда фокус во вьюере и файл есть на диске) |
 | Rollback… | `rollback` | ⌥⌘Z | вернуть выбранные файлы к HEAD после диалога со списком: панель коммита, дерево проекта (каталог — изменения внутри); неотслеживаемые не трогаются |
 | Search Everywhere | `searchEverywhere` | ⇧⇧ | попап поиска файлов (`UI/FileSearch`) |
 | Go to File… | `goToFile` | ⇧⌘O | тот же попап поиска файлов |
@@ -138,6 +139,10 @@ App, File, Edit, View, Navigate, Git, Window, Help (пустые не показ
 протокола `ChangeActions`. Их реализует панель, где фокус: она знает выбранный файл и сама
 решает доступность пункта (`validateMenuItem`). Новая панель с файлами подключается так же:
 реализует `ChangeActions` и `NSMenuItemValidation`.
+
+Jump to Source (F4, Navigate) — там же, в `changeCommands`: `diffJumpToSource` с сочетанием в
+`CommandSpec.defaultShortcut` (в keymap не заводится) и действием `DiffSourceActions.jumpToSource(_:)`,
+которое реализует `DiffViewerView`. Для диффа коммита и PR строка приблизительна: файл рабочего дерева мог измениться. Вне вьюера в цепочке ответчиков действия нет — пункт недоступен.
 
 - Дифф вне панели коммита — `ChangeDiffWindows.show(path, in: context, projectWindow:)`: окно с
   общим `DiffViewerController`, по одному на окно проекта, закрывается вместе с ним; файл без

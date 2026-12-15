@@ -163,6 +163,16 @@ make clean      # удалить .build и build
 - UI: `DiffViewerController(reader:)` + `show(source)` / `reload()`, вью — `DiffViewerView`
   (`NSView`), для SwiftUI — `DiffViewer`. Выбор отдаётся через `onCommitScopeChange`.
   Команды для меню и keymap: `selectNextChange(_:)` / `selectPreviousChange(_:)`.
+- Jump to Source (F4, кнопка `pencil` в заголовке вьюера, Navigate ▸ Jump to Source): файл рабочего
+  дерева по пути диффа (новый путь) открывается в постоянной вкладке на строке новой стороны,
+  фокус — в редактор, окно проекта выходит вперёд (дифф бывает в отдельном окне, оно не закрывается).
+  Строка диффа: последний щелчок мышью в тексте (`DiffViewerView.clickedRow`; F7 его сбрасывает),
+  иначе первая строка `currentChange`, иначе верхняя видимая — `DiffSourceJump.anchorRow`; затем
+  `DiffSourceJump.line(forRow:in:layout:)` (Core, чистая функция): удалённая строка и пропуск берут
+  ближайшую следующую строку новой стороны, иначе предыдущую, иначе 1. Встраивание задаёт
+  `DiffViewerView.sourceJump` (`DiffSourceJumpAction`: `exists` + `open`; для окон проекта —
+  `ProjectContext.diffSourceJump`, `ProjectContext.openFile(_:line:)`, `EditorSession.canOpen`); без него
+  и для бинарного файла или файла, которого нет на диске, кнопка и F4 недоступны.
 
 ## Git log (модель Core, панель UI)
 

@@ -16,6 +16,7 @@ public struct EditorAreaView: View {
     let openFile: @MainActor (RepoPath) -> Void
     let browsers: [WebBrowser]
     let openInBrowser: @MainActor (RepoPath, WebBrowser) -> Void
+    let sourceJump: DiffSourceJumpAction
     /// Связь полосы вкладок с панелями: выбор вкладки диффа щелчком отдаёт ей фокус.
     @State private var panes = EditorPanesLink()
 
@@ -25,6 +26,7 @@ public struct EditorAreaView: View {
         openFiles = context.openFiles
         markdownMode = context.markdownViewMode
         openFile = { [weak context] path in context?.openFile(path) }
+        sourceJump = context.diffSourceJump
         browsers = context.browserOpening.installedBrowsers
         openInBrowser = { [weak context] path, browser in context?.openInBrowser([path], in: browser) }
     }
@@ -60,7 +62,7 @@ public struct EditorAreaView: View {
             ZStack {
                 EditorPanesRepresentable(
                     session: session, reader: repository.reader, link: panes, markdownMode: markdownMode,
-                    openFile: openFile, browsers: browsers, openInBrowser: openInBrowser)
+                    openFile: openFile, browsers: browsers, openInBrowser: openInBrowser, sourceJump: sourceJump)
                 if session.tabs.isEmpty {
                     EmptyEditorView()
                 }
@@ -259,11 +261,12 @@ struct EditorPanesRepresentable: NSViewRepresentable {
     let openFile: @MainActor (RepoPath) -> Void
     let browsers: [WebBrowser]
     let openInBrowser: @MainActor (RepoPath, WebBrowser) -> Void
+    var sourceJump: DiffSourceJumpAction?
 
     func makeNSView(context: Context) -> EditorPanesContainer {
         let container = EditorPanesContainer(
             session: session, reader: reader, markdownMode: markdownMode, openFile: openFile,
-            browsers: browsers, openInBrowser: openInBrowser)
+            browsers: browsers, openInBrowser: openInBrowser, sourceJump: sourceJump)
         link.container = container
         return container
     }
@@ -285,6 +288,7 @@ final class EditorPanesContainer: NSView {
     private let openFile: @MainActor (RepoPath) -> Void
     private let browsers: [WebBrowser]
     private let openInBrowser: @MainActor (RepoPath, WebBrowser) -> Void
+    private let sourceJump: DiffSourceJumpAction?
     /// Панель иконок браузеров; есть, пока выбрана вкладка HTML-файла.
     private(set) var browserBar: BrowserIconBar?
     private var browserBarTop: NSLayoutConstraint?
@@ -298,8 +302,10 @@ final class EditorPanesContainer: NSView {
     init(
         session: EditorSession, reader: any DiffReading, markdownMode: MarkdownViewModeModel = MarkdownViewModeModel(),
         openFile: @escaping @MainActor (RepoPath) -> Void = { _ in }, browsers: [WebBrowser] = [],
-        openInBrowser: @escaping @MainActor (RepoPath, WebBrowser) -> Void = { _, _ in }
+        openInBrowser: @escaping @MainActor (RepoPath, WebBrowser) -> Void = { _, _ in },
+        sourceJump: DiffSourceJumpAction? = nil
     ) {
+        self.sourceJump = sourceJump
         self.browsers = browsers
         self.openInBrowser = openInBrowser
         self.session = session
@@ -334,7 +340,7 @@ final class EditorPanesContainer: NSView {
         }
         if selectedTab != .commitDiff { wantsCommitDiffFocus = false }
         if let commitDiff {
-            if commitDiffPane == nil { commitDiffPane = CommitDiffPane(reader: reader) }
+            if commitDiffPane == nil { commitDiffPane = CommitDiffPane(reader: reader, sourceJump: sourceJump) }
             commitDiffPane?.show(commitDiff)
         } else if let pane = commitDiffPane {
             pane.removeFromSuperview()
@@ -442,8 +448,9 @@ final class EditorPanesContainer: NSView {
 final class CommitDiffPane: NSView {
     let viewer: DiffViewerController
 
-    init(reader: any DiffReading) {
+    init(reader: any DiffReading, sourceJump: DiffSourceJumpAction? = nil) {
         viewer = DiffViewerController(reader: reader)
+        viewer.view.sourceJump = sourceJump
         super.init(frame: .zero)
         let view = viewer.view
         view.translatesAutoresizingMaskIntoConstraints = false
