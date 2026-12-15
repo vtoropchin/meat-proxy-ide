@@ -91,6 +91,95 @@ private struct FakeDiffReader: DiffReading {
         #expect(viewer.selection == reported)
     }
 
+    // MARK: Jump to Source (F4)
+
+    @MainActor private final class JumpRecorder {
+        var opened: [(RepoPath, Int)] = []
+        var exists = true
+        var action: DiffSourceJumpAction {
+            DiffSourceJumpAction(exists: { [unowned self] _ in exists }, open: { [unowned self] path, line in
+                opened.append((path, line))
+            })
+        }
+    }
+
+    private func settle(_ viewer: DiffViewerView, canJump expected: Bool) async {
+        for _ in 0..<100 where viewer.canJumpToSource != expected { await Task.yield() }
+    }
+
+    private func click(row: Int, in viewer: DiffViewerView, scroll: NSScrollView) throws {
+        let pane = try #require(scroll.documentView as? DiffPaneView)
+        let local = NSPoint(x: 40, y: (CGFloat(row) + 0.5) * pane.metrics.rowHeight)
+        let event = try #require(NSEvent.mouseEvent(
+            with: .leftMouseDown, location: pane.convert(local, to: nil), modifierFlags: [], timestamp: 0,
+            windowNumber: viewer.window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        pane.mouseDown(with: event)
+    }
+
+    @Test func jumpOpensFileAtLineOfClickedRow() async throws {
+        let (_, viewer) = makeViewer()
+        let recorder = JumpRecorder()
+        viewer.sourceJump = recorder.action
+        viewer.show(DiffDocument(diff: Self.small), selectionEnabled: false)
+        await settle(viewer, canJump: true)
+        #expect(viewer.canJumpToSource)
+        #expect(viewer.validateMenuItem(NSMenuItem(title: "", action: #selector(DiffViewerView.jumpToSource(_:)), keyEquivalent: "")))
+
+        // Строка 4 side-by-side — удаление d: следующая строка новой стороны — e (4).
+        try click(row: 4, in: viewer, scroll: leftScroll(of: viewer))
+        viewer.jumpToSource(nil)
+        // Щелчок по правой панели, строка 1 (b→B): новая сторона — 2.
+        try click(row: 1, in: viewer, scroll: rightScroll(of: viewer))
+        viewer.jumpToSource(nil)
+        #expect(recorder.opened.map(\.0) == ["f.txt", "f.txt"])
+        #expect(recorder.opened.map(\.1) == [4, 2])
+    }
+
+    @Test func jumpWithoutClickUsesCurrentChangeThenTopRow() async throws {
+        let (_, viewer) = makeViewer()
+        let recorder = JumpRecorder()
+        viewer.sourceJump = recorder.action
+        viewer.show(DiffDocument(diff: Self.small), selectionEnabled: false)
+        await settle(viewer, canJump: true)
+        viewer.jumpToSource(nil)
+        viewer.goToNextChange()  // блок 0: b→B, строка 2 новой стороны
+        viewer.jumpToSource(nil)
+        #expect(recorder.opened.map(\.1) == [1, 2])
+        // F7 после щелчка снова выигрывает у щелчка.
+        try click(row: 2, in: viewer, scroll: leftScroll(of: viewer))
+        viewer.goToNextChange()  // блок 1: удаление d → строка 4
+        viewer.jumpToSource(nil)
+        #expect(recorder.opened.last?.1 == 4)
+    }
+
+    @Test func jumpIsUnavailableWithoutFileOrHandler() async {
+        let (_, viewer) = makeViewer()
+        let recorder = JumpRecorder()
+        recorder.exists = false
+        viewer.sourceJump = recorder.action
+        viewer.show(DiffDocument(diff: Self.small), selectionEnabled: false)
+        await settle(viewer, canJump: true)
+        #expect(!viewer.canJumpToSource)
+        #expect(!viewer.validateMenuItem(NSMenuItem(title: "", action: #selector(DiffViewerView.jumpToSource(_:)), keyEquivalent: "")))
+        viewer.jumpToSource(nil)
+        #expect(recorder.opened.isEmpty)
+
+        let (_, plain) = makeViewer()
+        plain.show(DiffDocument(diff: Self.small), selectionEnabled: false)
+        #expect(!plain.canJumpToSource)
+    }
+
+    @Test func jumpIsUnavailableForBinaryAndMessages() async {
+        let (_, viewer) = makeViewer()
+        viewer.sourceJump = JumpRecorder().action
+        viewer.show(DiffDocument(diff: FileDiff(oldPath: "a.png", newPath: "a.png", change: .modified, isBinary: true)),
+                    selectionEnabled: false)
+        await settle(viewer, canJump: true)
+        #expect(!viewer.canJumpToSource)
+        viewer.showMessage("Loading…", path: "f.txt")
+        #expect(!viewer.canJumpToSource)
+    }
+
     @Test func commitSourceHasNoCheckboxes() {
         let (_, viewer) = makeViewer()
         viewer.show(DiffDocument(diff: Self.small), selectionEnabled: false)

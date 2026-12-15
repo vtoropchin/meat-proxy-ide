@@ -18,6 +18,8 @@ public final class ProjectContext {
     /// Открыть файл в редакторе окна (дерево проекта, поиск, лог). По умолчанию —
     /// вкладка `editor`.
     public var openFile: @MainActor (RepoPath) -> Void = { _ in }
+    /// Вывести окно проекта вперёд (переход из окна диффа в файл); задаёт окно проекта.
+    public var bringWindowToFront: @MainActor () -> Void = {}
     /// Показать дифф файла коммита в центральной области (лог). По умолчанию — preview-вкладка
     /// `editor.showCommitDiff`: одна на окно, следующий вызов заменяет её содержимое.
     public var openCommitDiff: @MainActor (ObjectID, RepoPath) -> Void = { _, _ in }
@@ -66,6 +68,13 @@ public final class ProjectContext {
 }
 
 extension ProjectContext {
+    /// Открыть файл в постоянной вкладке на строке (1-based): окно проекта выходит вперёд, фокус —
+    /// в редакторе, строка прокручена в видимую область. Недоступный файл — `editor.openFailure`.
+    public func openFile(_ path: RepoPath, line: Int) {
+        bringWindowToFront()
+        Task { [editor] in await editor.open(path, at: TextPosition(line: line)) }
+    }
+
     /// Открыть файлы в браузере (`nil` — браузер по умолчанию): сначала их правки
     /// сохраняются; ошибки показываются по одной на файл.
     @discardableResult

@@ -83,6 +83,10 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         window.setFrameAutosaveName("project:\(project.path)")
         super.init(window: window)
         window.delegate = self
+        context.bringWindowToFront = { [weak window] in
+            NSApp.activate()
+            window?.makeKeyAndOrderFront(nil)
+        }
         context.presentBrowserFailure = { [weak window] in BrowserFailureAlert.show($0, in: window) }
         conflictsAutoShow = ConflictsAutoShow(repository: repository, layout: layout)
         startAutosave(idleDelay: environment.autosaveIdleDelay)

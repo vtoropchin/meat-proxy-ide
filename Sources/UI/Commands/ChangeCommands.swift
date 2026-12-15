@@ -14,10 +14,28 @@ import Core
     @objc func rollbackSelected(_ sender: Any?)
 }
 
+/// Переход из диффа в файл: действие цепочки ответчиков, его понимает diff-вьюер
+/// (`DiffViewerView.jumpToSource(_:)`); без вьюера в цепочке пункт меню недоступен.
+@MainActor
+@objc protocol DiffSourceActions {
+    /// F4: открыть файл рабочего дерева на строке, соответствующей месту в диффе.
+    @objc func jumpToSource(_ sender: Any?)
+}
+
+extension CommandID {
+    /// Navigate ▸ Jump to Source (F4) в diff-вьюере.
+    public static let diffJumpToSource: CommandID = "diffJumpToSource"
+}
+
 extension Command {
     /// Команды Show Diff и Rollback для слота «Diff» `AppCommands`; заменяют заглушки по ID.
     public static var changeCommands: [Command] {
         [
+            Command(
+                spec: CommandSpec(
+                    id: .diffJumpToSource, title: "Jump to Source", menu: MenuPlacement(.navigate, group: 1, order: 100),
+                    defaultShortcut: .stroke(.function(4), [])),
+                action: .responder(#selector(DiffSourceActions.jumpToSource(_:)))),
             .responder(.showDiff, "Show Diff", MenuPlacement(.git, group: 1, order: 100), #selector(ChangeActions.showDiff(_:))),
             .responder(
                 .rollback, "Rollback…", MenuPlacement(.git, group: 1, order: 200),
@@ -100,6 +118,7 @@ final class ChangeDiffWindowController: NSWindowController, NSWindowDelegate {
         window.tabbingMode = .disallowed
         window.backgroundColor = .theme(.windowBackground)
         window.contentView = viewer.view
+        viewer.view.sourceJump = context.diffSourceJump
         // Рамка пользователя сохраняется между запусками.
         let frameName = "changeDiff:\(context.project.path)"
         needsCentering = !window.setFrameUsingName(frameName)

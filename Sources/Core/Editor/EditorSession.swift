@@ -107,6 +107,17 @@ public final class EditorSession {
         if let position { requestReveal(position, in: document) }
     }
 
+    /// Файл можно открыть: он есть на диске и читается (содержимое не загружается).
+    public func canOpen(_ path: RepoPath) async -> Bool {
+        if document(for: path) != nil { return true }
+        do {
+            _ = try await files.read(path, maxBytes: 0)
+            return true
+        } catch {
+            return error.kind != .notFound && error.kind != .isDirectory
+        }
+    }
+
     public func select(_ path: RepoPath) {
         guard document(for: path) != nil else { return }
         selectedTab = .file(path)
