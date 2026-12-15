@@ -330,17 +330,23 @@ import Testing
 }
 
 @Suite struct ProcessRunnerTests {
+    /// Порог времени — защита от зависания, а не замер скорости: дочерний процесс спит
+    /// `childSeconds`, ответ после отмены должен прийти задолго до его выхода даже на
+    /// перегруженном раннере CI.
+    private static let childSeconds = 120
+    private static let returnLimit = Duration.seconds(60)
+
     @Test func cancellationTerminatesLongProcess() async throws {
         let started = ContinuousClock.now
         let task = Task {
             try await ProcessRunner().run(
-                executable: URL(fileURLWithPath: "/bin/sleep"), arguments: ["30"], currentDirectory: nil,
+                executable: URL(fileURLWithPath: "/bin/sleep"), arguments: ["\(Self.childSeconds)"], currentDirectory: nil,
                 environment: [:])
         }
         try await Task.sleep(for: .milliseconds(200))
         task.cancel()
         await #expect(throws: CancellationError.self) { _ = try await task.value }
-        #expect(ContinuousClock.now - started < .seconds(5))
+        #expect(ContinuousClock.now - started < Self.returnLimit)
     }
 
     @Test func cancellationReturnsEvenIfChildKeepsPipeOpen() async throws {
@@ -348,24 +354,24 @@ import Testing
         let task = Task {
             // Внук держит stdout открытым после выхода оболочки.
             try await ProcessRunner().run(
-                executable: URL(fileURLWithPath: "/bin/sh"), arguments: ["-c", "sleep 30 & wait"],
+                executable: URL(fileURLWithPath: "/bin/sh"), arguments: ["-c", "sleep \(Self.childSeconds) & wait"],
                 currentDirectory: nil, environment: [:])
         }
         try await Task.sleep(for: .milliseconds(200))
         task.cancel()
         await #expect(throws: CancellationError.self) { _ = try await task.value }
-        #expect(ContinuousClock.now - started < .seconds(5))
+        #expect(ContinuousClock.now - started < Self.returnLimit)
     }
 
     @Test func returnsSoonAfterExitEvenIfBackgroundChildHoldsPipe() async throws {
         // Как post-commit хук, запустивший фоновую задачу: оболочка выходит сразу.
         let started = ContinuousClock.now
         let output = try await ProcessRunner().run(
-            executable: URL(fileURLWithPath: "/bin/sh"), arguments: ["-c", "echo done; sleep 5 & exit 0"],
+            executable: URL(fileURLWithPath: "/bin/sh"), arguments: ["-c", "echo done; sleep \(Self.childSeconds) & exit 0"],
             currentDirectory: nil, environment: [:])
         #expect(output.exitCode == 0)
         #expect(output.stdout.utf8String == "done\n")
-        #expect(ContinuousClock.now - started < .seconds(3))
+        #expect(ContinuousClock.now - started < Self.returnLimit)
     }
 
     @Test func stdinToExitedProcessDoesNotRaiseSigpipe() async throws {

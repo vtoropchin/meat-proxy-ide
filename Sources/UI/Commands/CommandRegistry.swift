@@ -94,7 +94,7 @@ public struct Command {
                 if let projectWindow = context.projectWindow {
                     projectWindow.closeSelectedTab()
                 } else {
-                    context.keyWindow?.performClose(nil)
+                    context.keyWindow?.closeAskingDelegate()
                 }
             })
         command.contextTitle = { $0.projectWindow == nil ? "Close Window" : "Close Tab" }
@@ -164,10 +164,10 @@ public struct CommandRegistry {
                 $0.windows?.showWelcomeWindow(nil)
             },
             .closeTab,
-            // Закрывает окно проекта через `performClose`: вопрос о несохранённых правках тот же,
-            // что у кнопки закрытия (`windowShouldClose`).
+            // Закрывает окно проекта через `windowShouldClose`: вопрос о несохранённых правках тот же,
+            // что у кнопки закрытия.
             .projectWindow(.closeProject, "Close Project", MenuPlacement(.file, group: 9, order: 200)) {
-                $0.window?.performClose(nil)
+                $0.window?.closeAskingDelegate()
             },
 
             .responder(.undo, "Undo", MenuPlacement(.edit, group: 0, order: 100), Selector(("undo:"))),
@@ -202,5 +202,18 @@ public struct CommandRegistry {
             .responder(.minimizeWindow, "Minimize", MenuPlacement(.window, group: 0, order: 100), #selector(NSWindow.performMiniaturize(_:))),
         ])
         return registry
+    }
+}
+
+extension NSWindow {
+    /// Закрыть окно, как кнопка закрытия: сначала `windowShouldClose` делегата.
+    ///
+    /// Не `performClose(_:)`: тот имитирует нажатие кнопки (`NSButtonCell.performClick`) и крутит
+    /// вложенный цикл событий. Цикл выполняет блоки, поставленные главному циклу, в том числе
+    /// остановку `CFRunLoopRun` исполнителя Swift Concurrency: в процессе с асинхронным `main`
+    /// (тесты Swift Testing) внешний цикл заканчивается, и процесс выходит с кодом 0 посреди прогона.
+    func closeAskingDelegate() {
+        if let delegate, delegate.windowShouldClose?(self) == false { return }
+        close()
     }
 }

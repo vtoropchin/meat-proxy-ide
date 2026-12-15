@@ -112,7 +112,11 @@ import Testing
         #expect(commits.count == count)
         #expect(commits.filter(\.isMerge).count > count / 10)
         #expect(graph.rows.count == count)
-        #expect(readTime + layoutTime < .seconds(15), "чтение и раскладка 50k коммитов")
+        // Раскладка — наш алгоритм: порог с запасом ×10 к замеру на раннере CI (~0,4 с).
+        // Чтение — время git под нагрузкой параллельных тестов (7–17 с в CI): порог только
+        // против зависания или квадратичного разбора.
+        #expect(layoutTime < .seconds(5), "раскладка 50k коммитов")
+        #expect(readTime < .seconds(90), "чтение 50k коммитов")
 
         // Непрерывность линий: что уходит вниз из строки, приходит сверху в следующую.
         for i in 0..<(graph.rows.count - 1) {
