@@ -15,23 +15,14 @@ jobs:
           restore-keys: spm-${{ runner.os }}-${{ runner.arch }}-
       - name: build tests
         run: swift build --build-tests
-      - name: UITests under lldb
+      - name: UITests with exit logger
         run: |
           set +e
-          H="$(dirname "$(xcrun --find swift)")/../libexec/swift/pm/swiftpm-testing-helper"
-          B="$PWD/.build/debug/UITests.xctest/Contents/MacOS/UITests"
-          ls -la "$H" "$B"
-          P="$(xcode-select -p)/Platforms/MacOSX.platform/Developer"
-          lldb --batch \
-            -o "settings set target.env-vars DYLD_FRAMEWORK_PATH=$P/Library/Frameworks DYLD_LIBRARY_PATH=$P/usr/lib" \
-            -o "breakpoint set -r '^(close|__close_nocancel|guarded_close_np)\$' -c '\$x0 == 1 || \$x0 == 2'" \
-            -o "breakpoint set -r '^(dup2|dup3)\$' -c '\$x1 == 1 || \$x1 == 2'" \
-            -o "breakpoint set -n exit" -o "breakpoint set -n _exit" -o "breakpoint set -n abort" \
-            -o "process handle SIGPIPE -n false -p true -s false" \
-            -o run -o "thread backtrace all" -o "process kill" \
-            -- "$H" --test-bundle-path "$B" --testing-library swift-testing > ui-lldb.log 2>&1
-          echo "lldb exit=$?"
-          grep -vE "Test .*(started|passed after)|Suite .* (started|passed)" ui-lldb.log | tail -150
+          clang -dynamiclib -o /tmp/exitlog.dylib .github/diag/exitlog.c
+          DYLD_INSERT_LIBRARIES=/tmp/exitlog.dylib swift test --skip-build --filter UITests > ui-exitlog.log 2>&1
+          echo "exit=$?"
+          grep -aE "Test run with" ui-exitlog.log; grep -ac "started" ui-exitlog.log
+          for f in /tmp/exitlog-*.log; do echo "=== $f"; cat "$f"; done
       - name: crash reports and log
         if: always()
         run: |
