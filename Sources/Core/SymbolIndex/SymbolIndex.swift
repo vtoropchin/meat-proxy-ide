@@ -57,7 +57,8 @@ public final class SymbolIndex {
     @ObservationIgnored private var generation = 0
 
     /// - Parameters:
-    ///   - changes: поток изменений рабочего дерева (`WorkspaceWatcher.changes`); вызывается один раз в `start()`.
+    ///   - changes: поток изменений рабочего дерева (`WorkspaceWatcher.changes`); вызывается в `start()` и
+    ///     заново в `rebuild()`.
     ///   - sleep: пауза склейки пачек изменений; в тестах — мгновенная.
     public init(
         root: RepositoryRoot, files: any ProjectFileListing, stat: any SourceFileStatting, reader: any TextFileAccess,
@@ -85,6 +86,7 @@ public final class SymbolIndex {
     /// за изменениями. Возвращает управление сразу. Повторный вызов ничего не делает.
     public func start() {
         guard runTask == nil else { return }
+        changeTask?.cancel()
         generation += 1
         let current = generation
         state = .indexing(done: 0, total: 0)
@@ -181,7 +183,13 @@ public final class SymbolIndex {
             self.store = store
             await reconcile(store: store, generation: current)
         } catch {
-            if generation == current { state = .failed(Self.describe(error)) }
+            if generation == current {
+                state = .failed(Self.describe(error))
+                // Хранилища нет: `start()`/`rebuild()` должны уметь начать заново.
+                runTask = nil
+                changeTask?.cancel()
+                changeTask = nil
+            }
         }
     }
 
@@ -194,7 +202,10 @@ public final class SymbolIndex {
             let known = try await store.fingerprints()
             let listedSet = Set(listed)
             let removed = known.keys.filter { !listedSet.contains($0) }
-            if !removed.isEmpty { try await store.remove(Array(removed)) }
+            if !removed.isEmpty {
+                try await store.remove(Array(removed))
+                revision += 1
+            }
             var stale: [RepoPath] = []
             for path in listed {
                 guard !Task.isCancelled else { return }
@@ -202,6 +213,7 @@ public final class SymbolIndex {
                     if known[path] != actual { stale.append(path) }
                 } else if known[path] != nil {
                     try await store.remove([path])
+                    revision += 1
                 }
             }
             guard generation == current, !Task.isCancelled else { return }
@@ -269,9 +281,10 @@ public final class SymbolIndex {
     ) async -> SymbolFileUpdate? {
         guard let fingerprint = await stat.fingerprint(of: path) else { return nil }
         func empty() -> SymbolFileUpdate { SymbolFileUpdate(path: path, fingerprint: fingerprint, occurrences: []) }
-        guard fingerprint.size <= maxFileBytes,
-            let read = try? await reader.read(path, maxBytes: maxFileBytes), case .content(let bytes) = read
-        else { return empty() }
+        guard fingerprint.size <= maxFileBytes else { return empty() }
+        // Ошибка чтения (права, файл пишется другим процессом) — не записывать отпечаток: файл попробуют снова.
+        guard let read = try? await reader.read(path, maxBytes: maxFileBytes) else { return nil }
+        guard case .content(let bytes) = read else { return empty() }
         guard case .text(let text, _, _) = TextDecodingPolicy.default.decode(bytes),
             !hasLongLine(bytes, limit: maxLineLength)
         else { return empty() }
@@ -319,7 +332,8 @@ public final class SymbolIndex {
             // Первая индексация ещё идёт — изменения подхватит её сверка или следующий проход.
             if let run = runTask { await run.value }
             guard generation == current, let store else { return }
-            let rescan = pendingRescan
+            var rescan = pendingRescan
+            if case .failed = state { rescan = true }  // прошлая сверка оборвалась: индекс неполный
             let paths = pendingPaths
             pendingRescan = false
             pendingPaths = []
@@ -389,7 +403,7 @@ public final class SymbolIndex {
             .min { $0.length < $1.length }
         guard let origin else {
             // Индекс не знает вхождения (язык без индекса или текст изменён): по имени, любые виды.
-            let found = await definitions(named: word.name, kinds: nil)
+            let found = await definitions(named: word.name, kinds: nil, path: path, current: fileOccurrences)
             return SymbolLookup(
                 word: word, origin: nil, declarations: SymbolRanking.rank(found, from: nil, originPath: path),
                 showUsages: false)
@@ -402,7 +416,8 @@ public final class SymbolIndex {
         if origin.role == .definition {
             return SymbolLookup(word: word, origin: origin, declarations: [origin], showUsages: true)
         }
-        let found = await definitions(named: word.name, kinds: origin.kind.declarationKinds)
+        let found = await definitions(
+            named: word.name, kinds: origin.kind.declarationKinds, path: path, current: fileOccurrences)
         return SymbolLookup(
             word: word, origin: origin, declarations: SymbolRanking.rank(found, from: origin, originPath: path),
             showUsages: false)
@@ -439,8 +454,18 @@ public final class SymbolIndex {
         return Array(matches.prefix(max(limit, 0)))
     }
 
-    private func definitions(named name: String, kinds: Set<SymbolKind>?) async -> [SymbolOccurrence] {
-        (try? await store?.definitions(named: name, kinds: kinds)) ?? []
+    /// Определения из хранилища; для текущего файла — из переданного текста (индекс может отставать
+    /// от несохранённых правок).
+    private func definitions(
+        named name: String, kinds: Set<SymbolKind>?, path: RepoPath, current: [SymbolOccurrence]
+    ) async -> [SymbolOccurrence] {
+        let stored = (try? await store?.definitions(named: name, kinds: kinds)) ?? []
+        guard extractor.supports(path) else { return stored }
+        let fromText = current.filter {
+            $0.role == .definition && $0.name == name && !$0.isLocal && $0.kind != .variable
+                && (kinds?.contains($0.kind) ?? true)
+        }
+        return stored.filter { $0.path != path } + fromText
     }
 
     // MARK: - Локальные переменные

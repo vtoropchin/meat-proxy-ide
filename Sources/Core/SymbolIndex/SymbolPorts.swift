@@ -7,7 +7,9 @@ public protocol SymbolExtracting: Sendable {
     /// Есть ли индекс для файла (по имени пути; для неподдерживаемых языков — `false`).
     func supports(_ path: RepoPath) -> Bool
     /// Вхождения файла: определения и использования, локальные переменные с `scopeLines`.
-    /// Вызывается вне главного потока; дерево разбора освобождается до возврата. Файл не
+    /// `SymbolIndex` вызывает метод и с главного актора (запросы по тексту редактора): тяжёлый разбор
+    /// реализация обязана выполнять вне главного потока сама (`@concurrent`, актор или своя очередь).
+    /// Дерево разбора освобождается до возврата. Файл не
     /// поддерживается или не разобран — пустой массив. Отмена задачи — результат не нужен.
     func occurrences(in text: String, path: RepoPath) async -> [SymbolOccurrence]
 }
@@ -36,8 +38,11 @@ public protocol SymbolIndexStoring: Sendable {
     /// Использования с точным именем; те же правила.
     func references(named name: String, kinds: Set<SymbolKind>?) async throws -> [SymbolOccurrence]
     /// Кандидаты Go to Symbol: нелокальные определения, чьё имя содержит символы `query`
-    /// подпоследовательностью без учёта регистра, не больше `limit`. Порядок не задан:
-    /// ранжирует `SymbolIndex`. Пустой запрос — любые первые `limit`.
+    /// подпоследовательностью без учёта регистра, не больше `limit`. Порядок выдачи обязателен,
+    /// иначе при обрезке по `limit` лучшие совпадения теряются: сначала точное совпадение имени
+    /// (без регистра), затем имена с префиксом `query`, затем остальные; внутри групп — короче имя
+    /// раньше, затем по имени. Итоговое ранжирование делает `SymbolIndex`. Пустой запрос — любые
+    /// первые `limit`.
     func searchDefinitions(matching query: String, limit: Int) async throws -> [SymbolOccurrence]
     /// Все вхождения файла (в том числе локальные), по строкам и колонкам.
     func occurrences(in path: RepoPath) async throws -> [SymbolOccurrence]
@@ -48,5 +53,7 @@ public protocol SymbolIndexStoring: Sendable {
 /// Открытие хранилища проекта (файл в кэше пользователя, ключ — корень проекта).
 public protocol SymbolIndexStoreOpening: Sendable {
     /// Открыть или создать хранилище; несовместимую версию схемы реализация пересоздаёт.
+    /// Допускает повторное открытие того же файла, пока предыдущее хранилище ещё закрывается
+    /// (`stop()` закрывает асинхронно, следующий `start()` может открыть новое сразу).
     func openStore(for root: RepositoryRoot) async throws -> any SymbolIndexStoring
 }

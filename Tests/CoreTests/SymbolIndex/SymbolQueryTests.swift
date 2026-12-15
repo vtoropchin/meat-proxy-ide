@@ -84,6 +84,16 @@ import Testing
         #expect(lookup?.declarations.count == 2)
     }
 
+    @Test func currentFileDefinitionsComeFromEditorText() async {
+        let (index, _) = await indexed([("a.fake", "def function run\n"), ("b.fake", "def function run\n")])
+        // Несохранённая правка: определение сдвинулось на строку 3, и в файле появилась новая функция.
+        let text = "\n\ndef function run\nref function run\ndef function fresh\nref function fresh\n"
+        let run = await index.declarations(in: "a.fake", text: text, utf16Offset: (text as NSStringLike).offset(line: 4, in: 14))
+        #expect(run?.declarations.map { "\($0.path):\($0.line)" } == ["a.fake:3", "b.fake:1"])
+        let fresh = await index.declarations(in: "a.fake", text: text, utf16Offset: (text as NSStringLike).offset(line: 6, in: 14))
+        #expect(fresh?.declarations.map(\.line) == [5])
+    }
+
     @Test func noWordMeansNoLookup() async {
         let (index, _) = await indexed([])
         #expect(await index.declarations(in: "a.fake", text: "  ", utf16Offset: 1) == nil)

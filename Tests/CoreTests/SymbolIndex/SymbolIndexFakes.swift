@@ -10,6 +10,10 @@ final class FakeSources: ProjectFileListing, SourceFileStatting, TextFileAccess,
     }
     private let state = Mutex<[RepoPath: File]>([:])
     private let reads = Mutex(0)
+    private let unreadable = Mutex<Set<RepoPath>>([])
+    func setUnreadable(_ path: RepoPath, _ value: Bool) {
+        unreadable.withLock { if value { $0.insert(path) } else { $0.remove(path) } }
+    }
 
     var readCount: Int { reads.withLock { $0 } }
 
@@ -26,6 +30,7 @@ final class FakeSources: ProjectFileListing, SourceFileStatting, TextFileAccess,
 
     func read(_ path: RepoPath, maxBytes: Int) async throws(EditorFileError) -> FileReadResult {
         reads.withLock { $0 += 1 }
+        if unreadable.withLock({ $0.contains(path) }) { throw EditorFileError(kind: .permissionDenied, message: "denied") }
         guard let file = state.withLock({ $0[path] }) else {
             throw EditorFileError(kind: .notFound, message: "no file")
         }
@@ -76,6 +81,8 @@ actor FakeStore: SymbolIndexStoring, SymbolIndexStoreOpening {
     private(set) var closed = false
     private(set) var opened = 0
     var failOpen = false
+    var failReplace = false
+    func setFailReplace(_ value: Bool) { failReplace = value }
 
     func openStore(for root: RepositoryRoot) async throws -> any SymbolIndexStoring {
         opened += 1
@@ -85,6 +92,7 @@ actor FakeStore: SymbolIndexStoring, SymbolIndexStoreOpening {
     func setFailOpen(_ value: Bool) { failOpen = value }
     func fingerprints() async throws -> [RepoPath: SourceFingerprint] { files }
     func replace(_ updates: [SymbolFileUpdate]) async throws {
+        if failReplace { throw EditorFileError(kind: .other, message: "disk full") }
         replaceBatches.append(updates.count)
         for update in updates {
             files[update.path] = update.fingerprint

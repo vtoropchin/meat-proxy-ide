@@ -74,6 +74,37 @@ import Testing
         if case .failed = index.state {} else { Issue.record("expected failed, got \(index.state)") }
     }
 
+    @Test func rebuildRecoversFromOpenFailure() async {
+        let sources = FakeSources()
+        sources.set("a.fake", "def class A\n")
+        let store = FakeStore()
+        await store.setFailOpen(true)
+        let index = makeIndex(sources, store: store)
+        index.start()
+        await index.settled()
+        #expect(!index.isRunning)
+        await store.setFailOpen(false)
+        index.rebuild()
+        await index.settled()
+        #expect(index.state == .ready)
+        #expect(await store.indexedPaths == ["a.fake"])
+    }
+
+    @Test func unreadableFileIsRetriedNotRecordedEmpty() async {
+        let sources = FakeSources()
+        sources.set("a.fake", "def class A\n")
+        sources.setUnreadable("a.fake", true)
+        let store = FakeStore()
+        let index = makeIndex(sources, store: store)
+        index.start()
+        await index.settled()
+        #expect(await store.indexedPaths.isEmpty)
+        sources.setUnreadable("a.fake", false)
+        index.rebuild()
+        await index.settled()
+        #expect(await store.indexedPaths == ["a.fake"])
+    }
+
     @Test func stopClosesStoreAndClearsQueries() async {
         let sources = FakeSources()
         sources.set("a.fake", "def class A\n")
@@ -139,6 +170,19 @@ import Testing
         #expect(ok)
         #expect(await store.indexedPaths == ["a.fake"])
         #expect(await index.searchSymbols("B").isEmpty)
+    }
+
+    @Test func failedStateRecoversByRescanOnNextChange() async {
+        let sources = FakeSources()
+        sources.set("a.fake", "def class A\n")
+        let store = FakeStore()
+        await store.setFailReplace(true)
+        let (index, changes) = await ready(sources, store: store)
+        if case .failed = index.state {} else { Issue.record("expected failed, got \(index.state)") }
+        await store.setFailReplace(false)
+        sources.set("b.fake", "def class B\n")
+        changes.yield(WorkspaceChange(paths: ["b.fake"]))
+        #expect(await eventually { await store.indexedPaths == ["a.fake", "b.fake"] && index.state == .ready })
     }
 
     @Test func newFileAppears() async {
