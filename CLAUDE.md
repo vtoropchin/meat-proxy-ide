@@ -496,6 +496,14 @@ FileSystem — `SourceFileStatting`) и UI; Core не знает SQLite, tree-si
   (`MainWindowController.showGoToSymbol`, `SymbolSearchModel`: поиск через 80 мс после ввода, подсветка `matchedOffsets`).
   Ход индексации — `SymbolIndexStatusView` слева в статус-баре. Команды — `Command.symbolNavigationCommands` (слот Main
   «Индекс символов»), тесты — `Tests/UITests/SymbolNavigationTests.swift`. Не сделано: подчёркивание под ⌘ при наведении.
+- Main — `Sources/MeatProxyIDE/SymbolIndexComposition.swift`: фабрика `ProjectWindowEnvironment.makeSymbolIndex` (в `AppDelegate`)
+  собирает на окно `SymbolIndex(files: GitRepositoryClient, stat: DiskFileStat (FileSystem), reader: DiskTextFileStore,
+  extractor: TreeSitterSymbolExtractor, store: SymbolStoreOpener.userCache(bundleIdentifier:), changes: watcher.changes)`.
+  Извлекатель один на приложение и отдельный от подсветки редактора и диффа (своя очередь, дерево освобождается сразу).
+  `DiskFileStat` — порт `SourceFileStatting` (mtime+size обычного файла). БД — `~/Library/Caches/<bundle id>/SymbolIndex`;
+  удалить каталог безопасно (индекс построится заново), Navigate ▸ Rebuild Symbol Index делает то же. Бюджет — `docs/budget.md`.
+- Вне задачи (D13): LSP, rename, разрешение типов, индекс vendor/игнорируемых, несохранённые буферы, настройки исключений.
+  Индекс по имени и виду, без типов: `$o->m()` находит все методы `m`; языки — PHP, TS/TSX, JS, Go, Rust, Python, Swift.
 
 ## Архитектура
 

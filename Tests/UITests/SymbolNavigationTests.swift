@@ -270,9 +270,12 @@ struct SymbolSearchTests {
 
     @Test func commandsAndPanel() {
         let ids = Command.symbolNavigationCommands.map(\.id)
-        #expect(ids == [.goToDeclaration, .findUsages, .goToSymbol])
+        #expect(ids == [.goToDeclaration, .findUsages, .goToSymbol, .rebuildSymbolIndex])
         let shortcuts = Command.symbolNavigationCommands.map(\.spec.defaultShortcut)
-        #expect(shortcuts == [.stroke("b", [.command]), .stroke(.function(7), [.option]), .stroke("o", [.command, .option])])
+        #expect(
+            shortcuts == [
+                .stroke("b", [.command]), .stroke(.function(7), [.option]), .stroke("o", [.command, .option]), nil,
+            ])
         let panel = PanelDescriptor.usagesPanel
         #expect(panel.id == .usages)
         #expect(panel.zone == .bottom)

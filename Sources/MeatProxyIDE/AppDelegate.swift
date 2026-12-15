@@ -55,6 +55,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         projectEnvironment.markdownViewMode = MarkdownViewModeModel(store: UserDefaultsMarkdownViewModeStore())
         let webBrowsers = WorkspaceWebBrowsers()
         projectEnvironment.webBrowsers = webBrowsers
+        projectEnvironment.makeSymbolIndex = SymbolIndexComposition.makeFactory(
+            bundleIdentifier: Bundle.main.bundleIdentifier ?? "local.meatproxyide.MeatProxyIDE", environment: .app)
         let windows = WindowManager(product: product, projectEnvironment: projectEnvironment)
         let workspace = Workspace(
             locator: GitRepositoryLocator(cli: git),

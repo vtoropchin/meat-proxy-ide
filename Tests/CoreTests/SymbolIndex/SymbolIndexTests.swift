@@ -51,6 +51,22 @@ import Testing
         #expect(index.revision >= 3)
     }
 
+    @Test func batchClosesEarlyWhenItHoldsTooManyOccurrences() async {
+        let sources = FakeSources()
+        let heavy = (0 ..< 12_000).map { "def class C\($0)" }.joined(separator: "\n")
+        for i in 0 ..< 5 { sources.set(RepoPath("heavy\(i).fake"), heavy) }
+        let store = FakeStore()
+        let index = makeIndex(sources, store: store)
+        index.start()
+        await index.settled()
+        let batches = await store.replaceBatches
+        #expect(batches.reduce(0, +) == 5)
+        #expect(batches.count > 1)
+        #expect(batches.allSatisfy { $0 <= 3 })
+        #expect(await store.indexedPaths.count == 5)
+        #expect(index.state == .ready)
+    }
+
     @Test func tooLongLineAndBinaryFilesAreRecordedEmpty() async {
         let sources = FakeSources()
         sources.set("min.fake", "def class Big " + String(repeating: "x", count: 20_000))

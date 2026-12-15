@@ -95,6 +95,8 @@ now_ms() { python3 -I -c 'import time; print(int(time.time() * 1000))'; }
 run_once() { # $1 — номер запуска, $2 — пауза перед выходом
     defaults delete "$BUNDLE_ID" >/dev/null 2>&1 || true
     defaults write "$BUNDLE_ID" workspace.openProjects -array "$PROJECT"
+    # Индекс символов каждого запуска строится заново (холодный худший случай); MEATPROXY_BUDGET_WARM=1 — с прошлым.
+    [ "${MEATPROXY_BUDGET_WARM:-0}" = 1 ] || rm -rf "$HOME/Library/Caches/$BUNDLE_ID/SymbolIndex"
     LOG="$OUT/run$1.log"
     : > "$LOG"
     # Запуск через LaunchServices (open), как из Dock/Finder: так действует LSEnvironment
@@ -158,6 +160,10 @@ settled = [r["memory_mb"]["settled"]["rss"] for r in reports]
 settled_fp = [r["memory_mb"]["settled"]["footprint"] for r in reports]
 peak = [r["peak_mb"]["rss"] for r in reports]
 peak_fp = [r["peak_mb"]["footprint"] for r in reports]
+index_ms = [r["timings_ms"]["indexFinished"] - r["timings_ms"]["interactive"] for r in reports
+            if "indexFinished" in r["timings_ms"]]
+index_states = sorted({r.get("symbol_index", {}).get("state", "none") for r in reports})
+database_mb = max((r.get("symbol_index", {}).get("database_bytes", 0) for r in reports), default=0) / 1048576
 held = reports[-1]["memory_mb"].get("held", {})
 
 def leaks_summary():
@@ -178,6 +184,8 @@ summary = {
     "rss_mb": {"settled_max": max(settled), "peak_max": max(peak), "held": held.get("rss")},
     "footprint_mb": {"settled_max": max(settled_fp), "peak_max": max(peak_fp), "held": held.get("footprint")},
     "leaks": leaks_summary(),
+    "symbol_index": {"states": index_states, "first_index_s": [round(v / 1000, 1) for v in index_ms],
+                     "database_mb": round(database_mb, 1)},
     "budget": {"interactive_ms": start_budget, "footprint_mb": rss_budget},
 }
 ok_start = summary["interactive_ms"]["median"] < start_budget
@@ -197,6 +205,8 @@ print(f"Footprint after scenario: max {max(settled_fp):.1f} MB (budget < {rss_bu
       f"peak {max(peak_fp):.1f} MB")
 print(f"RSS (shared system pages included, informational): settled max {max(settled):.1f} MB, peak {max(peak):.1f} MB")
 print(f"MallocLargeCache from LSEnvironment: {malloc_cache} — {verdict(ok_cache)}")
+print(f"Symbol index: {index_states}, indexing after interactive window: "
+      f"{[round(v / 1000, 1) for v in index_ms]} s, database {database_mb:.1f} MB")
 if summary["leaks"] is not None:
     print(f"leaks: {summary['leaks']}")
 print(f"Report: {out}")

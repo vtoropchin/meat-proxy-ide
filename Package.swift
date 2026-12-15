@@ -77,7 +77,7 @@ let package = Package(
             .product(name: "SwiftTerm", package: "SwiftTerm"),
         ]),
         // Main: сборка конкретных реализаций и точка входа приложения.
-        .executableTarget(name: "MeatProxyIDE", dependencies: ["Core", "Git", "Hosting", "UI", "FileSystem", "Syntax"]),
+        .executableTarget(name: "MeatProxyIDE", dependencies: ["Core", "Git", "Hosting", "UI", "FileSystem", "Syntax", "SymbolStore"]),
         .testTarget(name: "CoreTests", dependencies: ["Core"]),
         .testTarget(name: "GitTests", dependencies: ["Git", "Core"]),
         .testTarget(name: "HostingTests", dependencies: ["Hosting", "Core"]),

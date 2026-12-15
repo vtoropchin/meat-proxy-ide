@@ -25,6 +25,8 @@ final class BudgetSmoke {
         var settle: Double
         var hold: Double
         var showsLog: Bool
+        /// Сколько ждать готовности индекса символов, с (600).
+        var indexTimeout: Double
 
         init?(environment: [String: String]) {
             guard let project = environment["MEATPROXY_SMOKE_PROJECT"], !project.isEmpty else { return nil }
@@ -34,6 +36,7 @@ final class BudgetSmoke {
             settle = environment["MEATPROXY_SMOKE_SETTLE"].flatMap(Double.init) ?? 8
             hold = environment["MEATPROXY_SMOKE_HOLD"].flatMap(Double.init) ?? 0
             showsLog = environment["MEATPROXY_SMOKE_SKIP_LOG"] != "1"
+            indexTimeout = environment["MEATPROXY_SMOKE_INDEX_TIMEOUT"].flatMap(Double.init) ?? 600
         }
     }
 
@@ -46,6 +49,7 @@ final class BudgetSmoke {
     /// Footprint во время выдержки: [мс от exec, МБ].
     private var timeline: [[Double]] = []
     private var started = false
+    private var indexState = "none"
     private var diffWindow: NSWindow?
     private var diffViewer: DiffViewerController?
 
@@ -117,6 +121,23 @@ final class BudgetSmoke {
         if configuration.showsLog { controller.showPanel(.gitLog) }
         mark("panelsShown")
 
+        // Индекс символов строится в фоне с открытия окна: замер включает его (пик и первая
+        // индексация), выдержка отсчитывается после готовности.
+        if let symbols = context.symbols {
+            let limit = ContinuousClock.now + .seconds(configuration.indexTimeout)
+            while symbols.state != .ready, ContinuousClock.now < limit {
+                if case .failed = symbols.state { break }
+                try? await Task.sleep(for: .milliseconds(250))
+                updatePeak()
+            }
+            mark("indexFinished")
+            indexState = String(describing: symbols.state)
+            sample("indexFinished")
+            if let name = ProcessInfo.processInfo.environment["MEATPROXY_SMOKE_SYMBOL_QUERY"], !name.isEmpty {
+                await checkSymbolNavigation(name, symbols: symbols, root: context.repository.root)
+            }
+        }
+
         let deadline = ContinuousClock.now + .seconds(configuration.settle)
         while ContinuousClock.now < deadline {
             try? await Task.sleep(for: .milliseconds(250))
@@ -132,6 +153,43 @@ final class BudgetSmoke {
         }
         diffWindow?.close()
         NSApp.terminate(nil)
+    }
+
+    /// Проверка навигации на настоящих адаптерах (`MEATPROXY_SMOKE_SYMBOL_QUERY=<имя>`): Go to Symbol находит
+    /// определение, ⌘B на нём даёт Usages, Find Usages — использования, ⌘B на использовании — это определение.
+    /// Печатает `SYMBOL_CHECK {json}`.
+    private func checkSymbolNavigation(_ name: String, symbols: SymbolIndex, root: RepositoryRoot) async {
+        var result: [String: Any] = ["query": name]
+        func offset(of occurrence: SymbolOccurrence, in text: String) -> Int {
+            let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+            let before = lines.prefix(max(occurrence.line - 1, 0)).reduce(0) { $0 + $1.utf16.count + 1 }
+            return before + occurrence.column
+        }
+        func text(of path: RepoPath) -> String? {
+            try? String(contentsOfFile: root.path + "/" + path.rawValue, encoding: .utf8)
+        }
+        let matches = await symbols.searchSymbols(name, limit: 5)
+        result["search"] = matches.map { "\($0.symbol.kind.rawValue) \($0.symbol.name) \($0.symbol.path.rawValue):\($0.symbol.line)" }
+        if let definition = matches.first?.symbol, let source = text(of: definition.path) {
+            let onDefinition = await symbols.declarations(
+                in: definition.path, text: source, utf16Offset: offset(of: definition, in: source))
+            result["definition_shows_usages"] = onDefinition?.showUsages ?? false
+            let usages = await symbols.usages(of: definition)
+            result["usages"] = usages.count
+            result["first_usages"] = usages.prefix(3).map { "\($0.path.rawValue):\($0.line)" }
+            if let usage = usages.first(where: { $0.path != definition.path }) ?? usages.first,
+                let usageSource = text(of: usage.path)
+            {
+                let jump = await symbols.declarations(
+                    in: usage.path, text: usageSource, utf16Offset: offset(of: usage, in: usageSource))
+                result["usage_jumps_to"] = jump?.declarations.prefix(3).map { "\($0.path.rawValue):\($0.line)" } ?? []
+            }
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]),
+            let line = String(data: data, encoding: .utf8)
+        else { return }
+        print("SYMBOL_CHECK \(line)")
+        fflush(stdout)
     }
 
     // MARK: Замеры
@@ -164,6 +222,7 @@ final class BudgetSmoke {
             "peak_mb": peak.megabytes,
             "footprint_timeline": timeline,
             "interactive_unix_ms": interactiveUnixMilliseconds ?? 0,
+            "symbol_index": ["state": indexState, "database_bytes": Self.symbolDatabaseBytes()],
             // Кэш освобождённых крупных блоков malloc выключает LSEnvironment в Info.plist.
             "malloc_large_cache": ProcessInfo.processInfo.environment["MallocLargeCache"] ?? "default",
         ]
@@ -172,6 +231,16 @@ final class BudgetSmoke {
         else { return }
         print("BUDGET_SMOKE \(line)")
         fflush(stdout)
+    }
+
+    /// Размер файлов БД индекса символов (с WAL) в кэше пользователя для bundle id процесса.
+    static func symbolDatabaseBytes() -> Int {
+        guard let bundle = Bundle.main.bundleIdentifier,
+            let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+        else { return 0 }
+        let directory = caches.appendingPathComponent(bundle).appendingPathComponent("SymbolIndex")
+        let urls = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.fileSizeKey])) ?? []
+        return urls.reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
     }
 
     /// Миллисекунды от exec процесса (время старта из ядра, `KERN_PROC_PID`).
