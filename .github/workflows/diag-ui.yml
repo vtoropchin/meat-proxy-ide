@@ -18,7 +18,7 @@ jobs:
       - name: UITests with exit logger
         run: |
           set +e
-          clang -dynamiclib -o /tmp/exitlog.dylib .github/diag/exitlog.c
+          clang -dynamiclib -arch arm64 -arch arm64e -o /tmp/exitlog.dylib .github/diag/exitlog.c
           DYLD_INSERT_LIBRARIES=/tmp/exitlog.dylib swift test --skip-build --filter UITests > ui-exitlog.log 2>&1
           echo "exit=$?"
           grep -aE "Test run with" ui-exitlog.log; grep -ac "started" ui-exitlog.log
