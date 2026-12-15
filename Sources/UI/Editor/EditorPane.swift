@@ -486,11 +486,20 @@ final class EditorTextView: NSTextView {
     /// UTF-16; `false` — навигации нет, щелчок обычный).
     var commandClick: ((Int) -> Bool)?
 
+    /// Смещение указывает на символ строки; конец текста и перевод строки (щелчок правее конца
+    /// строки) — нет.
+    static func hitsCharacter(at offset: Int, in text: String) -> Bool {
+        let units = text.utf16
+        guard offset >= 0, offset < units.count else { return false }
+        return units[units.index(units.startIndex, offsetBy: offset)] != 0x0A
+    }
+
     override func mouseDown(with event: NSEvent) {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         if flags == .command, let commandClick, !isCovered(at: event.locationInWindow) {
             let point = convert(event.locationInWindow, from: nil)
-            if commandClick(characterIndexForInsertion(at: point)) { return }
+            let offset = characterIndexForInsertion(at: point)
+            if Self.hitsCharacter(at: offset, in: string), commandClick(offset) { return }
         }
         super.mouseDown(with: event)
     }

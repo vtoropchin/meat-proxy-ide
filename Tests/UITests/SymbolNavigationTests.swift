@@ -215,6 +215,15 @@ struct SymbolNavigationTests {
         #expect(h.navigation.usages.definition == h.offered[0][0])
     }
 
+    @Test func supersededUsagesSearchDoesNotStaySearching() async {
+        let h = await harness()
+        let text = Self.files["a.fake"]!
+        async let first = h.navigation.findUsages(in: "a.fake", text: text, utf16Offset: 11)
+        async let second = h.navigation.goToDeclaration(in: "z.fake", text: "", utf16Offset: 0)
+        _ = await (first, second)
+        if case .searching = h.navigation.usages.state { Issue.record("stuck in searching") }
+    }
+
     @Test func messageDisappearsAfterDelay() async {
         let h = await harness()
         _ = await h.navigation.goToDeclaration(in: "a.fake", text: "", utf16Offset: 0)
@@ -304,15 +313,10 @@ struct SymbolWiringTests {
         #expect(full.symbolNavigation != nil)
     }
 
-    @Test func commandClickInvokesHandlerWithCharacterOffset() {
-        let view = EditorTextView(frame: NSRect(x: 0, y: 0, width: 300, height: 100))
-        view.string = "hello"
-        var received: [Int] = []
-        view.commandClick = { received.append($0); return true }
-        let event = NSEvent.mouseEvent(
-            with: .leftMouseDown, location: NSPoint(x: 1, y: 5), modifierFlags: .command, timestamp: 0,
-            windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
-        if let event { view.mouseDown(with: event) }
-        #expect(received.count == 1)
+    @Test func commandClickIgnoresPositionsPastLineEnd() {
+        #expect(EditorTextView.hitsCharacter(at: 1, in: "foo\nbar"))
+        #expect(!EditorTextView.hitsCharacter(at: 3, in: "foo\nbar"))
+        #expect(!EditorTextView.hitsCharacter(at: 7, in: "foo\nbar"))
+        #expect(!EditorTextView.hitsCharacter(at: -1, in: "foo"))
     }
 }

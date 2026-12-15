@@ -36,6 +36,7 @@ public final class SymbolNavigation {
     @ObservationIgnored private let signal: @MainActor () -> Void
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var usagesGeneration = 0
     @ObservationIgnored private var messageTask: Task<Void, Never>?
 
     public init(
@@ -119,13 +120,20 @@ public final class SymbolNavigation {
     private func presentUsages(
         of definition: SymbolOccurrence, in path: RepoPath, text: String, generation current: Int
     ) async -> Outcome {
+        usagesGeneration += 1
+        let mine = usagesGeneration
         usages.beginSearch(name: definition.name)
         showUsagesPanel()
+        // Вытеснили более поздним вызовом, не показавшим Usages: не оставлять «Searching…».
+        func abandon() -> Outcome {
+            if mine == usagesGeneration { usages.clear() }
+            return .cancelled
+        }
         let local = definition.isLocal || definition.kind == .variable
         let fileText: String? =
             definition.path == path ? text : (local ? await sourceText(definition.path) : nil)
         let found = await index.usages(of: definition, fileText: fileText)
-        guard current == generation else { return .cancelled }
+        guard current == generation else { return abandon() }
         var texts: [RepoPath: String] = [path: text]
         var previews: [SymbolOccurrence: String] = [:]
         for occurrence in found.prefix(Self.previewLimit) {
@@ -136,7 +144,7 @@ public final class SymbolNavigation {
                 previews[occurrence] = line
             }
         }
-        guard current == generation else { return .cancelled }
+        guard current == generation else { return abandon() }
         usages.show(definition: definition, usages: found, previews: previews)
         return .usagesShown(found.count)
     }
