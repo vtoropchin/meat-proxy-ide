@@ -15,21 +15,21 @@ jobs:
           restore-keys: spm-${{ runner.os }}-${{ runner.arch }}-
       - name: build tests
         run: swift build --build-tests
-      - name: UITests parallel
+      - name: UITests under lldb
         run: |
           set +e
-          date
-          swift test --skip-build --filter UITests > ui1.log 2>&1
-          echo "exit=$?"
-          tail -30 ui1.log
-          grep -cE "◇ Test .* started" ui1.log; grep -cE "(passed|failed) after" ui1.log
-          date
-      - name: UITests serial
-        run: |
-          set +e
-          swift test --skip-build --filter UITests --no-parallel > ui2.log 2>&1
-          echo "exit=$?"
-          tail -30 ui2.log
+          H="$(dirname "$(xcrun --find swift)")/../libexec/swift/pm/swiftpm-testing-helper"
+          B="$PWD/.build/debug/UITests.xctest/Contents/MacOS/UITests"
+          ls -la "$H" "$B"
+          lldb --batch \
+            -o "settings set target.process.stop-on-exec false" \
+            -o "breakpoint set -n exit" -o "breakpoint set -n _exit" -o "breakpoint set -n abort" \
+            -o "breakpoint set -S terminate:" -o "breakpoint set -n NSApplicationMain" \
+            -o "process handle SIGPIPE -n false -p true -s false" \
+            -o run -o "thread backtrace all" -o "process kill" \
+            -- "$H" --test-bundle-path "$B" --testing-library swift-testing > ui-lldb.log 2>&1
+          echo "lldb exit=$?"
+          grep -vE "Test .*(started|passed after)|Suite .* (started|passed)" ui-lldb.log | tail -150
       - name: crash reports and log
         if: always()
         run: |
