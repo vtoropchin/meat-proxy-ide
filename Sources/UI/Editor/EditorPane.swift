@@ -49,7 +49,7 @@ final class EditorPane: NSView, NSTextViewDelegate, EditorTabContent {
         self.session = session
         scrollView = NSTextView.scrollableTextView()
         // swiftlint:disable:next force_cast
-        textView = scrollView.documentView as! NSTextView
+        textView = EditorTextView.replacing(scrollView.documentView as! NSTextView)
         let clipView = EditorClipView()
         scrollView.contentView = clipView
         scrollView.documentView = textView
@@ -463,3 +463,35 @@ extension EditorPane: NSMenuItemValidation {
         return ChangeDiffWindows.source(for: document.path, in: context.repository.status) != nil
     }
 }
+
+/// Текст редактора. `NSTextView` ставит I-курсор в `mouseMoved` (как первый респондер) по всему
+/// видимому прямоугольнику, даже под видами поверх него (панель браузеров HTML-вкладки), и
+/// перебивает их курсор. Над чужим видом курсор не трогает: его ставит сам вид сверху.
+final class EditorTextView: NSTextView {
+    /// Тот же контейнер TextKit 2 и размеры, что у вида из `NSTextView.scrollableTextView()`.
+    static func replacing(_ original: NSTextView) -> EditorTextView {
+        // swiftlint:disable:next force_unwrapping
+        let view = EditorTextView(frame: original.frame, textContainer: original.textContainer!)
+        view.autoresizingMask = original.autoresizingMask
+        view.isVerticallyResizable = original.isVerticallyResizable
+        view.isHorizontallyResizable = original.isHorizontallyResizable
+        view.minSize = original.minSize
+        view.maxSize = original.maxSize
+        return view
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        if isCovered(at: event.locationInWindow) { return }
+        super.mouseMoved(with: event)
+    }
+
+    /// Верхний вид окна в точке — не этот текст и не его потомок.
+    func isCovered(at locationInWindow: NSPoint) -> Bool {
+        guard let content = window?.contentView else { return false }
+        // `hitTest` принимает точку в координатах суперпредставления.
+        let point = content.superview?.convert(locationInWindow, from: nil) ?? locationInWindow
+        guard let hit = content.hitTest(point) else { return false }
+        return !hit.isDescendant(of: self)
+    }
+}
+

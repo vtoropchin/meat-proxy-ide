@@ -198,6 +198,48 @@ private func settle() async {
         #expect(ButtonTooltipAudit.hoverViolations(in: bar).isEmpty)
     }
 
+    /// Текст под панелью — первый респондер и ставит I-курсор в `mouseMoved`: над панелью не ставит.
+    @Test func textUnderTheBarKeepsTheArrow() async throws {
+        // I-курсор `NSTextView` ставит только у обычного приложения (политика `.regular`).
+        let policy = NSApplication.shared.activationPolicy()
+        NSApp.setActivationPolicy(.regular)
+        let area = area()
+        defer {
+            area.window.close()
+            NSApp.setActivationPolicy(policy)
+        }
+        area.window.acceptsMouseMovedEvents = true
+        area.window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        await area.session.open("a.html")
+        await settle()
+        area.window.layoutIfNeeded()
+        let bar = try #require(area.container.browserBar)
+        let text = try #require(area.container.subviews.first.flatMap { firstText(in: $0) })
+        #expect(text.textLayoutManager != nil)
+        area.window.makeFirstResponder(text)
+        func move(to point: NSPoint) throws {
+            let event = try #require(
+                NSEvent.mouseEvent(
+                    with: .mouseMoved, location: point, modifierFlags: [], timestamp: 0,
+                    windowNumber: area.window.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0))
+            area.window.sendEvent(event)
+        }
+        // Стрелку ставит сама панель (`cursorUpdate`); текст под ней её не перебивает.
+        NSCursor.arrow.set()
+        try move(to: bar.convert(NSPoint(x: bar.bounds.midX, y: bar.bounds.midY), to: nil))
+        #expect(NSCursor.current == NSCursor.arrow)
+        NSCursor.arrow.set()
+        try move(to: text.convert(NSPoint(x: text.visibleRect.midX, y: text.visibleRect.midY), to: nil))
+        #expect(NSCursor.current == NSCursor.iBeam)
+    }
+
+    private func firstText(in view: NSView) -> NSTextView? {
+        if let t = view as? NSTextView { return t }
+        for s in view.subviews { if let t = firstText(in: s) { return t } }
+        return nil
+    }
+
     @Test func pointerOverTheBarIsAnArrow() async throws {
         let area = area()
         defer { area.window.close() }
