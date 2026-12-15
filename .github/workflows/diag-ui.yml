@@ -15,24 +15,28 @@ jobs:
           restore-keys: spm-${{ runner.os }}-${{ runner.arch }}-
       - name: build tests
         run: swift build --build-tests
-      - name: UITests helper direct
+      - name: UITests lldb CFRunLoopStop
         run: |
           set +e
           H="$(dirname "$(xcrun --find swift)")/../libexec/swift/pm/swiftpm-testing-helper"
           B="$PWD/.build/debug/UITests.xctest/Contents/MacOS/UITests"
           P="$(xcode-select -p)/Platforms/MacOSX.platform/Developer"
-          DYLD_FRAMEWORK_PATH=$P/Library/Frameworks DYLD_LIBRARY_PATH=$P/usr/lib "$H" --test-bundle-path "$B" --testing-library swift-testing > ui-direct.log 2>&1
-          echo "exit=$?"
-          grep -aE "Test run with" ui-direct.log; grep -ac "started" ui-direct.log; grep -acE "(passed|failed) after" ui-direct.log
-          DYLD_FRAMEWORK_PATH=$P/Library/Frameworks DYLD_LIBRARY_PATH=$P/usr/lib "$H" --test-bundle-path "$B" --testing-library swift-testing 2>&1 | cat > ui-direct-pipe.log
-          grep -aE "Test run with" ui-direct-pipe.log; grep -ac "started" ui-direct-pipe.log
-      - name: UITests swift test xunit
+          lldb --batch \
+            -o "settings set target.env-vars DYLD_FRAMEWORK_PATH=$P/Library/Frameworks DYLD_LIBRARY_PATH=$P/usr/lib SWIFT_BACKTRACE=enable=no" \
+            -o "breakpoint set -n CFRunLoopStop" \
+            -o "breakpoint set -s libsystem_c.dylib -n exit" \
+            -o "process handle SIGPIPE -n false -p true -s false" \
+            -o run -o "thread backtrace" -o continue -o "thread backtrace" -o continue -o "thread backtrace" -o "process kill" \
+            -- "$H" --test-bundle-path "$B" --testing-library swift-testing > ui-lldb.log 2>&1
+          echo "lldb exit=$?"
+          grep -avE "Test .*(started|passed after)|Suite .* (started|passed)|\[Connection\]|NSDebugDescription|onstraint|NSLayout|^\s+\"<NS|^\)|^\($" ui-lldb.log | tail -150
+      - name: UITests skipping sheet tests
         run: |
           set +e
-          swift test --skip-build --filter UITests --xunit-output ui.xml > ui-xunit.log 2>&1
-          echo "exit=$?"
-          grep -aE "Test run with" ui-xunit.log; grep -ac "started" ui-xunit.log
-          ls ui*.xml; for f in ui*.xml; do echo "$f testcases: $(grep -c '<testcase' $f)"; head -c 400 $f; echo; done
+          for skip in closeProjectKeepsUnsavedCheck closeTabAsksAboutUnsavedChangesBeforeClosingFileTab "closeProjectKeepsUnsavedCheck|closeTabAsksAboutUnsavedChangesBeforeClosingFileTab"; do
+            swift test --skip-build --filter UITests --skip "$skip" > ui-skip.log 2>&1
+            echo "skip=$skip exit=$? summary=$(grep -aE 'Test run with' ui-skip.log | grep -v '0 tests' | tail -1)"
+          done
       - name: crash reports and log
         if: always()
         run: |
