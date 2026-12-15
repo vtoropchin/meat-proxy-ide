@@ -91,7 +91,9 @@ final class MainLayoutViewController: NSViewController, NSSplitViewDelegate {
         let rightStripe = NSHostingView(rootView: ToolStripeView(
             top: rightPanels, bottom: [], layout: layout, edge: .trailing))
         rightStripe.isHidden = rightPanels.isEmpty
-        let statusBar = NSHostingView(rootView: StatusBarView(repository: context.repository, branches: context.branches))
+        let statusBar = NSHostingView(rootView: StatusBarView(
+            repository: context.repository, branches: context.branches, symbols: context.symbols,
+            navigation: context.symbolNavigation))
 
         for view in [leftStripe, rightStripe, horizontalSplit, statusBar] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false

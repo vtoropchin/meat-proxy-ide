@@ -87,6 +87,9 @@ enum AppCommands {
 
         // Браузеры (View ▸ Open in Browser ▸ …, ⌥F2):
         registry.register(Command.openInBrowserCommands(dependencies.browsers))
+
+        // Индекс символов (Navigate ▸ Go to Declaration ⌘B, Find Usages ⌥F7, Go to Symbol ⌥⌘O):
+        registry.register(Command.symbolNavigationCommands)
     }
 }
 

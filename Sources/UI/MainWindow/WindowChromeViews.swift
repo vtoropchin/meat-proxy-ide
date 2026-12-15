@@ -135,6 +135,8 @@ struct BranchStatusText: Equatable {
 struct StatusBarView: View {
     let repository: Repository
     let branches: BranchesModel
+    var symbols: SymbolIndex?
+    var navigation: SymbolNavigation?
 
     var body: some View {
         let text = BranchStatusText(status: repository.status)
@@ -144,6 +146,7 @@ struct StatusBarView: View {
                     .foregroundStyle(Color.theme(.statusWarning))
                     .help(error.message.isEmpty ? String(describing: error) : error.message)
             }
+            if let symbols { SymbolIndexStatusView(index: symbols, navigation: navigation) }
             Spacer()
             BranchActivityView(branches: branches)
             if let sync = text.sync {

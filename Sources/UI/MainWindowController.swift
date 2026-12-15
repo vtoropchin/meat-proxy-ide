@@ -19,6 +19,9 @@ public struct ProjectWindowEnvironment {
     public var markdownViewMode: MarkdownViewModeModel?
     /// Браузеры системы (Main); `nil` — «Open in Browser» без браузеров.
     public var webBrowsers: (any WebBrowserOpening)?
+    /// Индекс символов окна: Main собирает адаптеры (Syntax, SymbolStore, FileSystem) и подписывает
+    /// его на `watcher.changes`; `nil` — без навигации по символам.
+    public var makeSymbolIndex: (@MainActor (Repository, WorkspaceWatcher?) -> SymbolIndex?)?
 
     public init(
         panels: PanelRegistry, layoutStore: any WindowLayoutStore,
@@ -48,6 +51,8 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     /// Открывает панель конфликтов, когда операция остановилась на конфликтах.
     private var conflictsAutoShow: ConflictsAutoShow?
+    /// Попап Go to Symbol окна; создаётся при первом показе.
+    private var symbolSearch: SymbolSearchPopup?
 
     public init(project: ProjectLocation, environment: ProjectWindowEnvironment) {
         self.project = project
@@ -59,7 +64,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         context = ProjectContext(
             project: project, repository: repository, layout: layout, watcher: watcher, openFiles: openFiles,
             editor: environment.makeEditor?(repository), markdownViewMode: environment.markdownViewMode,
-            webBrowsers: environment.webBrowsers)
+            webBrowsers: environment.webBrowsers, symbols: environment.makeSymbolIndex?(repository, watcher))
 
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
@@ -104,6 +109,18 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// Кнопка панели: открыть её либо спрятать зону, если панель уже открыта.
     public func togglePanel(_ panel: PanelID) {
         context.layout.togglePanel(panel)
+    }
+
+    /// ⌥⌘O: попап Go to Symbol; без индекса символов ничего не делает.
+    public func showGoToSymbol() {
+        guard let index = context.symbols else { return }
+        let popup =
+            symbolSearch
+            ?? SymbolSearchPopup(model: SymbolSearchModel(index: index), owner: self) { [weak context] in
+                context?.open($0)
+            }
+        symbolSearch = popup
+        popup.show()
     }
 
     /// Открыть панель и показать её зону.
@@ -171,6 +188,8 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     public func windowWillClose(_ notification: Notification) {
         context.watcher?.stop()
+        symbolSearch?.close()
+        context.symbols?.stop()
         editorDiskSync?.cancel()
         context.editor.autosave?.cancel()
         onClose()
@@ -184,6 +203,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
             let editor = context.editor
             editorDiskSync = Task { await editor.followDiskChanges(of: openFiles) }
         }
+        context.symbols?.start()
         guard let watcher = context.watcher else { return }
         Task { try? await watcher.start() }
     }
