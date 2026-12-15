@@ -1,6 +1,7 @@
 import AppKit
 import Core
 import Synchronization
+import SwiftUI
 import Testing
 @testable import UI
 
@@ -88,20 +89,33 @@ private final class Harness {
     var opened: [SymbolOccurrence] = []
     var panelShown = 0
     var signals = 0
-    var offered: [[SymbolOccurrence]] = []
+    var requests: [SymbolPopupRequest] = []
+    /// Ответ попапа выбора объявления: номер строки; `nil` — закрыт.
     var choice: Int? = 0
+    /// Ответ попапа использований.
+    var usagesAnswer: SymbolPopupChoice = .showInPanel
     let texts: [RepoPath: String]
 
-    init(index: SymbolIndex, texts: [RepoPath: String]) {
+    var offered: [[SymbolOccurrence]] {
+        requests.filter { $0.mode == .declarations }.map { $0.rows.map(\.occurrence) }
+    }
+
+    init(index: SymbolIndex, texts: [RepoPath: String], highlighter: (any SyntaxHighlighting)? = nil) {
         self.texts = texts
         var box: Harness?
         navigation = SymbolNavigation(
             index: index, open: { box?.opened.append($0) }, showUsagesPanel: { box?.panelShown += 1 },
             sourceText: { box?.texts[$0] },
-            chooser: { items, _ in
-                box?.offered.append(items)
-                return box?.choice.map { items[$0] }
+            popup: { request, _ in
+                box?.requests.append(request)
+                switch request.mode {
+                case .declarations:
+                    return box?.choice.map { .open(request.rows[$0].occurrence) } ?? .cancelled
+                case .usages:
+                    return box?.usagesAnswer ?? .cancelled
+                }
             },
+            highlighter: highlighter,
             signal: { box?.signals += 1 }, sleep: { _ in })
         box = self
     }
@@ -161,6 +175,9 @@ struct SymbolNavigationTests {
         // Определение Foo (a.fake:1): использования — a.fake:2 и b.fake:2.
         #expect(outcome == .usagesShown(2))
         #expect(h.opened.isEmpty)
+        // Сначала попап использований; его кнопка переносит их в панель.
+        #expect(h.requests.map(\.mode) == [.usages])
+        #expect(h.requests.first?.title == "Class Foo")
         #expect(h.panelShown == 1)
         #expect(h.navigation.usages.groups.map(\.path) == ["a.fake", "b.fake"])
         #expect(h.navigation.usages.groups.first?.rows.first?.preview == "ref class Foo")
@@ -262,9 +279,17 @@ struct SymbolSearchTests {
     @Test func rowTextAndLinePreview() {
         let item = SymbolOccurrence(
             name: "run", kind: .method, role: .definition, path: "src/A.php", line: 7, column: 4, container: "A")
-        #expect(SymbolRowText.title(item) == "run — A · src/A.php:7")
+        let text = String(repeating: "\n", count: 6) + "    run();"
+        #expect(SymbolLinePreview.preview(of: item, in: text) == SymbolPreviewLine(text: "run();", match: 0 ..< 3))
+        // Имя за пределами строки (файл изменился) — без выделения.
+        var moved = item
+        moved.column = 40
+        #expect(SymbolLinePreview.preview(of: moved, in: text)?.match == nil)
         #expect(SymbolLinePreview.line(2, in: "one\n   two  \nthree") == "two")
         #expect(SymbolLinePreview.line(4, in: "one\ntwo") == nil)
+        // CRLF: "\r\n" — одна графема, строки всё равно находятся, "\r" срезается.
+        #expect(SymbolLinePreview.line(2, in: "one\r\n  two\r\nthree") == "two")
+        #expect(SymbolLinePreview.line(3, in: "one\r\ntwo\r\nthree") == "three")
         #expect(SymbolLinePreview.line(0, in: "one") == nil)
     }
 
@@ -287,7 +312,7 @@ struct SymbolSearchTests {
         let use = SymbolOccurrence(name: "A", kind: .class, role: .reference, path: "b", line: 3, column: 2)
         model.beginSearch(name: "A")
         #expect(model.title == "Searching usages of A…")
-        model.show(definition: definition, usages: [use], previews: [use: "new A()"])
+        model.show(definition: definition, usages: [use], previews: [use: SymbolPreviewLine(text: "new A()")])
         #expect(model.groups.first?.rows.first?.preview == "new A()")
         model.clear()
         #expect(model.state == .idle)
@@ -321,5 +346,168 @@ struct SymbolWiringTests {
         #expect(!EditorTextView.hitsCharacter(at: 3, in: "foo\nbar"))
         #expect(!EditorTextView.hitsCharacter(at: 7, in: "foo\nbar"))
         #expect(!EditorTextView.hitsCharacter(at: -1, in: "foo"))
+    }
+}
+
+/// Подсветка: каждое слово — `function`, остальное без раскраски.
+private struct WordHighlighter: SyntaxHighlighting {
+    func highlight(_ text: String, path: RepoPath) async -> [SyntaxSpan] {
+        var spans: [SyntaxSpan] = []
+        var start: Int?
+        for (offset, unit) in text.utf16.enumerated() {
+            let isLetter = (unit >= 0x41 && unit <= 0x5A) || (unit >= 0x61 && unit <= 0x7A)
+            if isLetter, start == nil { start = offset }
+            if !isLetter, let begin = start {
+                spans.append(SyntaxSpan(range: begin ..< offset, kind: .function))
+                start = nil
+            }
+        }
+        if let begin = start { spans.append(SyntaxSpan(range: begin ..< text.utf16.count, kind: .function)) }
+        return spans
+    }
+}
+
+@MainActor
+struct SymbolPopupTests {
+    private static let files: [RepoPath: String] = [
+        "a.fake": "def class Foo\nref class Foo\nref class Bar",
+        "b.fake": "def class Bar\n  ref class Foo",
+        "c.fake": "def class Bar",
+    ]
+
+    private func harness(highlighter: (any SyntaxHighlighting)? = nil) async -> Harness {
+        Harness(index: await makeIndex(Self.files), texts: Self.files, highlighter: highlighter)
+    }
+
+    @Test func usagesPopupOpensChosenUsage() async {
+        let h = await harness()
+        let target = SymbolOccurrence(name: "Foo", kind: .class, role: .reference, path: "b.fake", line: 2, column: 12)
+        h.usagesAnswer = .open(target)
+        let outcome = await h.navigation.goToDeclaration(in: "a.fake", text: Self.files["a.fake"]!, utf16Offset: 11)
+        #expect(outcome == .usagesShown(2))
+        #expect(h.opened == [target])
+        #expect(h.panelShown == 0)
+        #expect(h.navigation.usages.state == .idle)
+    }
+
+    @Test func cancelledUsagesPopupLeavesPanelAlone() async {
+        let h = await harness()
+        h.usagesAnswer = .cancelled
+        _ = await h.navigation.goToDeclaration(in: "a.fake", text: Self.files["a.fake"]!, utf16Offset: 11)
+        #expect(h.opened.isEmpty)
+        #expect(h.panelShown == 0)
+    }
+
+    @Test func definitionWithoutUsagesSignalsInsteadOfPopup() async {
+        let h = await harness()
+        let outcome = await h.navigation.goToDeclaration(in: "z.fake", text: "def class Lonely", utf16Offset: 12)
+        #expect(outcome == .usagesShown(0))
+        #expect(h.requests.isEmpty)
+        #expect(h.signals == 1)
+        #expect(h.navigation.message == "No usages of ‘Lonely’ found")
+    }
+
+    @Test func popupRowsCarryMatchAndHighlight() async {
+        let h = await harness(highlighter: WordHighlighter())
+        _ = await h.navigation.goToDeclaration(in: "a.fake", text: Self.files["a.fake"]!, utf16Offset: 11)
+        let rows = h.requests.first?.rows ?? []
+        #expect(rows.map(\.line.text) == ["ref class Foo", "ref class Foo"])
+        // Отступ строки b.fake срезан, имя сдвинуто вместе с ним.
+        #expect(rows.map(\.line.match) == [10 ..< 13, 10 ..< 13])
+        // Строки одного файла подсвечены одним вызовом и разрезаны обратно по строкам.
+        #expect(rows.first?.line.spans.map(\.range) == [0 ..< 3, 4 ..< 9, 10 ..< 13])
+    }
+
+    @Test func navigableRangeOnlyForResolvableWords() async {
+        let h = await harness()
+        let text = Self.files["a.fake"]!
+        let foo = (text as NSString).range(of: "Foo", range: NSRange(location: 14, length: 13)).location
+        #expect(await h.navigation.navigableRange(in: "a.fake", text: text, utf16Offset: foo + 1) == foo ..< foo + 3)
+        // Определение тоже навигация (покажет использования).
+        #expect(await h.navigation.navigableRange(in: "a.fake", text: text, utf16Offset: 11) == 10 ..< 13)
+        #expect(await h.navigation.navigableRange(in: "a.fake", text: "ref class Nope", utf16Offset: 11) == nil)
+        #expect(await h.navigation.navigableRange(in: "a.fake", text: text, utf16Offset: 3) == nil)
+    }
+
+    @Test func highlightSplitsAcrossLines() {
+        let spans = [
+            SyntaxSpan(range: 0 ..< 2, kind: .keyword), SyntaxSpan(range: 1 ..< 6, kind: .string),
+            SyntaxSpan(range: 7 ..< 8, kind: .number),
+        ]
+        let split = SymbolPreviewHighlight.split(spans, lines: ["abc", "def", "g"])
+        #expect(split[0] == [SyntaxSpan(range: 0 ..< 2, kind: .keyword), SyntaxSpan(range: 1 ..< 3, kind: .string)])
+        // Перевод строки (7) не принадлежит ни одной строке.
+        #expect(split[1] == [SyntaxSpan(range: 0 ..< 2, kind: .string)])
+        #expect(split[2].isEmpty)
+    }
+
+    @Test func codePiecesFollowSpansAndMatch() {
+        let line = SymbolPreviewLine(
+            text: "new Foo()", match: 4 ..< 7,
+            spans: [SyntaxSpan(range: 0 ..< 3, kind: .keyword), SyntaxSpan(range: 4 ..< 7, kind: .type)])
+        let pieces = SymbolCodeText.pieces(line)
+        #expect(pieces.map(\.text) == ["new", " ", "Foo", "()"])
+        #expect(pieces.map(\.kind) == [.keyword, nil, .type, nil])
+        #expect(pieces.map(\.isMatch) == [false, false, true, false])
+        #expect(SymbolCodeText.pieces(.empty).isEmpty)
+    }
+
+    @Test func shortPathAndTitle() {
+        #expect(SymbolPathText.short("routes/web.php") == "routes/web.php")
+        #expect(SymbolPathText.short("app/Http/routes/web.php") == "…/routes/web.php")
+        let method = SymbolOccurrence(
+            name: "get", kind: .method, role: .definition, path: "a.php", line: 1, column: 0, container: "Route")
+        #expect(SymbolPopupRequest.usagesTitle(of: method) == "Method Route.get")
+    }
+
+    @Test func popupModelFiltersAndMoves() {
+        func row(_ path: RepoPath, _ text: String) -> UsagesModel.Row {
+            UsagesModel.Row(
+                occurrence: SymbolOccurrence(name: "x", kind: .function, role: .reference, path: path, line: 1, column: 0),
+                line: SymbolPreviewLine(text: text))
+        }
+        let model = SymbolPopupModel(
+            request: SymbolPopupRequest(
+                mode: .usages, title: "t", rows: [row("a/web.php", "get()"), row("b/api.php", "post()")], anchor: nil))
+        #expect(model.countText == "2 usages")
+        model.moveSelection(by: 5)
+        #expect(model.selected?.occurrence.path == "b/api.php")
+        model.filter = "WEB"
+        #expect(model.rows.count == 1)
+        #expect(model.selection == 0)
+        model.filter = "post"
+        #expect(model.selected?.occurrence.path == "b/api.php")
+    }
+
+    @Test func rowBackgroundPrefersSelectionOverHover() {
+        #expect(SymbolRowBackground.color(selected: true, hovered: true) == Color.theme(.selectionBackground))
+        #expect(SymbolRowBackground.color(selected: false, hovered: true) == Color.theme(.hoverBackground))
+        #expect(SymbolRowBackground.color(selected: false, hovered: false) == Color.clear)
+    }
+
+    @Test func popupFrameStaysOnScreen() {
+        let screen = NSRect(x: 0, y: 0, width: 1000, height: 800)
+        let size = NSSize(width: 400, height: 300)
+        #expect(SymbolPopup.frame(size: size, topLeft: NSPoint(x: 100, y: 500), screen: screen).origin == NSPoint(x: 100, y: 200))
+        // У правого края — сдвиг влево; у нижнего — над строкой.
+        let corner = SymbolPopup.frame(size: size, topLeft: NSPoint(x: 900, y: 100), screen: screen)
+        #expect(corner.origin == NSPoint(x: 600, y: 120))
+    }
+
+    @Test func commandHoverUnderlinesAndRestoresColors() {
+        let view = EditorTextView(frame: NSRect(x: 0, y: 0, width: 200, height: 100))
+        view.string = "let foo = 1"
+        let storage = view.textStorage!
+        storage.addAttribute(.foregroundColor, value: NSColor.red, range: NSRange(location: 4, length: 3))
+        view.showCommandHover(NSRange(location: 4, length: 3))
+        #expect(view.commandHoverRange == NSRange(location: 4, length: 3))
+        #expect(storage.attribute(.underlineStyle, at: 5, effectiveRange: nil) as? Int == NSUnderlineStyle.single.rawValue)
+        view.clearCommandHover()
+        #expect(view.commandHoverRange == nil)
+        #expect(storage.attribute(.underlineStyle, at: 5, effectiveRange: nil) == nil)
+        #expect(storage.attribute(.foregroundColor, at: 5, effectiveRange: nil) as? NSColor == NSColor.red)
+        // Выход за конец текста — без подчёркивания.
+        view.showCommandHover(NSRange(location: 9, length: 10))
+        #expect(view.commandHoverRange == nil)
     }
 }

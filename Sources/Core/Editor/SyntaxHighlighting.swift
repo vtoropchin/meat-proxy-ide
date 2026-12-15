@@ -4,6 +4,16 @@ public protocol SyntaxHighlighting: Sendable {
     /// Раскраска всего текста файла. Вызывается вне главного потока после загрузки и
     /// после правок (с задержкой); отмена задачи — результат больше не нужен.
     func highlight(_ text: String, path: RepoPath) async -> [SyntaxSpan]
+
+    /// Раскраска фрагмента файла `path` — отдельных строк кода без начала файла (списки
+    /// Usages). Адаптер достраивает то, без чего грамматика не узнаёт код (PHP — `<?php`).
+    func highlightFragment(_ text: String, path: RepoPath) async -> [SyntaxSpan]
+}
+
+extension SyntaxHighlighting {
+    public func highlightFragment(_ text: String, path: RepoPath) async -> [SyntaxSpan] {
+        await highlight(text, path: path)
+    }
 }
 
 /// Участок текста одного синтаксического класса.

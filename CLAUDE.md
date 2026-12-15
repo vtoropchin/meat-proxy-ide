@@ -490,12 +490,25 @@ FileSystem — `SourceFileStatting`) и UI; Core не знает SQLite, tree-si
   `ProjectWindowEnvironment.makeSymbolIndex(repository, watcher)` (Main) → `ProjectContext.symbols`; без индекса команды
   недоступны, панель Usages пуста. Окно запускает `start()` вместе с наблюдением и вызывает `stop()` при закрытии.
   `SymbolNavigation` (`context.symbolNavigation`): `goToDeclaration` (⌘B, ⌘-щелчок в `EditorTextView.commandClick`) — один
-  кандидат открывается, несколько — меню `SymbolChooser` у каретки, курсор на определении — Usages; `findUsages` (⌥F7) —
-  `UsagesModel` и панель `.usages` (`PanelDescriptor.usagesPanel`, снизу; строки с текстом строки, щелчок/Return открывает
-  место); сообщение «Cannot find declaration…» — в статус-бар (4 с) и сигнал. Go to Symbol (⌥⌘O) — попап `SymbolSearchPopup`
+  кандидат открывается, несколько — попап `SymbolPopup` «Choose Declaration» у каретки (у мыши для ⌘-щелчка), курсор на
+  определении — использования в том же попапе (как Show Usages в JetBrains; кнопка в шапке переносит их в панель, нет
+  использований — сигнал и «No usages…»); `findUsages` (⌥F7) — `UsagesModel` и панель `.usages`
+  (`PanelDescriptor.usagesPanel`, снизу; щелчок выбирает строку и отдаёт фокус списку — `FileListFocusRecognizer`, ↑/↓
+  ходят по строкам; Return или двойной щелчок открывают место); сообщение «Cannot find declaration…» — в
+  статус-бар (4 с) и сигнал. `SymbolPopup.present` — async, без вложенного цикла событий; одна панель на приложение
+  (новый показ отвечает прежнему `.cancelled`), закрытие по Esc, выбору, потере фокуса; ввод текста фильтрует строки.
+  Строки попапа и панели Usages подсвечиваются при наведении мыши (`hoverBackground`; выбранная — `selectionBackground`).
+  Строки попапа и панели — `SymbolPreviewLine` (текст без отступа, `match` — имя жирным, `spans` — подсветка):
+  `SymbolNavigation.previewLines` подсвечивает строки одного файла одним вызовом `highlightFragment` порта
+  `SyntaxHighlighting` у `DiffViewerController.defaultHighlighter` (адаптер дописывает `<?php` фрагменту PHP)
+  (склейка через `\n`, `SymbolPreviewHighlight.split`), до `previewLimit` строк; многострочные конструкции неточны.
+  ⌘-наведение: `EditorTextView.commandHover` (свой tracking area, `flagsChanged`) спрашивает
+  `SymbolNavigation.navigableRange` только при смене слова (`SymbolAtPosition.wordRange`); слово с определением (или само
+  определение) подчёркивается цветом `accentForeground` атрибутами `textStorage` (прежний цвет возвращается), курсор —
+  палец; снимают отпускание ⌘, выход мыши, клавиша, прокрутка, правка текста. Go to Symbol (⌥⌘O) — попап `SymbolSearchPopup`
   (`MainWindowController.showGoToSymbol`, `SymbolSearchModel`: поиск через 80 мс после ввода, подсветка `matchedOffsets`).
   Ход индексации — `SymbolIndexStatusView` слева в статус-баре. Команды — `Command.symbolNavigationCommands` (слот Main
-  «Индекс символов»), тесты — `Tests/UITests/SymbolNavigationTests.swift`. Не сделано: подчёркивание под ⌘ при наведении.
+  «Индекс символов»), тесты — `Tests/UITests/SymbolNavigationTests.swift`.
 - Main — `Sources/MeatProxyIDE/SymbolIndexComposition.swift`: фабрика `ProjectWindowEnvironment.makeSymbolIndex` (в `AppDelegate`)
   собирает на окно `SymbolIndex(files: GitRepositoryClient, stat: DiskFileStat (FileSystem), reader: DiskTextFileStore,
   extractor: TreeSitterSymbolExtractor, store: SymbolStoreOpener.userCache(bundleIdentifier:), changes: watcher.changes)`.

@@ -3,8 +3,9 @@ import Core
 import Observation
 
 /// Навигация по символам окна проекта: Go to Declaration (⌘B, ⌘-щелчок) и Find Usages (⌥F7)
-/// поверх `SymbolIndex`. Индекс считает, что и где; здесь — выбор из нескольких кандидатов,
-/// открытие места, панель Usages и сообщение «не найдено».
+/// поверх `SymbolIndex`. Индекс считает, что и где; здесь — выбор из нескольких кандидатов и
+/// использования в попапе у курсора (`SymbolPopup`), открытие места, панель Usages и сообщение
+/// «не найдено». Строки списков — с подсветкой синтаксиса.
 @MainActor
 @Observable
 public final class SymbolNavigation {
@@ -32,7 +33,8 @@ public final class SymbolNavigation {
     @ObservationIgnored private let open: @MainActor (SymbolOccurrence) -> Void
     @ObservationIgnored private let showUsagesPanel: @MainActor () -> Void
     @ObservationIgnored private let sourceText: @MainActor (RepoPath) async -> String?
-    @ObservationIgnored private let chooser: @MainActor ([SymbolOccurrence], NSPoint?) async -> SymbolOccurrence?
+    @ObservationIgnored private let popup: @MainActor (SymbolPopupRequest, NSWindow?) async -> SymbolPopupChoice
+    @ObservationIgnored private let highlighter: (any SyntaxHighlighting)?
     @ObservationIgnored private let signal: @MainActor () -> Void
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private var generation = 0
@@ -44,9 +46,10 @@ public final class SymbolNavigation {
         open: @escaping @MainActor (SymbolOccurrence) -> Void,
         showUsagesPanel: @escaping @MainActor () -> Void,
         sourceText: @escaping @MainActor (RepoPath) async -> String?,
-        chooser: @escaping @MainActor ([SymbolOccurrence], NSPoint?) async -> SymbolOccurrence? = {
-            SymbolChooser.choose($0, at: $1)
+        popup: @escaping @MainActor (SymbolPopupRequest, NSWindow?) async -> SymbolPopupChoice = {
+            await SymbolPopup.present($0, in: $1)
         },
+        highlighter: (any SyntaxHighlighting)? = DiffViewerController.defaultHighlighter,
         signal: @escaping @MainActor () -> Void = { NSSound.beep() },
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
@@ -54,18 +57,19 @@ public final class SymbolNavigation {
         self.open = open
         self.showUsagesPanel = showUsagesPanel
         self.sourceText = sourceText
-        self.chooser = chooser
+        self.popup = popup
+        self.highlighter = highlighter
         self.signal = signal
         self.sleep = sleep
     }
 
     // MARK: - Go to Declaration
 
-    /// ⌘B: перейти к определению символа под `utf16Offset`. Несколько кандидатов — выбор в меню у
-    /// `anchor` (экранная точка). Курсор на определении — вместо перехода показываются использования.
+    /// ⌘B: перейти к определению символа под `utf16Offset`. Несколько кандидатов — выбор в попапе у
+    /// `anchor` (экранная точка). Курсор на определении — вместо перехода использования в попапе.
     @discardableResult
     public func goToDeclaration(
-        in path: RepoPath, text: String, utf16Offset: Int, anchor: NSPoint? = nil
+        in path: RepoPath, text: String, utf16Offset: Int, anchor: NSPoint? = nil, window: NSWindow? = nil
     ) async -> Outcome {
         generation += 1
         let current = generation
@@ -74,12 +78,15 @@ public final class SymbolNavigation {
         }
         guard current == generation else { return .cancelled }
         if lookup.showUsages, let origin = lookup.origin ?? lookup.declarations.first {
-            return await presentUsages(of: origin, in: path, text: text, generation: current)
+            return await popupUsages(of: origin, in: path, text: text, anchor: anchor, window: window, generation: current)
         }
         guard !lookup.declarations.isEmpty else {
             return notFound("Cannot find declaration of ‘\(lookup.word.name)’")
         }
-        guard let target = await pick(lookup.declarations, anchor: anchor), current == generation else {
+        guard let target = await pick(
+            lookup.declarations, path: path, text: text, anchor: anchor, window: window, generation: current),
+            current == generation
+        else {
             return .cancelled
         }
         open(target)
@@ -90,7 +97,9 @@ public final class SymbolNavigation {
 
     /// ⌥F7: использования символа под `utf16Offset` в панель Usages.
     @discardableResult
-    public func findUsages(in path: RepoPath, text: String, utf16Offset: Int, anchor: NSPoint? = nil) async -> Outcome {
+    public func findUsages(
+        in path: RepoPath, text: String, utf16Offset: Int, anchor: NSPoint? = nil, window: NSWindow? = nil
+    ) async -> Outcome {
         generation += 1
         let current = generation
         guard let lookup = await index.declarations(in: path, text: text, utf16Offset: utf16Offset) else {
@@ -102,7 +111,10 @@ public final class SymbolNavigation {
             target = origin
         } else if lookup.declarations.isEmpty {
             return notFound("Cannot find declaration of ‘\(lookup.word.name)’")
-        } else if let picked = await pick(lookup.declarations, anchor: anchor), current == generation {
+        } else if let picked = await pick(
+            lookup.declarations, path: path, text: text, anchor: anchor, window: window, generation: current),
+            current == generation
+        {
             target = picked
         } else {
             return .cancelled
@@ -112,9 +124,94 @@ public final class SymbolNavigation {
 
     // MARK: - Внутреннее
 
-    private func pick(_ candidates: [SymbolOccurrence], anchor: NSPoint?) async -> SymbolOccurrence? {
+    /// Навигация по символу под указателем: диапазон слова (UTF-16) для подчёркивания при ⌘, если
+    /// у него есть определение или это само определение; иначе `nil`.
+    public func navigableRange(in path: RepoPath, text: String, utf16Offset: Int) async -> Range<Int>? {
+        guard let range = SymbolAtPosition.wordRange(in: text, utf16Offset: utf16Offset),
+            let lookup = await index.declarations(in: path, text: text, utf16Offset: utf16Offset)
+        else { return nil }
+        return lookup.showUsages || !lookup.declarations.isEmpty ? range : nil
+    }
+
+    private func pick(
+        _ candidates: [SymbolOccurrence], path: RepoPath, text: String, anchor: NSPoint?, window: NSWindow?,
+        generation current: Int
+    ) async -> SymbolOccurrence? {
         if candidates.count == 1 { return candidates[0] }
-        return await chooser(candidates, anchor)
+        let previews = await previewLines(for: candidates, current: path, text: text)
+        guard current == generation else { return nil }
+        let rows = candidates.map { UsagesModel.Row(occurrence: $0, line: previews[$0] ?? .empty) }
+        let request = SymbolPopupRequest(
+            mode: .declarations, title: "Choose Declaration of \(candidates[0].name)", rows: rows, anchor: anchor)
+        guard case .open(let target) = await popup(request, window) else { return nil }
+        return target
+    }
+
+    /// ⌘B на определении: использования в попапе у `anchor`; кнопка попапа переносит их в панель Usages.
+    private func popupUsages(
+        of definition: SymbolOccurrence, in path: RepoPath, text: String, anchor: NSPoint?, window: NSWindow?,
+        generation current: Int
+    ) async -> Outcome {
+        let found = await findUsages(of: definition, in: path, text: text)
+        guard current == generation else { return .cancelled }
+        guard !found.isEmpty else {
+            _ = notFound("No usages of ‘\(definition.name)’ found")
+            return .usagesShown(0)
+        }
+        let previews = await previewLines(for: found, current: path, text: text)
+        guard current == generation else { return .cancelled }
+        let rows = found.map { UsagesModel.Row(occurrence: $0, line: previews[$0] ?? .empty) }
+        let request = SymbolPopupRequest(
+            mode: .usages, title: SymbolPopupRequest.usagesTitle(of: definition), rows: rows, anchor: anchor)
+        switch await popup(request, window) {
+        case .open(let target):
+            open(target)
+        case .showInPanel:
+            usagesGeneration += 1
+            usages.show(definition: definition, usages: found, previews: previews)
+            showUsagesPanel()
+        case .cancelled:
+            break
+        }
+        return .usagesShown(found.count)
+    }
+
+    private func findUsages(of definition: SymbolOccurrence, in path: RepoPath, text: String) async -> [SymbolOccurrence] {
+        let local = definition.isLocal || definition.kind == .variable
+        let fileText: String? =
+            definition.path == path ? text : (local ? await sourceText(definition.path) : nil)
+        return await index.usages(of: definition, fileText: fileText)
+    }
+
+    /// Строки кода вхождений (первые `previewLimit`) с положением имени и подсветкой. Строки одного
+    /// файла подсвечиваются одним вызовом: склеенные через перевод строки.
+    func previewLines(
+        for items: [SymbolOccurrence], current path: RepoPath, text: String
+    ) async -> [SymbolOccurrence: SymbolPreviewLine] {
+        var texts: [RepoPath: String] = [path: text]
+        var result: [SymbolOccurrence: SymbolPreviewLine] = [:]
+        var order: [RepoPath] = []
+        for occurrence in items.prefix(Self.previewLimit) {
+            if texts[occurrence.path] == nil {
+                texts[occurrence.path] = await sourceText(occurrence.path) ?? ""
+            }
+            if let line = SymbolLinePreview.preview(of: occurrence, in: texts[occurrence.path] ?? "") {
+                if !order.contains(occurrence.path) { order.append(occurrence.path) }
+                result[occurrence] = line
+            }
+        }
+        guard let highlighter else { return result }
+        for file in order {
+            let keys = result.keys.filter { $0.path == file }.sorted { ($0.line, $0.column) < ($1.line, $1.column) }
+            let lines = keys.map { result[$0]?.text ?? "" }
+            let joined = lines.joined(separator: "\n")
+            let spans = await Task.detached(priority: .userInitiated) { await highlighter.highlightFragment(joined, path: file) }
+                .value
+            for (key, spans) in zip(keys, SymbolPreviewHighlight.split(spans, lines: lines)) {
+                result[key]?.spans = spans
+            }
+        }
+        return result
     }
 
     private func presentUsages(
@@ -129,21 +226,9 @@ public final class SymbolNavigation {
             if mine == usagesGeneration { usages.clear() }
             return .cancelled
         }
-        let local = definition.isLocal || definition.kind == .variable
-        let fileText: String? =
-            definition.path == path ? text : (local ? await sourceText(definition.path) : nil)
-        let found = await index.usages(of: definition, fileText: fileText)
+        let found = await findUsages(of: definition, in: path, text: text)
         guard current == generation else { return abandon() }
-        var texts: [RepoPath: String] = [path: text]
-        var previews: [SymbolOccurrence: String] = [:]
-        for occurrence in found.prefix(Self.previewLimit) {
-            if texts[occurrence.path] == nil {
-                texts[occurrence.path] = await sourceText(occurrence.path) ?? ""
-            }
-            if let line = SymbolLinePreview.line(occurrence.line, in: texts[occurrence.path] ?? "") {
-                previews[occurrence] = line
-            }
-        }
+        let previews = await previewLines(for: found, current: path, text: text)
         guard current == generation else { return abandon() }
         usages.show(definition: definition, usages: found, previews: previews)
         return .usagesShown(found.count)

@@ -182,6 +182,7 @@ final class EditorPane: NSView, NSTextViewDelegate, EditorTabContent {
         switch document.content {
         case .text(let text, _, let readOnly):
             removePlaceholder()
+            (textView as? EditorTextView)?.clearCommandHover()
             textView.string = text
             textView.isEditable = !readOnly
             // Действия отмены относятся к прежнему тексту.
@@ -267,6 +268,8 @@ final class EditorPane: NSView, NSTextViewDelegate, EditorTabContent {
 
     private func applyHighlight(_ spans: [SyntaxSpan]) {
         guard let storage = textView.textStorage else { return }
+        // Подчёркивание ⌘ запомнило прежние цвета: после перекраски они устарели.
+        (textView as? EditorTextView)?.clearCommandHover()
         let length = storage.length
         storage.beginEditing()
         storage.addAttribute(.foregroundColor, value: NSColor.theme(.syntaxPlain), range: NSRange(location: 0, length: length))
@@ -494,10 +497,177 @@ final class EditorTextView: NSTextView {
         return units[units.index(units.startIndex, offsetBy: offset)] != 0x0A
     }
 
+    /// ⌘-наведение: диапазон слова (UTF-16) под указателем для подчёркивания, если по нему есть
+    /// навигация (получает смещение символа под указателем); `nil` — не подчёркивать.
+    var commandHover: ((Int) async -> Range<Int>?)?
+
+    /// Подчёркнутое слово и прежний цвет его участков (вернуть при снятии).
+    private struct HoverMark {
+        var range: NSRange
+        var colors: [(NSRange, Any?)]
+    }
+
+    private var hoverMark: HoverMark?
+    /// Слово, для которого идёт запрос или показано подчёркивание.
+    private var hoverCandidate: Range<Int>?
+    private var hoverTask: Task<Void, Never>?
+    private var hoverTrackingArea: NSTrackingArea?
+    /// Отпускание ⌘ видно и когда текст не первый респондер (`flagsChanged` приходит только ему).
+    private var hoverFlagsMonitor: Any?
+    private var resignKeyObserver: NSObjectProtocol?
+
+    /// Подчёркнутый диапазон (для тестов и курсора).
+    var commandHoverRange: NSRange? { hoverMark?.range }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        guard hoverTrackingArea == nil else { return }
+        // mouseMoved приходит и когда текст не первый респондер (фокус в другой панели).
+        let area = NSTrackingArea(
+            rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+            owner: self, userInfo: nil)
+        addTrackingArea(area)
+        hoverTrackingArea = area
+    }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        clearCommandHover()
+        if let resignKeyObserver { NotificationCenter.default.removeObserver(resignKeyObserver) }
+        resignKeyObserver = nil
+        guard let newWindow else { return }
+        resignKeyObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didResignKeyNotification, object: newWindow, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.clearCommandHover() }
+        }
+    }
+
+    override func flagsChanged(with event: NSEvent) {
+        super.flagsChanged(with: event)
+        updateCommandHover(flags: event.modifierFlags, locationInWindow: window?.mouseLocationOutsideOfEventStream)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        clearCommandHover()
+    }
+
+    override func keyDown(with event: NSEvent) {
+        clearCommandHover()
+        super.keyDown(with: event)
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        clearCommandHover()
+        super.scrollWheel(with: event)
+    }
+
+    override func shouldChangeText(in affectedCharRange: NSRange, replacementString: String?) -> Bool {
+        clearCommandHover()
+        return super.shouldChangeText(in: affectedCharRange, replacementString: replacementString)
+    }
+
+    override func cursorUpdate(with event: NSEvent) {
+        if hoverMark != nil { NSCursor.pointingHand.set() } else { super.cursorUpdate(with: event) }
+    }
+
+    /// Пересчитать подчёркивание для указателя в `locationInWindow` при модификаторах `flags`.
+    func updateCommandHover(flags: NSEvent.ModifierFlags, locationInWindow: NSPoint?) {
+        guard flags.intersection(.deviceIndependentFlagsMask) == .command, let commandHover,
+            let location = locationInWindow, let window, !isCovered(at: location),
+            visibleRect.contains(convert(location, from: nil))
+        else {
+            clearCommandHover()
+            return
+        }
+        let offset = characterIndex(for: window.convertPoint(toScreen: location))
+        guard offset != NSNotFound, Self.hitsCharacter(at: offset, in: string),
+            let word = SymbolAtPosition.wordRange(in: string, utf16Offset: offset)
+        else {
+            clearCommandHover()
+            return
+        }
+        if hoverCandidate == word {
+            if hoverMark != nil { NSCursor.pointingHand.set() }
+            return
+        }
+        clearCommandHover()
+        hoverCandidate = word
+        installFlagsMonitor()
+        let text = string
+        hoverTask = Task { [weak self] in
+            let found = await commandHover(word.lowerBound)
+            guard let self, !Task.isCancelled, self.hoverCandidate == word, let found, self.string == text,
+                NSEvent.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command
+            else { return }
+            self.showCommandHover(NSRange(location: found.lowerBound, length: found.count))
+        }
+    }
+
+    /// Подчеркнуть `range` цветом ссылки и показать курсор-палец.
+    func showCommandHover(_ range: NSRange) {
+        guard let storage = textStorage, NSMaxRange(range) <= storage.length, range.length > 0 else { return }
+        if let hoverMark { restore(hoverMark) }
+        var colors: [(NSRange, Any?)] = []
+        storage.enumerateAttribute(.foregroundColor, in: range) { value, part, _ in colors.append((part, value)) }
+        storage.beginEditing()
+        storage.addAttributes(
+            [
+                .underlineStyle: NSUnderlineStyle.single.rawValue,
+                .underlineColor: NSColor.theme(.accentForeground),
+                .foregroundColor: NSColor.theme(.accentForeground),
+            ], range: range)
+        storage.endEditing()
+        hoverMark = HoverMark(range: range, colors: colors)
+        NSCursor.pointingHand.set()
+    }
+
+    /// Снять подчёркивание и запрос; курсор — снова I-образный.
+    func clearCommandHover() {
+        hoverTask?.cancel()
+        hoverTask = nil
+        hoverCandidate = nil
+        if let hoverFlagsMonitor { NSEvent.removeMonitor(hoverFlagsMonitor) }
+        hoverFlagsMonitor = nil
+        guard let mark = hoverMark else { return }
+        hoverMark = nil
+        restore(mark)
+        NSCursor.iBeam.set()
+    }
+
+    private func installFlagsMonitor() {
+        guard hoverFlagsMonitor == nil else { return }
+        hoverFlagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
+            if event.modifierFlags.intersection(.deviceIndependentFlagsMask) != .command { self?.clearCommandHover() }
+            return event
+        }
+    }
+
+    private func restore(_ mark: HoverMark) {
+        guard let storage = textStorage, NSMaxRange(mark.range) <= storage.length else { return }
+        storage.beginEditing()
+        storage.removeAttribute(.underlineStyle, range: mark.range)
+        storage.removeAttribute(.underlineColor, range: mark.range)
+        for (part, color) in mark.colors {
+            if let color { storage.addAttribute(.foregroundColor, value: color, range: part) } else {
+                storage.removeAttribute(.foregroundColor, range: part)
+            }
+        }
+        storage.endEditing()
+    }
+
     override func mouseDown(with event: NSEvent) {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        let hovered = hoverMark?.range
+        clearCommandHover()
         if flags == .command, let commandClick, !isCovered(at: event.locationInWindow) {
             let point = convert(event.locationInWindow, from: nil)
+            // Щелчок по подчёркнутому слову — то же слово (правая половина последней буквы даёт индекс за ним).
+            if let hovered, let window {
+                let under = characterIndex(for: window.convertPoint(toScreen: event.locationInWindow))
+                if NSLocationInRange(under, hovered), commandClick(hovered.location) { return }
+            }
             let offset = characterIndexForInsertion(at: point)
             if Self.hitsCharacter(at: offset, in: string), commandClick(offset) { return }
         }
@@ -505,8 +675,14 @@ final class EditorTextView: NSTextView {
     }
 
     override func mouseMoved(with event: NSEvent) {
-        if isCovered(at: event.locationInWindow) { return }
+        if isCovered(at: event.locationInWindow) {
+            clearCommandHover()
+            return
+        }
         super.mouseMoved(with: event)
+        updateCommandHover(flags: event.modifierFlags, locationInWindow: event.locationInWindow)
+        // NSTextView ставит I-курсор в mouseMoved; над подчёркнутым словом — палец.
+        if hoverMark != nil { NSCursor.pointingHand.set() }
     }
 
     /// Верхний вид окна в точке — не этот текст и не его потомок.

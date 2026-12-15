@@ -34,6 +34,21 @@ public actor TreeSitterHighlighter: SyntaxHighlighting {
         self.maxLength = maxLength
     }
 
+    /// Фрагмент PHP без открывающего тега грамматика считает HTML-текстом: тег дописывается
+    /// спереди, раскраска сдвигается обратно.
+    public func highlightFragment(_ text: String, path: RepoPath) async -> [SyntaxSpan] {
+        guard SyntaxLanguage(path: path, text: text) == .php, !text.hasPrefix("<?") else {
+            return await highlight(text, path: path)
+        }
+        let prefix = "<?php "
+        let shift = prefix.utf16.count
+        return await highlight(prefix + text, path: path).compactMap { span in
+            guard span.range.upperBound > shift else { return nil }
+            let lower = max(span.range.lowerBound, shift) - shift
+            return SyntaxSpan(range: lower ..< span.range.upperBound - shift, kind: span.kind)
+        }
+    }
+
     public func highlight(_ text: String, path: RepoPath) async -> [SyntaxSpan] {
         guard let language = SyntaxLanguage(path: path, text: text), let engine = engine(for: language) else { return [] }
         let units = Array(text.utf16)

@@ -172,3 +172,17 @@ extension String: NSStringLike {
         return before + column
     }
 }
+
+struct SymbolWordRangeTests {
+    @Test func wordRangeRequiresPointerInsideWord() {
+        let text = "a = fooBar_1(x);"
+        #expect(SymbolAtPosition.wordRange(in: text, utf16Offset: 4) == 4 ..< 12)
+        #expect(SymbolAtPosition.wordRange(in: text, utf16Offset: 11) == 4 ..< 12)
+        // Сразу после слова, на пробеле, за концом текста — нет.
+        #expect(SymbolAtPosition.wordRange(in: text, utf16Offset: 12) == nil)
+        #expect(SymbolAtPosition.wordRange(in: text, utf16Offset: 1) == nil)
+        #expect(SymbolAtPosition.wordRange(in: text, utf16Offset: 99) == nil)
+        #expect(SymbolAtPosition.wordRange(in: "x 42", utf16Offset: 3) == nil)
+        #expect(SymbolAtPosition.wordRange(in: "é name", utf16Offset: 3) == 2 ..< 6)
+    }
+}
