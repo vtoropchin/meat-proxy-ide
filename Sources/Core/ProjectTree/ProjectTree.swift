@@ -49,6 +49,7 @@ public final class ProjectTreeNode {
 }
 
 /// Результат `ProjectTree.reveal`: что выбрать и какие каталоги раскрыть (корень первым).
+@MainActor
 public struct ProjectTreeReveal {
     /// Выбираемый узел: сам путь либо его ближайший существующий предок.
     public let node: ProjectTreeNode
