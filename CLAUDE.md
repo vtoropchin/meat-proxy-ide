@@ -24,11 +24,12 @@
 | `Hosting` | `Sources/Hosting` | адаптер хостингов: токены gh/glab и Keychain, HTTP API GitHub/GitLab | `Core`, Foundation, Security, CryptoKit |
 | `FileSystem` | `Sources/FileSystem` | адаптер FSEvents и чтения файлов, реализует порты `Core` | `Core`, Foundation, CoreServices |
 | `Syntax` | `Sources/Syntax` | адаптер подсветки tree-sitter, реализует порт `Core` `SyntaxHighlighting` | `Core`, Foundation, SwiftTreeSitter и грамматики tree-sitter |
+| `SymbolStore` | `Sources/SymbolStore` | адаптер хранилища индекса символов (системный SQLite3), реализует порты `Core` `SymbolIndexStoring`/`SymbolIndexStoreOpening` | `Core`, Foundation, CryptoKit, SQLite3 |
 | `UI` | `Sources/UI` | окна, вью AppKit/SwiftUI, терминал | `Core`, AppKit, SwiftUI, SwiftTerm |
 | `MeatProxyIDE` | `Sources/MeatProxyIDE` | Main: composition root, точка входа | всё |
 
 Тесты: `Tests/CoreTests`, `Tests/GitTests`, `Tests/HostingTests`, `Tests/UITests`, `Tests/FileSystemTests`,
-`Tests/SyntaxTests`. Info.plist бандла — `Support/Info.plist`
+`Tests/SyntaxTests`, `Tests/SymbolStoreTests`. Info.plist бандла — `Support/Info.plist`
 (единственный источник имени и версии).
 Иконка: исходник `Support/AppIcon.svg`, сборка `make icon` (`scripts/make-icon.sh`, AppKit + iconutil) → `Support/AppIcon.icns` (коммитится).
 
@@ -38,7 +39,7 @@
 
 ## Dependency Rule
 
-Зависимости только внутрь: `MeatProxyIDE → UI, Git, Hosting, FileSystem, Syntax → Core`.
+Зависимости только внутрь: `MeatProxyIDE → UI, Git, Hosting, FileSystem, Syntax, SymbolStore → Core`.
 
 - `Core` не импортирует AppKit, SwiftUI, Cocoa, Combine, `Git`, `UI`.
 - `Git` не импортирует AppKit/SwiftUI и `UI`.
@@ -46,7 +47,9 @@
 - `FileSystem` не импортирует AppKit/SwiftUI, `UI` и `Git`.
 - `Syntax` не импортирует AppKit/SwiftUI и другие адаптеры; tree-sitter не выходит за его пределы
   (`Core` и `UI` не импортируют `Syntax` и модули tree-sitter).
-- `UI` не импортирует `Git`, `Hosting`, `FileSystem` и `Syntax`: адаптеры передаются в UI через порты `Core` из Main.
+- `SymbolStore` не импортирует AppKit/SwiftUI и другие адаптеры; SQLite3 не выходит за его пределы
+  (`Core`, `UI`, `Syntax` не импортируют `SymbolStore` и `SQLite3`).
+- `UI` не импортирует `Git`, `Hosting`, `FileSystem`, `Syntax` и `SymbolStore`: адаптеры передаются в UI через порты `Core` из Main.
 - Время, процессы, файловая система, сеть — через порты `Core`, реализации во внешних модулях.
 
 Граф целей в `Package.swift` запрещает лишние зависимости компилятором (Makefile передаёт
@@ -68,7 +71,7 @@ make run        # открыть установленное приложение
 make clean      # удалить .build и build
 ```
 
-Отдельный модуль: `swift build --target Core` (`Git`, `UI`, `Syntax`). Проверку импортов делает только полная
+Отдельный модуль: `swift build --target Core` (`Git`, `UI`, `Syntax`, `SymbolStore`). Проверку импортов делает только полная
 сборка (`make build`/`make test`), сборка одной цели её не выполняет.
 
 ## Тесты в GitHub Actions
@@ -468,6 +471,21 @@ FileSystem — `SourceFileStatting`) и UI; Core не знает SQLite, tree-si
   `[SymbolMatch]` (точное > префикс > подстрока > подпоследовательность, `matchedOffsets` для подсветки);
   `[SymbolOccurrence].groupedByPath()` для панели Usages. Несколько кандидатов — выбор пользователем в попапе.
 - Тесты — `Tests/CoreTests/SymbolIndex` (фейки файлов, извлекателя и хранилища в `SymbolIndexFakes.swift`).
+- Адаптер Syntax — `TreeSitterSymbolExtractor` (актор; PHP, TS, TSX, JS, Go, Rust, Python, Swift). Запросы свои,
+  не upstream `tags.scm`: `scripts/syntax-queries/symbols/<язык>.scm` → `scripts/generate-symbol-queries.sh` →
+  `Sources/Syntax/SymbolQueries.swift` (после правки `.scm` перегенерировать). Захваты: `@def.<вид>`/`@ref.<вид>` — узел
+  имени (вид — `SymbolKind.rawValue`), `@local.def`/`@local.ref` — переменные в функции (область — `scopeTypes` языка,
+  первое определение в области — definition, остальные — reference, `scopeLines` — строки функции). На одно имя
+  остаётся одно вхождение: определение, затем первый паттерн в файле (специфичные — выше общих). Контейнер — ближайший
+  `containerTypes` предок. Вызов `Имя(…)` с заглавной буквы в Swift/Python — `class`. Константа без вызова
+  (`^[A-Z][A-Z0-9_]*$`) — `reference` вида `constant`. Файл > 1 МБ или строка > 10 000 — пусто.
+- Адаптер SymbolStore — `SymbolStoreOpener(directory:)` (`userCache(bundleIdentifier:)` →
+  `~/Library/Caches/<bundle id>/SymbolIndex`, файл `<sha256 корня>.sqlite`) и `SQLiteSymbolStore`: WAL, кэш 2 МБ,
+  два соединения (запись и чтение на своих очередях — чтение идёт во время индексации), схема в `user_version`
+  (другая версия — таблицы пересоздаются в транзакции, повторное открытие во время закрытия допустимо), таблицы
+  `files(path, mtime, size)` и `symbols(name, kind, role, file, line, col, len, container, scope_start, scope_end)`,
+  индексы по `name` и `file`. `searchDefinitions` — `LIKE` по подпоследовательности (регистр — только ASCII),
+  порядок точное → префикс → прочее, короче раньше.
 
 ## Архитектура
 
