@@ -73,7 +73,7 @@ struct CommitDetailsView: View {
                 List(files, selection: Binding(
                     get: { model.selectedFile },
                     set: { path in
-                        model.selectedFile = path
+                        model.selectFile(path)
                         if let path { onOpenFile(details.commit.id, path) }
                     }
                 )) { file in

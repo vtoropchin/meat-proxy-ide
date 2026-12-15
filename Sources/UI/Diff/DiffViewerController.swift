@@ -47,7 +47,7 @@ public final class DiffViewerController {
         let sameSource = self.source == source
         self.source = source
         if !sameSource {
-            view.showMessage("Loading…", path: source.path)
+            view.showMessage("Loading…", path: source.path, isLoading: true)
         }
         load(source, selection: selection)
     }

@@ -68,7 +68,7 @@ public final class GitLogModel {
     public private(set) var details: CommitDetails?
     /// Выбранный файл коммита (его дифф открыт в центральной области); сбрасывается сменой коммита.
     /// Меняется списком файлов и переходом F7 / ⇧F7 на границе диффа.
-    public var selectedFile: RepoPath?
+    public private(set) var selectedFile: RepoPath?
     /// Ошибка последнего действия; сбрасывается следующим действием.
     public private(set) var actionError: GitError?
     public private(set) var isPerformingAction = false
@@ -234,6 +234,11 @@ public final class GitLogModel {
             case .failure(let error): self.details?.filesError = error
             }
         }
+    }
+
+    /// Отметить выбранный файл выбранного коммита (список файлов, переход F7 / ⇧F7).
+    public func selectFile(_ path: RepoPath?) {
+        selectedFile = path
     }
 
     /// Сосед файла `path` в списке файлов коммита `commit` в порядке показа; `nil` — края списка,

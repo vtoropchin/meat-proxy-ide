@@ -238,7 +238,7 @@ private func item(
         #expect(model.neighborFile(of: "new.swift", direction: .backward)?.path == "a.swift")
         #expect(model.neighborFile(of: "a.swift", direction: .backward) == nil)
         #expect(model.neighborFile(of: "added.swift", direction: .forward) == nil)
-        model.openedFile = "a.swift"
+        model.openFile("a.swift")
         await model.select(7)
         #expect(model.openedFile == "a.swift")
         await model.select(8)

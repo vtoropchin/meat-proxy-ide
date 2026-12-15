@@ -198,7 +198,7 @@ private struct LogGit: GitClient {
         #expect(model.neighborFile(of: "x/a.swift", in: ObjectID("b"), direction: .backward) == nil)
         #expect(model.neighborFile(of: "c.txt", in: ObjectID("b"), direction: .forward) == nil)
         #expect(model.neighborFile(of: "b.txt", in: ObjectID("other"), direction: .forward) == nil)
-        model.selectedFile = "b.txt"
+        model.selectFile("b.txt")
         model.select(ObjectID("b"))
         #expect(model.selectedFile == "b.txt")
         model.select(ObjectID("m"))

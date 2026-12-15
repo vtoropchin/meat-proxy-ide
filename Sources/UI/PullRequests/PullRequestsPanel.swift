@@ -81,15 +81,15 @@ final class PullRequestsPanelView: NSView {
         fatalError("init(coder:) is not supported")
     }
 
-    /// Открыть панель и выбрать PR/MR.
     /// Дифф файла PR/MR в окне; файл подсвечивается в списке (переход F7 / ⇧F7 идёт от него).
     func showDiff(of file: PullRequestListModel.ChangedFile) {
         guard let source = model.diffSource(for: file) else { return }
-        model.openedFile = file.path
+        model.openFile(file.path)
         diffWindow.show(source, number: model.selectedNumber)
         diffWindow.viewer.view.refreshFileNavigation()
     }
 
+    /// Открыть панель и выбрать PR/MR.
     func show(_ pullRequest: PullRequest) {
         context.layout.showPanel(.pullRequests)
         Task { await model.show(pullRequest) }

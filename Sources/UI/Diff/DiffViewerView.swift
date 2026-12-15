@@ -62,6 +62,9 @@ public final class DiffViewerView: NSView, NSMenuItemValidation {
         didSet { updateNavigationState() }
     }
 
+    /// Показано «Loading…»: документ ещё придёт, шаги F7 / ⇧F7 ждут его.
+    private var isLoading = false
+
     /// Направление, в котором переход к соседнему файлу взведён предыдущим нажатием.
     private var armed: DiffStepDirection?
     /// Подсказка или сообщение о крае вместо счётчика в заголовке.
@@ -136,6 +139,7 @@ public final class DiffViewerView: NSView, NSMenuItemValidation {
     /// Показать документ. `selectionEnabled` — источник допускает выбор для коммита
     /// (`DiffSource.allowsSelection`); `selection` — начальный выбор (по умолчанию — все изменения).
     public func show(_ document: DiffDocument, selectionEnabled: Bool, selection: DiffSelection? = nil) {
+        isLoading = false
         let keepPosition = self.document?.path == document.path
         let topRow = keepPosition ? topVisibleRow(in: layoutMode) : 0
         self.document = document
@@ -181,7 +185,8 @@ public final class DiffViewerView: NSView, NSMenuItemValidation {
     }
 
     /// Показать сообщение вместо диффа (загрузка, ошибка, нет изменений).
-    public func showMessage(_ text: String, path: RepoPath? = nil) {
+    public func showMessage(_ text: String, path: RepoPath? = nil, isLoading: Bool = false) {
+        self.isLoading = isLoading
         document = nil
         syntax = .none
         isSelectionEnabled = false
@@ -217,6 +222,8 @@ public final class DiffViewerView: NSView, NSMenuItemValidation {
     }
 
     private func step(_ direction: DiffStepDirection) -> Bool {
+        // Соседний файл ещё грузится: пропускать его нажатием нельзя.
+        if isLoading { return true }
         pendingEntry = nil
         let outcome = DiffFileStepping.step(
             direction, current: currentChange,
@@ -244,7 +251,7 @@ public final class DiffViewerView: NSView, NSMenuItemValidation {
         case .atEdge(let direction):
             NSSound.beep()
             armed = nil
-            statusMessage = DiffFileStepping.edgeMessage(for: direction)
+            statusMessage = fileNavigation == nil ? nil : DiffFileStepping.edgeMessage(for: direction)
             updateNavigationState()
             return false
         }

@@ -180,11 +180,20 @@ import Testing
         #expect(previous.isEnabled && next.isEnabled)
     }
 
-    @Test func viewerWithoutNavigationKeepsOldBehavior() throws {
+    @Test func viewerWithoutNavigationOnlyBeeps() throws {
         let (_, viewer, _) = makeViewer()
         viewer.fileNavigation = nil
         viewer.go(toChange: 1)
         #expect(!viewer.goToNextChange())
-        #expect(texts(in: viewer).contains("Last change in the last file"))
+        #expect(!texts(in: viewer).contains("Last change in the last file"))
+    }
+
+    @Test func stepsWaitWhileTheNeighborIsLoading() throws {
+        let (_, viewer, files) = makeViewer()
+        viewer.go(toChange: 1)
+        try press(viewer)
+        viewer.showMessage("Loading…", path: "b.bin", isLoading: true)
+        try press(viewer)
+        #expect(files.opened.isEmpty)
     }
 }

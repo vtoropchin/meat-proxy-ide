@@ -337,7 +337,7 @@ public final class GitLogViewController: NSObject {
             open: { [weak self] direction in
                 guard let self, let next = self.model.neighborFile(of: path, in: commit, direction: direction)
                 else { return }
-                self.model.selectedFile = next
+                self.model.selectFile(next)
                 self.openDiff(commit: commit, path: next)
             })
     }

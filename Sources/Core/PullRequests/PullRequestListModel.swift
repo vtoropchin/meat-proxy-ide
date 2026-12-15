@@ -69,7 +69,7 @@ public final class PullRequestListModel {
     public private(set) var selectedCI: CIStatus?
     public private(set) var files: FilesState?
     /// Файл, дифф которого открыт (подсвечен в списке файлов); сбрасывается выбором другого PR/MR.
-    public var openedFile: RepoPath?
+    public private(set) var openedFile: RepoPath?
     /// Коммиты, между которыми показывается дифф выбранного PR/MR.
     public private(set) var diffRange: (base: ObjectID, head: ObjectID)?
 
@@ -237,6 +237,11 @@ public final class PullRequestListModel {
         case .failure(let message):
             files = .failed(message.text)
         }
+    }
+
+    /// Отметить файл, дифф которого открыт.
+    public func openFile(_ path: RepoPath?) {
+        openedFile = path
     }
 
     /// Сосед файла `path` в списке файлов выбранного PR/MR в порядке показа; `nil` — край списка,
