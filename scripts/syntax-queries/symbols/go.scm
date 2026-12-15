@@ -1,0 +1,16 @@
+(package_clause (package_identifier) @def.namespace)
+(function_declaration name: (identifier) @def.function)
+(method_declaration name: (field_identifier) @def.method)
+(type_spec name: (type_identifier) @def.interface type: (interface_type))
+(type_spec name: (type_identifier) @def.class type: (struct_type))
+(type_spec name: (type_identifier) @def.type)
+(field_declaration name: (field_identifier) @def.property)
+(method_elem name: (field_identifier) @def.method)
+(source_file (const_declaration (const_spec name: (identifier) @def.constant)))
+(source_file (var_declaration (var_spec name: (identifier) @def.constant)))
+
+(call_expression function: (identifier) @ref.function)
+(call_expression function: (selector_expression field: (field_identifier) @ref.method))
+(selector_expression field: (field_identifier) @ref.property)
+(type_identifier) @ref.type
+((identifier) @ref.constant (#match? @ref.constant "^[A-Z][A-Z0-9_]*$"))
