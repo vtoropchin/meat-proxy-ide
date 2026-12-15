@@ -21,10 +21,12 @@ jobs:
           H="$(dirname "$(xcrun --find swift)")/../libexec/swift/pm/swiftpm-testing-helper"
           B="$PWD/.build/debug/UITests.xctest/Contents/MacOS/UITests"
           ls -la "$H" "$B"
+          P="$(xcode-select -p)/Platforms/MacOSX.platform/Developer"
           lldb --batch \
-            -o "settings set target.process.stop-on-exec false" \
+            -o "settings set target.env-vars DYLD_FRAMEWORK_PATH=$P/Library/Frameworks DYLD_LIBRARY_PATH=$P/usr/lib" \
+            -o "breakpoint set -r '^(close|__close_nocancel|guarded_close_np)\$' -c '\$x0 == 1 || \$x0 == 2'" \
+            -o "breakpoint set -r '^(dup2|dup3)\$' -c '\$x1 == 1 || \$x1 == 2'" \
             -o "breakpoint set -n exit" -o "breakpoint set -n _exit" -o "breakpoint set -n abort" \
-            -o "breakpoint set -S terminate:" -o "breakpoint set -n NSApplicationMain" \
             -o "process handle SIGPIPE -n false -p true -s false" \
             -o run -o "thread backtrace all" -o "process kill" \
             -- "$H" --test-bundle-path "$B" --testing-library swift-testing > ui-lldb.log 2>&1
