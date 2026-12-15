@@ -118,10 +118,10 @@ enum ButtonTooltipAudit {
     @Test func diffViewerButtonsHaveTooltipsAndLabels() throws {
         let (_, viewer, _) = try makeViewer()
         let buttons = ButtonTooltipAudit.textlessButtons(in: viewer)
-        #expect(buttons.map(\.toolTip) == ["Previous Difference (⇧F7)", "Next Difference (F7)"])
-        #expect(buttons.map { $0.accessibilityLabel() } == ["Previous Difference", "Next Difference"])
+        #expect(buttons.map(\.toolTip) == ["Previous Difference (⇧F7)", "Next Difference (F7)", "Jump to Source (F4)"])
+        #expect(buttons.map { $0.accessibilityLabel() } == ["Previous Difference", "Next Difference", "Jump to Source"])
         #expect(ButtonTooltipAudit.violations(in: viewer).isEmpty)
-        #expect(ButtonTooltipAudit.iconButtons(in: viewer).count == 2)
+        #expect(ButtonTooltipAudit.iconButtons(in: viewer).count == 3)
         #expect(ButtonTooltipAudit.hoverViolations(in: viewer).isEmpty)
     }
 
