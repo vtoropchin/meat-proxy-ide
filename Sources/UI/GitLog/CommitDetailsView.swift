@@ -98,7 +98,9 @@ struct CommitDetailsView: View {
                 if let path = model.selectFileRow(row) { onOpenFile(details.commit.id, path) }
             }
         )) { row in
-            rowView(row, isTree: isTree).tag(row.id)
+            rowView(row, isTree: isTree)
+                .hoverListRow(isSelected: model.selectedFileRow == row.id)
+                .tag(row.id)
         }
         .contextMenu(forSelectionType: CommitFileRow.ID.self) { _ in
             EmptyView()
@@ -165,10 +167,8 @@ struct FileListModeBar: View {
                 Image(systemName: Self.symbol(for: mode))
                     .font(.system(size: 11))
                     .foregroundStyle(Color.theme(.textSecondary))
-                    .frame(width: 22, height: 18)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.icon(.fitting(horizontal: 4, vertical: 3)))
             .help(Self.title(for: mode))
             .accessibilityLabel(Self.title(for: mode))
         }
@@ -195,9 +195,8 @@ struct DirectoryRow: View {
                     .foregroundStyle(Color.theme(.textSecondary))
                     .frame(width: Self.chevronWidth)
                     .frame(maxHeight: .infinity)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.icon(.fitting(horizontal: 0, vertical: 0)))
             .accessibilityLabel(isExpanded ? "Collapse \(title)" : "Expand \(title)")
             Image(systemName: "folder")
                 .font(.system(size: 11))

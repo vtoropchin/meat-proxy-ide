@@ -9,43 +9,43 @@ import Testing
     // MARK: Состояние → заливка (чистая логика)
 
     @Test func idleAndDisabledHaveNoFill() {
-        #expect(IconButtonState.idle.fillOpacity == 0)
-        #expect(IconButtonState.disabled.fillOpacity == 0)
+        #expect(HoverState.idle.fillOpacity == 0)
+        #expect(HoverState.disabled.fillOpacity == 0)
     }
 
     @Test func hoverFillIsVisibleAndPressedIsStronger() {
-        #expect(IconButtonState.hover.fillOpacity > 0)
-        #expect((0.08...0.10).contains(IconButtonState.hover.fillOpacity))
-        #expect(IconButtonState.pressed.fillOpacity > IconButtonState.hover.fillOpacity)
-        #expect((0.16...0.20).contains(IconButtonState.pressed.fillOpacity))
+        #expect(HoverState.hover.fillOpacity > 0)
+        #expect((0.08...0.10).contains(HoverState.hover.fillOpacity))
+        #expect(HoverState.pressed.fillOpacity > HoverState.hover.fillOpacity)
+        #expect((0.16...0.20).contains(HoverState.pressed.fillOpacity))
     }
 
     @Test func resolveFollowsPointerAndPress() {
-        #expect(IconButtonState.resolve(isEnabled: true, isHovering: false, isPressed: false) == .idle)
-        #expect(IconButtonState.resolve(isEnabled: true, isHovering: true, isPressed: false) == .hover)
-        #expect(IconButtonState.resolve(isEnabled: true, isHovering: true, isPressed: true) == .pressed)
-        #expect(IconButtonState.resolve(isEnabled: true, isHovering: false, isPressed: true) == .pressed)
+        #expect(HoverState.resolve(isEnabled: true, isHovering: false, isPressed: false) == .idle)
+        #expect(HoverState.resolve(isEnabled: true, isHovering: true, isPressed: false) == .hover)
+        #expect(HoverState.resolve(isEnabled: true, isHovering: true, isPressed: true) == .pressed)
+        #expect(HoverState.resolve(isEnabled: true, isHovering: false, isPressed: true) == .pressed)
     }
 
     @Test(arguments: [false, true], [false, true])
     func disabledNeverHighlights(isHovering: Bool, isPressed: Bool) {
-        let state = IconButtonState.resolve(isEnabled: false, isHovering: isHovering, isPressed: isPressed)
+        let state = HoverState.resolve(isEnabled: false, isHovering: isHovering, isPressed: isPressed)
         #expect(state == .disabled)
         #expect(state.fillOpacity == 0)
     }
 
     @Test func onlyDisabledDimsContent() {
-        #expect(IconButtonState.disabled.contentOpacity == IconButtonMetrics.disabledContentOpacity)
-        #expect(IconButtonState.disabled.contentOpacity < 1)
-        for state in IconButtonState.allCases where state != .disabled {
+        #expect(HoverState.disabled.contentOpacity == IconButtonMetrics.disabledContentOpacity)
+        #expect(HoverState.disabled.contentOpacity < 1)
+        for state in HoverState.allCases where state != .disabled {
             #expect(state.contentOpacity == 1, "\(state)")
         }
-        let state = IconButtonState.resolve(isEnabled: false, isHovering: true, isPressed: true)
+        let state = HoverState.resolve(isEnabled: false, isHovering: true, isPressed: true)
         #expect(state.contentOpacity < 1)
     }
 
     @Test func fillColorFollowsOpacity() {
-        for state in IconButtonState.allCases {
+        for state in HoverState.allCases {
             let color = NSColor.iconButtonFill(state).usingColorSpace(.sRGB)
             #expect(abs((color?.alphaComponent ?? -1) - state.fillOpacity) < 0.001, "\(state)")
         }

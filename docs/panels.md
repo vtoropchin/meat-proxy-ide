@@ -159,14 +159,21 @@ registry.setEditorArea { context in NSHostingView(rootView: EditorAreaView(conte
   флажок через `addToolTip(_:owner:userData:)`, а не одну на всю вью. Защита —
   `ButtonTooltipAudit` в `Tests/UITests/ButtonTooltipTests.swift`: добавьте вью новой панели в
   такой тест.
-- Кнопка-значок (без видимого названия, нажимается) подсвечивает фон под курсором: SwiftUI —
-  `.buttonStyle(.icon)` (`IconButtonStyle`; `.icon(.fitting(horizontal:vertical:))` для кнопки со
-  своим размером), AppKit — `HoverIconButton` вместо `NSButton`. Оба берут состояния и заливку из
-  `IconButtonState` (`Sources/UI/Controls`): под курсором ~9%, при нажатии ~18% системного цвета
-  текста, недоступная кнопка не подсвечивается, курсор остаётся стрелкой, анимации нет. Стандартный
-  размер — квадрат 22 pt. Не касается флажков, `NSSegmentedControl` и кнопок с текстом. Защита —
-  `ButtonTooltipAudit.hoverViolations` (`Tests/UITests/ButtonTooltipTests.swift`): каждая
-  кнопка-значок собранной панели — `HoverIconButton`; SwiftUI-кнопки аудит не видит, их проверяют на ревью.
+- Всё кликабельное подсвечивается под курсором одним механизмом из `Sources/UI/Controls`, правило
+  состояний — `HoverState` (недоступный элемент не подсвечивается, выделение важнее нажатия и курсора);
+  свой SwiftUI `.onHover` вне `Controls` не писать (проверяет `HoverHighlightTests`). Анимации нет,
+  курсор остаётся стрелкой. Что брать:
+  - кнопка-значок: SwiftUI — `.buttonStyle(.icon)` (`IconButtonStyle`; `.icon(.fitting(horizontal:vertical:))`
+    для кнопки со своим размером, стандартный размер — квадрат 22 pt), AppKit — `HoverIconButton` вместо
+    `NSButton`; `ButtonTooltipAudit.hoverViolations` проверяет кнопки-значки AppKit, SwiftUI — на ревью;
+  - текстовая кнопка без рамки: `.buttonStyle(.hoverText)`; у тех и других скруглённый фон,
+    под курсором ~9%, при нажатии ~18% системного цвета текста;
+  - строка SwiftUI `List`: `.hoverListRow(isSelected:)` на содержимом строки (фон `hoverBackground`,
+    выделение рисует список);
+  - строка `LazyVStack` или вкладка: `HoverRow(isSelected:idle:selected:cornerRadius:)` — фон покоя,
+    `hoverBackground` под курсором, фон выделения; содержимое получает признак наведения.
+
+  Не касается ссылок `.link`, флажков, сегментов, стандартных кнопок с рамкой и строк AppKit-таблиц и деревьев.
 - В деревьях файлов ← / → без модификаторов при одной выделенной строке идут по `Core.TreeArrowNavigation`
   (→ раскрыть, затем первый ребёнок, на файле и раскрытом пустом каталоге — следующая видимая строка, как ↓, каталог, чьи дети ещё читаются, ждёт; ← свернуть, иначе родитель): `NSOutlineView` подключает
   `handleTreeArrow(_:)` в `keyDown`, SwiftUI `List` файлов коммита — `GitLogModel.handleFileTreeArrow`.
