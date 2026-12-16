@@ -207,6 +207,85 @@ private struct LogGit: GitClient {
         #expect(model.selectedFile == nil)
     }
 
+    /// Модель с коммитом `b`, меняющим файлы в порядке git: README.md, src/a.swift, src/z/b.swift, zz.txt.
+    private func makeFileListModel() async -> GitLogModel {
+        let (model, git) = await makeModel()
+        let paths: [RepoPath] = ["README.md", "src/a.swift", "src/z/b.swift", "zz.txt"]
+        await git.state.set(files: [
+            ObjectID("b"): paths.map { FileDiff(oldPath: $0, newPath: $0, change: .modified) }
+        ])
+        await model.reload()
+        model.select(ObjectID("b"))
+        await model.waitForDetails()
+        return model
+    }
+
+    @Test func treeRowsShowAllFilesWithDirectoriesExpanded() async {
+        let model = await makeFileListModel()
+        #expect(model.fileListMode.mode == .tree)
+        #expect(model.fileRows.map(\.id) == [
+            .directory("src"), .directory("src/z"), .file("src/z/b.swift"), .file("src/a.swift"),
+            .file("README.md"), .file("zz.txt"),
+        ])
+        model.toggleFileListMode()
+        #expect(model.fileRows.map(\.id) == [
+            .file("README.md"), .file("src/a.swift"), .file("src/z/b.swift"), .file("zz.txt"),
+        ])
+    }
+
+    @Test func neighborFilesFollowTheVisibleOrderOfTheMode() async {
+        let model = await makeFileListModel()
+        let commit = ObjectID("b")
+        #expect(model.neighborFile(of: "src/z/b.swift", in: commit, direction: .forward) == "src/a.swift")
+        #expect(model.neighborFile(of: "src/a.swift", in: commit, direction: .forward) == "README.md")
+        #expect(model.neighborFile(of: "README.md", in: commit, direction: .backward) == "src/a.swift")
+        model.setDirectory("src", expanded: false)
+        #expect(model.neighborFile(of: "README.md", in: commit, direction: .backward) == nil)
+        model.toggleFileListMode()
+        #expect(model.neighborFile(of: "src/z/b.swift", in: commit, direction: .forward) == "zz.txt")
+        #expect(model.neighborFile(of: "README.md", in: commit, direction: .forward) == "src/a.swift")
+    }
+
+    @Test func selectingDirectoryOpensNothingAndKeepsSelectedFile() async {
+        let model = await makeFileListModel()
+        #expect(model.selectFileRow(.file("src/a.swift")) == "src/a.swift")
+        #expect(model.selectFileRow(.directory("src/z")) == nil)
+        #expect(model.selectedFileRow == .directory("src/z"))
+        #expect(model.selectedFile == "src/a.swift")
+        model.selectFile("zz.txt")
+        #expect(model.selectedFileRow == .file("zz.txt"))
+    }
+
+    @Test func collapsingDirectoryWithSelectedFileSelectsTheDirectory() async {
+        let model = await makeFileListModel()
+        model.selectFile("src/z/b.swift")
+        model.toggleDirectory("src")
+        #expect(model.collapsedDirectories == ["src"])
+        #expect(model.selectedFileRow == .directory("src"))
+        model.toggleDirectory("src")
+        #expect(model.collapsedDirectories.isEmpty)
+    }
+
+    @Test func modeSwitchKeepsSelectedFileVisible() async {
+        let model = await makeFileListModel()
+        model.selectFile("src/z/b.swift")
+        model.setDirectory("src/z", expanded: false)
+        model.toggleFileListMode()
+        #expect(model.selectedFileRow == .file("src/z/b.swift"))
+        model.toggleFileListMode()
+        #expect(model.selectedFileRow == .file("src/z/b.swift"))
+        #expect(model.fileRows.map(\.id).contains(.file("src/z/b.swift")))
+    }
+
+    @Test func directoriesAreExpandedAgainForAnotherCommit() async {
+        let model = await makeFileListModel()
+        model.setDirectory("src", expanded: false)
+        model.select(ObjectID("b"))
+        #expect(model.collapsedDirectories == ["src"], "тот же коммит свёрнутость не меняет")
+        model.select(ObjectID("m"))
+        #expect(model.collapsedDirectories.isEmpty)
+    }
+
     @Test func selectionIsClearedWhenCommitLeavesHistory() async {
         let (model, _) = await makeModel()
         await model.reload()

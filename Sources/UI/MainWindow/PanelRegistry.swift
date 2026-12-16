@@ -36,6 +36,8 @@ public final class ProjectContext {
     public let editor: EditorSession
     /// Режим Markdown-вкладок: один на приложение (Main), по умолчанию — свой у окна.
     public let markdownViewMode: MarkdownViewModeModel
+    /// Режим списка файлов коммита в Git log (дерево / плоский), общий для всех окон.
+    public let commitFileListMode: CommitFileListViewModeModel
     /// «Открыть в браузере»: список установленных браузеров и «сохранить и открыть».
     public let browserOpening: OpenInBrowser
     /// Показать ошибку открытия в браузере; окно проекта показывает её своим листом.
@@ -67,7 +69,8 @@ public final class ProjectContext {
     public init(
         project: ProjectLocation, repository: Repository?, layout: ProjectLayout,
         watcher: WorkspaceWatcher? = nil, openFiles: OpenFilesMonitor? = nil, editor: EditorSession? = nil,
-        markdownViewMode: MarkdownViewModeModel? = nil, webBrowsers: (any WebBrowserOpening)? = nil,
+        markdownViewMode: MarkdownViewModeModel? = nil, commitFileListMode: CommitFileListViewModeModel? = nil,
+        webBrowsers: (any WebBrowserOpening)? = nil,
         symbols: SymbolIndex? = nil
     ) {
         self.project = project
@@ -78,6 +81,7 @@ public final class ProjectContext {
         self.watcher = watcher
         self.openFiles = openFiles
         self.markdownViewMode = markdownViewMode ?? MarkdownViewModeModel()
+        self.commitFileListMode = commitFileListMode ?? CommitFileListViewModeModel()
         browserOpening = OpenInBrowser(browsers: webBrowsers ?? UnavailableWebBrowsers())
         let editor = editor ?? EditorSession(files: UnavailableTextFiles(), baseline: repository?.reader)
         self.editor = editor

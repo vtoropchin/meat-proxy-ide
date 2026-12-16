@@ -93,58 +93,30 @@ public enum ChangeTree {
         }
         return ChangeGroup.allCases.compactMap { group -> ChangeTreeNode? in
             guard let entries = byGroup[group], !entries.isEmpty else { return nil }
-            let folder = Folder()
-            for (entry, fileStatus) in entries {
-                folder.insert(entry, fileStatus, components: entry.path.rawValue.split(separator: "/").map(String.init))
-            }
-            let children = folder.nodes(group: group, parentPath: "")
+            let tree = PathTree.build(entries.map { FileLeaf(entry: $0.0, status: $0.1) }) { $0.entry.path }
+            let children = tree.map { node(from: $0, group: group) }
             return ChangeTreeNode(
                 id: "g:\(group.rawValue)", kind: .group(group), group: group, title: group.title, children: children,
                 files: children.flatMap(\.files))
         }
     }
 
-    /// Каталог при построении (ссылочный тип: проще вставлять по пути).
-    private final class Folder {
-        var folders: [String: Folder] = [:]
-        var files: [(name: String, entry: StatusEntry, status: CommitFileStatus)] = []
-
-        func insert(_ entry: StatusEntry, _ status: CommitFileStatus, components: [String]) {
-            guard components.count > 1 else {
-                files.append((components.first ?? entry.path.rawValue, entry, status))
-                return
-            }
-            let child = folders[components[0]] ?? Folder()
-            folders[components[0]] = child
-            child.insert(entry, status, components: Array(components.dropFirst()))
-        }
-
-        func nodes(group: ChangeGroup, parentPath: String) -> [ChangeTreeNode] {
-            let directories = folders.keys.sorted(by: ChangeTree.precedes).map { name -> ChangeTreeNode in
-                // Сжатие: каталог без файлов с единственным подкаталогом сливается с ним.
-                var title = name
-                var folder = folders[name]!
-                while folder.files.isEmpty, folder.folders.count == 1, let (next, inner) = folder.folders.first {
-                    title += "/" + next
-                    folder = inner
-                }
-                let path = parentPath.isEmpty ? title : parentPath + "/" + title
-                let children = folder.nodes(group: group, parentPath: path)
-                return ChangeTreeNode(
-                    id: "d:\(group.rawValue):\(path)", kind: .directory(path: path), group: group, title: title,
-                    children: children, files: children.flatMap(\.files))
-            }
-            let fileNodes = files.sorted { ChangeTree.precedes($0.name, $1.name) }.map { file in
-                ChangeTreeNode(
-                    id: "f:\(group.rawValue):\(file.entry.path.rawValue)", kind: .file(file.entry, file.status),
-                    group: group, title: file.name, children: [], files: [file.entry.path])
-            }
-            return directories + fileNodes
-        }
+    private struct FileLeaf: Sendable {
+        var entry: StatusEntry
+        var status: CommitFileStatus
     }
 
-    static func precedes(_ lhs: String, _ rhs: String) -> Bool {
-        let (left, right) = (lhs.lowercased(), rhs.lowercased())
-        return left == right ? lhs < rhs : left < right
+    private static func node(from node: PathTree.Node<FileLeaf>, group: ChangeGroup) -> ChangeTreeNode {
+        switch node {
+        case .directory(let directory):
+            let children = directory.children.map { self.node(from: $0, group: group) }
+            return ChangeTreeNode(
+                id: "d:\(group.rawValue):\(directory.path)", kind: .directory(path: directory.path), group: group,
+                title: directory.title, children: children, files: children.flatMap(\.files))
+        case .file(let name, let leaf):
+            return ChangeTreeNode(
+                id: "f:\(group.rawValue):\(leaf.entry.path.rawValue)", kind: .file(leaf.entry, leaf.status),
+                group: group, title: name, children: [], files: [leaf.entry.path])
+        }
     }
 }

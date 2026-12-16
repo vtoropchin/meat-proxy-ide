@@ -18,6 +18,8 @@ public struct ProjectWindowEnvironment {
     public var autosaveIdleDelay: Duration = EditorAutosave.defaultIdleDelay
     /// Режим Markdown-вкладок, общий для всех окон; `nil` — у каждого окна свой, без сохранения.
     public var markdownViewMode: MarkdownViewModeModel?
+    /// Режим списка файлов коммита в Git log, общий для всех окон; `nil` — у каждого окна свой, без сохранения.
+    public var commitFileListMode: CommitFileListViewModeModel?
     /// Браузеры системы (Main); `nil` — «Open in Browser» без браузеров.
     public var webBrowsers: (any WebBrowserOpening)?
     /// Индекс символов окна: Main собирает адаптеры (Syntax, SymbolStore, FileSystem) и подписывает
@@ -68,6 +70,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         context = ProjectContext(
             project: project, repository: repository, layout: layout, watcher: watcher, openFiles: openFiles,
             editor: environment.makeEditor?(root, repository), markdownViewMode: environment.markdownViewMode,
+            commitFileListMode: environment.commitFileListMode,
             webBrowsers: environment.webBrowsers, symbols: environment.makeSymbolIndex?(root, repository, watcher))
 
         let window = NSWindow(

@@ -100,7 +100,7 @@ public final class GitLogViewController: NSObject {
     static let rowHeight: CGFloat = 22
 
     public init(repository: Repository, context: ProjectContext? = nil) {
-        model = GitLogModel(repository: repository)
+        model = GitLogModel(repository: repository, fileListMode: context?.commitFileListMode)
         self.context = context
         let container = GitLogContainerView()
         self.container = container

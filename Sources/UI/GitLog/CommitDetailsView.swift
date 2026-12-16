@@ -6,6 +6,9 @@ import SwiftUI
 /// дифф только выбирается, закрытая вкладка открывается снова). Щелчок по уже выбранной строке
 /// выбор не меняет: закрытую вкладку того же файла открывают двойной щелчок или Enter.
 /// Фокус списку по щелчку отдаёт `FileListFocusRecognizer` (подключает панель).
+/// Файлы показаны деревом каталогов или плоским списком (`GitLogModel.fileListMode`, кнопка над
+/// списком); в обоих режимах это один `List` из строк `GitLogModel.fileRows`. Каталог
+/// сворачивают шеврон, ←/→, Enter и двойной щелчок; дифф он не открывает.
 struct CommitDetailsView: View {
     let model: GitLogModel
     let onOpenFile: (ObjectID, RepoPath) -> Void
@@ -70,27 +73,55 @@ struct CommitDetailsView: View {
             if files.isEmpty {
                 message("No changed files")
             } else {
-                List(files, selection: Binding(
-                    get: { model.selectedFile },
-                    set: { path in
-                        model.selectFile(path)
-                        if let path { onOpenFile(details.commit.id, path) }
-                    }
-                )) { file in
-                    FileRow(file: file).tag(file.path)
+                VStack(spacing: 0) {
+                    FileListModeBar(mode: model.fileListMode.mode) { model.toggleFileListMode() }
+                    fileList(details)
                 }
-                .contextMenu(forSelectionType: RepoPath.self) { _ in
-                    EmptyView()
-                } primaryAction: { paths in
-                    // Двойной щелчок и Enter: одна строка (выбор одиночный).
-                    guard let path = paths.first else { return }
-                    onOpenFile(details.commit.id, path)
-                }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
             }
         } else {
             message("Loading…")
+        }
+    }
+
+    private func fileList(_ details: CommitDetails) -> some View {
+        let isTree = model.fileListMode.mode == .tree
+        return List(model.fileRows, selection: Binding(
+            get: { model.selectedFileRow },
+            set: { row in
+                if let path = model.selectFileRow(row) { onOpenFile(details.commit.id, path) }
+            }
+        )) { row in
+            rowView(row, isTree: isTree).tag(row.id)
+        }
+        .contextMenu(forSelectionType: CommitFileRow.ID.self) { _ in
+            EmptyView()
+        } primaryAction: { rows in
+            // Двойной щелчок и Enter: одна строка (выбор одиночный).
+            switch rows.first {
+            case .file(let path): onOpenFile(details.commit.id, path)
+            case .directory(let path): model.toggleDirectory(path)
+            case nil: break
+            }
+        }
+        .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
+            guard press.modifiers.subtracting([.numericPad]).isEmpty,
+                  case .directory(let path) = model.selectedFileRow else { return .ignored }
+            model.setDirectory(path, expanded: press.key == .rightArrow)
+            return .handled
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+    }
+
+    @ViewBuilder
+    private func rowView(_ row: CommitFileRow, isTree: Bool) -> some View {
+        switch row.kind {
+        case .file(let file):
+            FileRow(file: file, showsDirectory: !isTree)
+                .padding(.leading, isTree ? DirectoryRow.indent(depth: row.depth) + DirectoryRow.chevronWidth : 0)
+        case .directory(let path, let title, let isExpanded):
+            DirectoryRow(title: title, path: path, isExpanded: isExpanded) { model.toggleDirectory(path) }
+                .padding(.leading, DirectoryRow.indent(depth: row.depth))
         }
     }
 
@@ -102,10 +133,81 @@ struct CommitDetailsView: View {
     }
 }
 
+/// Кнопка-переключатель дерево / плоский список над списком файлов: иконка и подсказка
+/// показывают, во что переключит нажатие.
+struct FileListModeBar: View {
+    let mode: CommitFileListViewMode
+    let onToggle: () -> Void
+
+    static func symbol(for mode: CommitFileListViewMode) -> String {
+        mode == .tree ? "list.bullet" : "list.bullet.indent"
+    }
+
+    static func title(for mode: CommitFileListViewMode) -> String {
+        mode == .tree ? "Show as List" : "Show as Tree"
+    }
+
+    var body: some View {
+        HStack {
+            Spacer()
+            Button(action: onToggle) {
+                Image(systemName: Self.symbol(for: mode))
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.theme(.textSecondary))
+                    .frame(width: 22, height: 18)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(Self.title(for: mode))
+            .accessibilityLabel(Self.title(for: mode))
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 2)
+    }
+}
+
+/// Строка каталога в дереве файлов коммита.
+struct DirectoryRow: View {
+    let title: String
+    let path: String
+    let isExpanded: Bool
+    let onToggle: () -> Void
+
+    static let chevronWidth: CGFloat = 14
+    static func indent(depth: Int) -> CGFloat { CGFloat(depth) * 14 }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button(action: onToggle) {
+                Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(Color.theme(.textSecondary))
+                    .frame(width: Self.chevronWidth)
+                    .frame(maxHeight: .infinity)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(isExpanded ? "Collapse \(title)" : "Expand \(title)")
+            Image(systemName: "folder")
+                .font(.system(size: 11))
+                .foregroundStyle(Color.theme(.textSecondary))
+                .padding(.trailing, 6)
+            Text(title)
+                .font(.system(size: 12))
+                .foregroundStyle(Color.theme(.textPrimary))
+                .lineLimit(1)
+                .truncationMode(.middle)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .help(path)
+    }
+}
+
 /// Строка файла коммита — всегда одна строка: буква статуса, имя (обрезка хвоста),
-/// каталог серым (обрезка начала). Полный путь — в подсказке.
+/// в плоском списке — каталог серым (обрезка начала). Полный путь — в подсказке.
 struct FileRow: View {
     let file: CommitFile
+    var showsDirectory = true
 
     var body: some View {
         HStack(spacing: 6) {
@@ -119,11 +221,13 @@ struct FileRow: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .layoutPriority(1)
-            Text(Self.directory(of: file.path))
-                .font(.system(size: 11))
-                .foregroundStyle(Color.theme(.textSecondary))
-                .lineLimit(1)
-                .truncationMode(.head)
+            if showsDirectory {
+                Text(Self.directory(of: file.path))
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.theme(.textSecondary))
+                    .lineLimit(1)
+                    .truncationMode(.head)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .help(Self.tooltip(for: file))
