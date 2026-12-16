@@ -23,6 +23,7 @@ final class WelcomeModel {
 struct WelcomeView: View {
     @Bindable var model: WelcomeModel
     let product: ProductInfo
+    var icon: NSImage = NSApplication.shared.applicationIconImage
     @State private var selection: ProjectLocation?
 
     var body: some View {
@@ -43,9 +44,17 @@ struct WelcomeView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(product.name).font(.title2.weight(.semibold))
-                Text(product.version).font(.caption).foregroundStyle(Color.theme(.textSecondary))
+            HStack(spacing: 10) {
+                Image(nsImage: icon)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: 48, height: 48)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(product.name).font(.title2.weight(.semibold))
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                    Text(product.version).font(.caption).foregroundStyle(Color.theme(.textSecondary))
+                }
             }
             VStack(alignment: .leading, spacing: 8) {
                 Button("Open…", systemImage: "folder", action: model.onOpen)
@@ -64,7 +73,7 @@ struct WelcomeView: View {
             }
         }
         .padding(20)
-        .frame(width: 220, alignment: .leading)
+        .frame(width: 250, alignment: .leading)
     }
 
     @ViewBuilder
