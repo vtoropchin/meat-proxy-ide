@@ -231,6 +231,10 @@ make clean      # удалить .build и build
   `DiffSource.commit`, только просмотр): открытие из лога фокус не забирает (стрелки в списке
   файлов), щелчок по вкладке или по диффу — забирает; с фокусом F7/⇧F7 — вьюер; ⌘W закрывает выбранную
   вкладку окна проекта при любом фокусе (`MainWindowController.closeSelectedTab`, `docs/commands.md`).
+- Файлы коммита — деревом каталогов (по умолчанию) или плоским списком, кнопка над списком; режим один на
+  приложение (`CommitFileListViewModeModel`, `UserDefaults` `gitLog.fileListViewMode`, хранилище — Main). Строки,
+  свёрнутые каталоги и соседи F7 в порядке показа — `GitLogModel.fileRows`/`neighborFile`; дерево путей — общий
+  с панелью коммита `Core.PathTree`.
 - Действия: checkout (detached), cherry-pick, revert — методы `Repository` (порт
   `CommitApplying`, у merge-коммита `-m 1`); лог перечитывается при изменении `repository.refs`.
 

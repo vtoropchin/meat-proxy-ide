@@ -308,9 +308,10 @@ private final class NoLayoutStore: WindowLayoutStore {
         #expect(diffViews.isEmpty, "нижне-правого диффа нет")
     }
 
-    private func makeContext(otherFiles: [RepoPath] = []) -> ProjectContext {
+    private func makeContext(filePath: RepoPath = "a.txt", otherFiles: [RepoPath] = []) -> ProjectContext {
         let project = ProjectLocation(path: "/r")
         var git = HistoryGit(count: 5)
+        git.filePath = filePath
         git.otherFiles = otherFiles
         return ProjectContext(
             project: project, repository: Repository(root: RepositoryRoot(path: "/r"), git: git),
@@ -414,6 +415,84 @@ private final class NoLayoutStore: WindowLayoutStore {
         window.makeFirstResponder(panel.tableView)
         try press(row: 1, of: list, in: panel, window: window)
         #expect(window.firstResponder === list)
+    }
+
+    /// Клавиша без модификаторов в окно; затем пауза, чтобы SwiftUI применил изменения.
+    private func pressKey(_ characters: String, keyCode: UInt16, in window: NSWindow) async throws {
+        let event = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, characters: characters,
+            charactersIgnoringModifiers: characters, isARepeat: false, keyCode: keyCode))
+        window.sendEvent(event)
+        for _ in 0..<10 { try await Task.sleep(for: .milliseconds(10)) }
+    }
+
+    @Test func treeListArrowsFoldDirectoryAndOpenOnlyFiles() async throws {
+        let context = makeContext(filePath: "src/a.txt", otherFiles: ["src/b.txt", "z.txt"])
+        let (window, panel) = await makePanel(count: 5, context: context)
+        defer { window.close() }
+        panel.tableView.selectRowIndexes([1], byExtendingSelection: false)
+        window.makeFirstResponder(panel.tableView)
+        await panel.model.waitForDetails()
+        let commit = panel.model.commit(atRow: 1).id
+        // src/, a.txt, b.txt, z.txt
+        let list = try await fileList(in: panel, rows: 4)
+
+        try press(row: 0, of: list, in: panel, window: window)
+        #expect(window.firstResponder === list)
+        list.selectRowIndexes([0], byExtendingSelection: false)
+        for _ in 0..<10 { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(panel.model.selectedFileRow == .directory("src"))
+        #expect(context.editor.commitDiff == nil, "каталог дифф не открывает")
+
+        try await pressKey("\u{F702}", keyCode: 123, in: window)
+        #expect(panel.model.collapsedDirectories == ["src"], "← сворачивает")
+        _ = try await fileList(in: panel, rows: 2)
+        try await pressKey("\u{F703}", keyCode: 124, in: window)
+        #expect(panel.model.collapsedDirectories.isEmpty, "→ раскрывает")
+        _ = try await fileList(in: panel, rows: 4)
+
+        try await pressKey("\r", keyCode: 36, in: window)
+        #expect(panel.model.collapsedDirectories == ["src"], "Enter на каталоге сворачивает")
+        #expect(context.editor.commitDiff == nil)
+        try await pressKey("\r", keyCode: 36, in: window)
+        _ = try await fileList(in: panel, rows: 4)
+
+        try await pressDownArrow(in: window)
+        #expect(panel.model.selectedFileRow == .file("src/a.txt"))
+        #expect(context.editor.commitDiff == CommitDiffTab(commit: commit, path: "src/a.txt"))
+    }
+
+    @Test func switchingToListShowsFlatRowsAndKeepsSelectedFile() async throws {
+        let context = makeContext(filePath: "src/a.txt", otherFiles: ["src/b.txt", "z.txt"])
+        let (window, panel) = await makePanel(count: 5, context: context)
+        defer { window.close() }
+        panel.tableView.selectRowIndexes([1], byExtendingSelection: false)
+        await panel.model.waitForDetails()
+        let list = try await fileList(in: panel, rows: 4)
+        list.selectRowIndexes([2], byExtendingSelection: false)
+        for _ in 0..<10 { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(panel.model.selectedFile == "src/b.txt")
+
+        panel.model.toggleFileListMode()
+        let flat = try await fileList(in: panel, rows: 3)
+        for _ in 0..<10 { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(flat.selectedRow == 1)
+        #expect(panel.model.selectedFile == "src/b.txt")
+    }
+
+    @Test func modeButtonShowsTheOtherMode() {
+        #expect(FileListModeBar.symbol(for: .list) == "list.bullet.indent")
+        #expect(FileListModeBar.title(for: .list) == "Show as Tree")
+        #expect(FileListModeBar.symbol(for: .tree) == "list.bullet")
+        #expect(FileListModeBar.title(for: .tree) == "Show as List")
+    }
+
+    @Test func projectContextModeIsSharedWithThePanel() async {
+        let context = makeContext()
+        let (window, panel) = await makePanel(count: 2, context: context)
+        defer { window.close() }
+        #expect(panel.model.fileListMode === context.commitFileListMode)
     }
 
     @Test func arrowsInCommitTableStillSelectCommits() async throws {
