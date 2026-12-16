@@ -7,13 +7,13 @@ import SwiftUI
 
 extension NSColor {
     /// Динамическая заливка фона кнопки-значка в заданном состоянии.
-    static func iconButtonFill(_ state: IconButtonState) -> NSColor {
+    static func iconButtonFill(_ state: HoverState) -> NSColor {
         NSColor.labelColor.withAlphaComponent(state.fillOpacity)
     }
 }
 
 extension Color {
-    static func iconButtonFill(_ state: IconButtonState) -> Color {
+    static func iconButtonFill(_ state: HoverState) -> Color {
         Color(nsColor: .iconButtonFill(state))
     }
 }

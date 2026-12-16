@@ -105,12 +105,15 @@ struct FindInFilesView: View {
     private var results: some View {
         let rows = FindResultRow.rows(model.files)
         return List(rows, selection: $selection) { row in
-            switch row.kind {
-            case .file(let path, let count):
-                FindFileRow(path: path, count: count)
-            case .match(let match):
-                FindMatchRow(match: match)
+            Group {
+                switch row.kind {
+                case .file(let path, let count):
+                    FindFileRow(path: path, count: count)
+                case .match(let match):
+                    FindMatchRow(match: match)
+                }
             }
+            .hoverListRow(isSelected: selection == row.id)
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)

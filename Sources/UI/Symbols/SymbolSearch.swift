@@ -193,9 +193,8 @@ struct SymbolSearchView: View {
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(Array(model.matches.enumerated()), id: \.offset) { offset, match in
-                            row(match, selected: offset == model.selection)
+                            HoverRow(isSelected: offset == model.selection) { _ in row(match) }
                                 .id(offset)
-                                .contentShape(Rectangle())
                                 .onTapGesture { onOpen(match) }
                         }
                     }
@@ -210,7 +209,7 @@ struct SymbolSearchView: View {
         return model.isSearching ? "Searching…" : "Nothing found"
     }
 
-    private func row(_ match: SymbolMatch, selected: Bool) -> some View {
+    private func row(_ match: SymbolMatch) -> some View {
         let symbol = match.symbol
         return HStack(spacing: 8) {
             Image(systemName: symbol.kind.symbolName).font(.system(size: 12))
@@ -225,7 +224,6 @@ struct SymbolSearchView: View {
         }
         .padding(.horizontal, 12)
         .frame(height: 24)
-        .background(selected ? Color.theme(.selectionBackground) : Color.clear)
     }
 
     private func styledName(_ match: SymbolMatch) -> AttributedString {
