@@ -279,6 +279,7 @@ struct PullRequestListView: View {
                     set: { number in Task { await model.select(number) } })
             ) { item in
                 PullRequestRow(item: item, isCurrentBranch: item.id == model.currentBranchItem?.id)
+                    .hoverListRow(isSelected: model.selectedNumber == item.pullRequest.number)
                     .tag(item.pullRequest.number)
                     .contextMenu {
                         Button("Open in Browser") { BrowserLink.open(item.pullRequest.webURL) }

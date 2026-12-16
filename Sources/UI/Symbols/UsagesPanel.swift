@@ -30,8 +30,6 @@ struct UsagesPanelView: View {
     let model: UsagesModel
     let open: @MainActor (SymbolOccurrence) -> Void
     @State private var selection: SymbolOccurrence?
-    /// Строка под указателем мыши.
-    @State private var hovered: SymbolOccurrence?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -64,17 +62,7 @@ struct UsagesPanelView: View {
                         ForEach(group.rows) { row in
                             UsageRowView(row: row)
                                 .tag(row.occurrence)
-                                .contentShape(Rectangle())
-                                .listRowBackground(
-                                    hovered == row.occurrence && selection != row.occurrence
-                                        ? Color.theme(.hoverBackground) : nil)
-                                .onHover { inside in
-                                    if inside {
-                                        hovered = row.occurrence
-                                    } else if hovered == row.occurrence {
-                                        hovered = nil
-                                    }
-                                }
+                                .hoverListRow(isSelected: selection == row.occurrence)
                         }
                     } header: {
                         Text("\(group.path.rawValue)  \(group.rows.count)")

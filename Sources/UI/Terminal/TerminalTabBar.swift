@@ -87,9 +87,17 @@ private struct TerminalTabItem: View {
     let isSelected: Bool
     let select: () -> Void
     let close: () -> Void
-    @State private var isHovering = false
 
     var body: some View {
+        HoverRow(isSelected: isSelected, idle: .panelBackground, selected: .selectionInactiveBackground, cornerRadius: 5) { isHovering in
+            item(isHovering: isHovering)
+        }
+        .onTapGesture(perform: select)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private func item(isHovering: Bool) -> some View {
         HStack(spacing: 4) {
             Text(title)
                 .font(.system(size: 12))
@@ -108,15 +116,6 @@ private struct TerminalTabItem: View {
         .padding(.leading, 10)
         .padding(.trailing, 6)
         .frame(height: TerminalTabBar.height - 6)
-        .background(
-            RoundedRectangle(cornerRadius: 5)
-                .fill(Color.theme(isSelected ? .selectionInactiveBackground : (isHovering ? .hoverBackground : .panelBackground)))
-        )
-        .contentShape(Rectangle())
-        .onTapGesture(perform: select)
-        .onHover { isHovering = $0 }
-        .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 }
 

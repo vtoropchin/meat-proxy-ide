@@ -147,9 +147,8 @@ struct FileSearchView: View {
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(Array(model.matches.enumerated()), id: \.element.path) { offset, match in
-                            row(match, selected: offset == model.selection)
+                            HoverRow(isSelected: offset == model.selection) { _ in row(match) }
                                 .id(match.path)
-                                .contentShape(Rectangle())
                                 .onTapGesture { onOpen(match) }
                         }
                     }
@@ -173,7 +172,7 @@ struct FileSearchView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func row(_ match: FileMatch, selected: Bool) -> some View {
+    private func row(_ match: FileMatch) -> some View {
         let text = FileSearchRowText(match)
         return HStack(spacing: 8) {
             Image(systemName: "doc").font(.system(size: 12)).foregroundStyle(Color.theme(.textSecondary))
@@ -184,7 +183,6 @@ struct FileSearchView: View {
         }
         .padding(.horizontal, 12)
         .frame(height: 24)
-        .background(selected ? Color.theme(.selectionBackground) : Color.clear)
     }
 
     private func styled(_ string: AttributedString, base: ThemeToken) -> AttributedString {

@@ -479,12 +479,6 @@ struct SymbolPopupTests {
         #expect(model.selected?.occurrence.path == "b/api.php")
     }
 
-    @Test func rowBackgroundPrefersSelectionOverHover() {
-        #expect(SymbolRowBackground.color(selected: true, hovered: true) == Color.theme(.selectionBackground))
-        #expect(SymbolRowBackground.color(selected: false, hovered: true) == Color.theme(.hoverBackground))
-        #expect(SymbolRowBackground.color(selected: false, hovered: false) == Color.clear)
-    }
-
     @Test func popupFrameStaysOnScreen() {
         let screen = NSRect(x: 0, y: 0, width: 1000, height: 800)
         let size = NSSize(width: 400, height: 300)

@@ -185,9 +185,22 @@ struct EditorTabView: View {
     let isSelected: Bool
     let select: () -> Void
     let close: () -> Void
-    @State private var isHovered = false
 
     var body: some View {
+        HoverRow(isSelected: isSelected, idle: .panelBackground, selected: .editorBackground) { isHovered in
+            tab(isHovered: isHovered)
+        }
+        .overlay(alignment: .bottom) {
+            if isSelected { Color.theme(.accent).frame(height: 2) }
+        }
+        .onTapGesture(perform: select)
+        .help(toolTip)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(title + (hasUnsavedChanges ? ", изменён" : ""))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func tab(isHovered: Bool) -> some View {
         HStack(spacing: 6) {
             Text(title)
                 .font(.system(size: 12))
@@ -205,17 +218,6 @@ struct EditorTabView: View {
         }
         .padding(.horizontal, 10)
         .frame(maxHeight: .infinity)
-        .background(Color.theme(isSelected ? .editorBackground : (isHovered ? .hoverBackground : .panelBackground)))
-        .overlay(alignment: .bottom) {
-            if isSelected { Color.theme(.accent).frame(height: 2) }
-        }
-        .contentShape(Rectangle())
-        .onTapGesture(perform: select)
-        .onHover { isHovered = $0 }
-        .help(toolTip)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(title + (hasUnsavedChanges ? ", изменён" : ""))
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
