@@ -37,6 +37,7 @@ private final class SaveLog: OpenDocumentsObserver {
     func editorDidOpen(_ path: RepoPath, diskContent: [UInt8]?) {}
     func editorDidClose(_ path: RepoPath) {}
     func editorDidChangeUnsavedState(_ path: RepoPath, hasUnsavedChanges: Bool) {}
+    func editorDidMove(from source: RepoPath, to destination: RepoPath) {}
     func editorDidSave(_ path: RepoPath, content: [UInt8]) {
         saved.append("\(path) \(String(decoding: content, as: UTF8.self))")
     }

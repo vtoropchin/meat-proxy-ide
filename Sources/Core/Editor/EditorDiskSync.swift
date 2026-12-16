@@ -30,6 +30,10 @@ public final class OpenFilesMonitorObserver: OpenDocumentsObserver {
     public func editorDidSave(_ path: RepoPath, content: [UInt8]) {
         monitor?.didSave(path, content: content)
     }
+
+    public func editorDidMove(from source: RepoPath, to destination: RepoPath) {
+        monitor?.retrack(from: source, to: destination)
+    }
 }
 
 extension EditorSession {
