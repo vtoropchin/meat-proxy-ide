@@ -294,14 +294,17 @@ public final class GitLogViewController: NSObject {
         let menu = NSMenu()
         let all = NSMenuItem(title: "All branches", action: nil, keyEquivalent: "")
         menu.addItem(all)
-        var selected = all
+        let head = NSMenuItem(title: "HEAD (Current Branch)", action: nil, keyEquivalent: "")
+        head.representedObject = LogBranchFilter.head
+        menu.addItem(head)
+        var selected = model.filter.branch == .head ? head : all
         let branches = model.branches
         if !branches.isEmpty { menu.addItem(.separator()) }
         for ref in branches {
             let item = NSMenuItem(title: ref.shortName, action: nil, keyEquivalent: "")
-            item.representedObject = ref.fullName
+            item.representedObject = LogBranchFilter.branch(ref.fullName)
             menu.addItem(item)
-            if ref.fullName == model.filter.branch { selected = item }
+            if model.filter.branch == .branch(ref.fullName) { selected = item }
         }
         branchPopUp.menu = menu
         branchPopUp.select(selected)
@@ -310,7 +313,7 @@ public final class GitLogViewController: NSObject {
     // MARK: - Действия пользователя
 
     @objc private func branchChanged(_ sender: NSPopUpButton) {
-        model.filter.branch = sender.selectedItem?.representedObject as? String
+        model.filter.branch = sender.selectedItem?.representedObject as? LogBranchFilter ?? .all
     }
 
     @objc private func filterChanged(_ sender: NSSearchField) {

@@ -103,6 +103,8 @@ public final class GitLogModel {
     @ObservationIgnored private var detailsGeneration = 0
     /// Ссылки, с которыми запрошена последняя загрузка (идущая или завершённая).
     @ObservationIgnored private var requestedRefs: [Ref]?
+    /// HEAD, с которым запрошена последняя загрузка; важен для фильтра `.head`.
+    @ObservationIgnored private var requestedHead: HeadPosition?
     @ObservationIgnored private var detailsTask: Task<Void, Never>?
     @ObservationIgnored private var isObservingRefs = false
     @ObservationIgnored private var indexByID: [ObjectID: Int] = [:]
@@ -144,6 +146,7 @@ public final class GitLogModel {
         let current = generation
         let refs = repository.refs
         requestedRefs = refs
+        requestedHead = headPosition
         let query = LogQuery(revisions: filter.revisions, maxCount: limit + 1, topoOrder: true)
         isLoading = true
         let task = Task { await load(query, refs: refs, generation: current) }
@@ -187,6 +190,7 @@ public final class GitLogModel {
     private func observeRefs() {
         withObservationTracking {
             _ = repository.refs
+            _ = repository.status
         } onChange: { [weak self] in
             // onChange приходит до записи нового значения: читаем на следующем ходу.
             Task { @MainActor [weak self] in
@@ -200,14 +204,26 @@ public final class GitLogModel {
     /// Ссылки репозитория изменились (новый коммит, checkout, fetch): перечитать, если они
     /// отличаются от тех, с которыми лог читался.
     public func refsChanged() async {
-        guard requestedRefs != repository.refs else { return }
+        // Detached checkout другого коммита ссылок не меняет — при фильтре HEAD сравнивается и HEAD.
+        guard requestedRefs != repository.refs || (filter.branch == .head && requestedHead != headPosition)
+        else { return }
         // Ветки фильтра больше нет (удалена, prune): показывается вся история.
-        if let branch = filter.branch, !repository.refs.contains(where: { $0.fullName == branch }) {
-            filter.branch = nil
+        if case .branch(let branch) = filter.branch, !repository.refs.contains(where: { $0.fullName == branch }) {
+            filter.branch = .all
             await waitUntilLoaded()
             return
         }
         await reload()
+    }
+
+    /// Текущая ветка и коммит HEAD по последнему status (без upstream и изменений файлов).
+    private struct HeadPosition: Equatable {
+        var name: String?
+        var commit: ObjectID?
+    }
+
+    private var headPosition: HeadPosition {
+        HeadPosition(name: repository.status?.branch.name, commit: repository.status?.branch.head)
     }
 
     /// Выбрать коммит и прочитать его файлы.
