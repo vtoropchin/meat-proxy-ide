@@ -229,7 +229,7 @@ struct BranchRow: View {
     var onHoverChange: (Bool) -> Void = { _ in }
 
     var body: some View {
-        HoverRow(isSelected: isSelected, cornerRadius: 4, onHoverChange: onHoverChange) { _ in row }
+        HoverRow(isSelected: isSelected, cornerRadius: 4, highlightsHover: false, onHoverChange: onHoverChange) { _ in row }
     }
 
     private var row: some View {

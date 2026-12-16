@@ -17,6 +17,8 @@ struct HoverRow<Content: View>: View {
     var idle: ThemeToken? = nil
     var selected: ThemeToken = .selectionBackground
     var cornerRadius: CGFloat = 0
+    /// `false` — у строки нет своего фона под курсором: наведение само двигает выделение.
+    var highlightsHover = true
     /// Побочный эффект наведения (попап веток: курсор двигает выбор).
     var onHoverChange: (Bool) -> Void = { _ in }
     @ViewBuilder let content: (_ isHovered: Bool) -> Content
@@ -27,7 +29,8 @@ struct HoverRow<Content: View>: View {
 
     var body: some View {
         let hovering = isHovering || forcedHover
-        let state = HoverState.resolve(isEnabled: isEnabled, isHovering: hovering, isSelected: isSelected)
+        let state = HoverState.resolve(
+            isEnabled: isEnabled, isHovering: hovering && highlightsHover, isSelected: isSelected)
         content(hovering)
             .background {
                 if let token = state.rowToken(idle: idle, selected: selected) {

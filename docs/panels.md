@@ -160,7 +160,8 @@ registry.setEditorArea { context in NSHostingView(rootView: EditorAreaView(conte
   `ButtonTooltipAudit` в `Tests/UITests/ButtonTooltipTests.swift`: добавьте вью новой панели в
   такой тест.
 - Всё кликабельное подсвечивается под курсором одним механизмом из `Sources/UI/Controls`, правило
-  состояний — `HoverState` (недоступный элемент не подсвечивается, выделение важнее нажатия и курсора);
+  состояний — `HoverState` (недоступный элемент не подсвечивается; выделение строки важнее нажатия, курсора
+  и недоступности);
   свой SwiftUI `.onHover` вне `Controls` не писать (проверяет `HoverHighlightTests`). Анимации нет,
   курсор остаётся стрелкой. Что брать:
   - кнопка-значок: SwiftUI — `.buttonStyle(.icon)` (`IconButtonStyle`; `.icon(.fitting(horizontal:vertical:))`
@@ -171,7 +172,8 @@ registry.setEditorArea { context in NSHostingView(rootView: EditorAreaView(conte
   - строка SwiftUI `List`: `.hoverListRow(isSelected:)` на содержимом строки (фон `hoverBackground`,
     выделение рисует список);
   - строка `LazyVStack` или вкладка: `HoverRow(isSelected:idle:selected:cornerRadius:)` — фон покоя,
-    `hoverBackground` под курсором, фон выделения; содержимое получает признак наведения.
+    `hoverBackground` под курсором, фон выделения; содержимое получает признак наведения. Если наведение
+    само двигает выделение (попап веток), — `highlightsHover: false`, иначе подсвеченных строк будет две.
 
   Не касается ссылок `.link`, флажков, сегментов, стандартных кнопок с рамкой и строк AppKit-таблиц и деревьев.
 - В деревьях файлов ← / → без модификаторов при одной выделенной строке идут по `Core.TreeArrowNavigation`

@@ -10,10 +10,11 @@ enum HoverState: Equatable, CaseIterable {
     case disabled
     case selected
 
-    /// Недоступный элемент не подсвечивается; выделение важнее нажатия и курсора.
+    /// Выделение важнее всего, в том числе недоступности (выбранная строка не теряет фон);
+    /// недоступный невыбранный элемент не подсвечивается. Кнопки `isSelected` не передают.
     static func resolve(isEnabled: Bool, isHovering: Bool, isPressed: Bool = false, isSelected: Bool = false) -> HoverState {
-        guard isEnabled else { return .disabled }
         if isSelected { return .selected }
+        guard isEnabled else { return .disabled }
         if isPressed { return .pressed }
         return isHovering ? .hover : .idle
     }
