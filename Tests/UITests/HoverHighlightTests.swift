@@ -16,8 +16,10 @@ import Testing
         #expect(HoverState.resolve(isEnabled: true, isHovering: false, isSelected: true) == .selected)
     }
 
-    @Test func disabledBeatsSelection() {
-        #expect(HoverState.resolve(isEnabled: false, isHovering: true, isSelected: true) == .disabled)
+    @Test func selectionSurvivesDisabledButHoverDoesNot() {
+        #expect(HoverState.resolve(isEnabled: false, isHovering: true, isSelected: true) == .selected)
+        #expect(HoverState.resolve(isEnabled: false, isHovering: false, isSelected: true) == .selected)
+        #expect(HoverState.resolve(isEnabled: false, isHovering: true, isSelected: false) == .disabled)
     }
 
     @Test func rowTokens() {
@@ -57,12 +59,48 @@ import Testing
         for case let url as URL in files where url.pathExtension == "swift" {
             scanned += 1
             guard url.deletingLastPathComponent().lastPathComponent != "Controls" else { continue }
-            if try String(contentsOf: url, encoding: .utf8).contains(".onHover") {
+            let source = try String(contentsOf: url, encoding: .utf8)
+            if source.contains(".onHover") || source.contains(".onContinuousHover") {
                 offenders.append(url.lastPathComponent)
             }
         }
         #expect(scanned > 50)
         #expect(offenders.isEmpty, "SwiftUI hover — только через UI/Controls: \(offenders)")
+    }
+
+    // MARK: Строки
+
+    private func pixels(of row: some View, hovered: Bool) throws -> Data {
+        let view = NSHostingView(rootView: row
+            .frame(width: 200, height: 30, alignment: .leading)
+            .environment(\.forcedHover, hovered))
+        view.appearance = NSAppearance(named: .aqua)
+        view.frame = NSRect(x: 0, y: 0, width: 200, height: 30)
+        view.layoutSubtreeIfNeeded()
+        let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        return try #require(bitmap.tiffRepresentation)
+    }
+
+    @Test func rowHighlightsUnderPointerByDefault() throws {
+        let row = HoverRow { _ in Color.clear.frame(width: 200, height: 30) }
+        #expect(try pixels(of: row, hovered: false) != pixels(of: row, hovered: true))
+    }
+
+    /// В попапе веток наведение выбирает строку: отдельного фона под курсором нет, иначе после ↓
+    /// видны две подсветки.
+    @Test func branchRowHasNoHighlightOfItsOwnUnderPointer() throws {
+        let entry = BranchEntry(
+            ref: Ref(fullName: "refs/heads/topic", kind: .localBranch, target: ObjectID("a")), kind: .local)
+        let row = BranchRow(entry: entry, isSelected: false)
+        #expect(try pixels(of: row, hovered: false) == pixels(of: row, hovered: true))
+        #expect(try pixels(of: row, hovered: false) != pixels(of: BranchRow(entry: entry, isSelected: true), hovered: false))
+    }
+
+    @Test func selectedRowKeepsItsFillWhenDisabled() throws {
+        let selected = HoverRow(isSelected: true) { _ in Color.clear.frame(width: 200, height: 30) }
+        let plain = HoverRow { _ in Color.clear.frame(width: 200, height: 30) }
+        #expect(try pixels(of: selected.disabled(true), hovered: true) != pixels(of: plain.disabled(true), hovered: true))
     }
 
     // MARK: Welcome
@@ -118,6 +156,7 @@ import Testing
     @Test func disabledCloneButtonIsNotHighlighted() async throws {
         let idle = try await render(hovered: false, isCloning: false)
         let both = difference(idle, try await render(hovered: true), in: 0..<Self.sidebarWidth)
+        try #require(!both.isNull, "кнопки Welcome подсвечиваются")
         let cloningIdle = try await render(hovered: false, isCloning: true)
         let cloningHovered = try await render(hovered: true, isCloning: true)
         // Индикатор клонирования внизу колонки анимирован: смотрим только область кнопок.
