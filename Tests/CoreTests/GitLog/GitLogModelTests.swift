@@ -339,10 +339,54 @@ private struct LogGit: GitClient {
         #expect(model.commits.map(\.id.hex) == ["f", "a"])
     }
 
-    @Test func headChangeDoesNotRereadOtherFilters() async {
+    @Test func allFilterIgnoresAttachedHeadChangeWithoutRefChanges() async {
         let (model, git, repository) = await makeModelWithRepository()
+        await git.state.set(branchStatus: BranchStatus(head: ObjectID("m"), name: "main"))
+        await repository.refresh()
         await model.reload()
         let reads = await git.state.queries.count
+        await git.state.set(branchStatus: BranchStatus(head: ObjectID("f"), name: "main"))
+        await repository.refresh()
+        await model.refsChanged()
+        #expect(await git.state.queries.count == reads)
+    }
+
+    @Test func allFilterRereadsWhenDetachedHeadMovesWithoutRefChanges() async {
+        let (model, git, repository) = await makeModelWithRepository()
+        await git.state.set(branchStatus: BranchStatus(head: ObjectID("b")))
+        await repository.refresh()
+        await model.reload()
+        let reads = await git.state.queries.count
+
+        let new = c("n", ["b"], subject: "Detached work")
+        await git.state.set(history: ["--all": [new] + history])
+        await git.state.set(branchStatus: BranchStatus(head: ObjectID("n")))
+        await repository.refresh()
+        await model.refsChanged()
+        #expect(await git.state.queries.count == reads + 1)
+        #expect(await git.state.queries.last?.revisions == .all)
+        #expect(model.commits.first?.id.hex == "n")
+
+        await model.refsChanged()
+        #expect(await git.state.queries.count == reads + 1, "HEAD тот же — лог не перечитывается")
+
+        // Ссылки и HEAD изменились вместе — одна загрузка.
+        await git.state.set(refs: [Ref(fullName: "refs/heads/main", kind: .localBranch, target: ObjectID("b"))])
+        await git.state.set(branchStatus: BranchStatus(head: ObjectID("f")))
+        await repository.refresh()
+        await model.refsChanged()
+        await model.refsChanged()
+        #expect(await git.state.queries.count == reads + 2)
+    }
+
+    @Test func branchFilterIgnoresDetachedHeadMove() async {
+        let (model, git, repository) = await makeModelWithRepository()
+        await git.state.set(branchStatus: BranchStatus(head: ObjectID("b")))
+        await repository.refresh()
+        model.filter.branch = .branch("refs/heads/feature")
+        await model.waitUntilLoaded()
+        let reads = await git.state.queries.count
+
         await git.state.set(branchStatus: BranchStatus(head: ObjectID("f")))
         await repository.refresh()
         await model.refsChanged()
