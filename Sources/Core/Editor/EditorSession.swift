@@ -377,7 +377,7 @@ public final class EditorSession {
     /// Файл или каталог `path` сейчас переместят или удалят: до `endRelocation` вкладки под ним
     /// не записываются (запись воссоздала бы старый путь) и не закрываются по событию удаления
     /// с диска. Идущие записи этих вкладок дожидаются.
-    public func beginRelocation(of path: RepoPath) async {
+    func beginRelocation(of path: RepoPath) async {
         relocating.insert(path)
         while let saving = documents.first(where: { $0.isSaving && Self.path($0.path, isAtOrInside: path) }) {
             let target = saving.path
@@ -385,12 +385,28 @@ public final class EditorSession {
         }
     }
 
-    public func endRelocation(of path: RepoPath) {
+    func endRelocation(of path: RepoPath) {
         relocating.remove(path)
     }
 
     private func isRelocating(_ path: RepoPath) -> Bool {
         relocating.contains { Self.path(path, isAtOrInside: $0) }
+    }
+
+    /// Почему вкладки не дают переместить `source` в `destination`; `nil` — можно. Вкладка
+    /// удалённого извне файла после переноса записалась бы на диск без решения пользователя, а
+    /// две вкладки одного пути записали бы чужой текст.
+    func relocationError(from source: RepoPath, to destination: RepoPath) -> String? {
+        for document in documents {
+            if Self.path(document.path, isAtOrInside: source) {
+                if document.isDeletedOnDisk {
+                    return "“\(document.path)” was deleted on disk and has unsaved changes. Save or close its tab first"
+                }
+            } else if Self.path(document.path, isAtOrInside: destination) {
+                return "“\(document.path)” is open in a tab. Close the tab first"
+            }
+        }
+        return nil
     }
 
     /// Файл или каталог перемещён на диске: вкладки под `source` переходят на пути под
@@ -416,7 +432,7 @@ public final class EditorSession {
     }
 
     /// Файл или каталог удалён пользователем: вкладки под `path` закрываются, правки отбрасываются.
-    public func closeTabs(atOrInside path: RepoPath) {
+    func closeTabs(atOrInside path: RepoPath) {
         for document in documents where Self.path(document.path, isAtOrInside: path) {
             close(document.path)
         }

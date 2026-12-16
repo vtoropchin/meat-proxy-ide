@@ -342,3 +342,25 @@ private final class NoLayoutStore: WindowLayoutStore {
 extension FakeDisk {
     fileprivate func put(_ path: String) { items[path] = .file }
 }
+
+@MainActor
+@Suite struct TerminalFileActionKeysTests {
+    private func key(_ code: UInt16, _ modifiers: NSEvent.ModifierFlags) -> NSEvent {
+        NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: modifiers.union(.function), timestamp: 0,
+            windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "",
+            isARepeat: false, keyCode: code)!
+    }
+
+    @Test func theKeysOfTreeCommandsStayWithAFocusedTerminal() {
+        #expect(TerminalPanelView.belongsToTerminal(key(96, [])))
+        #expect(TerminalPanelView.belongsToTerminal(key(97, [])))
+        #expect(TerminalPanelView.belongsToTerminal(key(97, .shift)))
+    }
+
+    @Test func otherKeysAreLeftToTheMenu() {
+        #expect(!TerminalPanelView.belongsToTerminal(key(96, .command)))
+        #expect(!TerminalPanelView.belongsToTerminal(key(97, .option)))
+        #expect(!TerminalPanelView.belongsToTerminal(key(98, [])))
+    }
+}

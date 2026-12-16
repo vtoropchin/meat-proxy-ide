@@ -536,6 +536,29 @@ private actor TabFiles: TextFileAccess {
         #expect(editor.document(for: "b.txt")?.hasUnsavedChanges == true)
     }
 
+    @Test func renameOntoThePathOfAnOpenTabIsRefused() async {
+        // Файла c.txt на диске уже нет (удалён извне), но его вкладка с правками открыта.
+        await open("c.txt", dirty: "mine")
+        await open("b.txt")
+        prompts.names = ["c.txt"]
+        let result = await operations.rename("b.txt")
+        #expect(result.isEmpty)
+        #expect(await log.isEmpty)
+        #expect(prompts.errors.count == 1)
+        #expect(editor.documents.map(\.path) == ["c.txt", "b.txt"])
+    }
+
+    @Test func movingATabDeletedOnDiskIsRefused() async {
+        await open("src/main.swift", dirty: "mine")
+        editor.fileDeletedOnDisk("src/main.swift")
+        prompts.directories = ["lib"]
+        let result = await operations.move(["src"])
+        #expect(result.isEmpty)
+        #expect(await log.isEmpty)
+        #expect(prompts.errors.count == 1)
+        #expect(editor.document(for: "src/main.swift")?.isDeletedOnDisk == true)
+    }
+
     @Test func nothingIsSavedToTheOldPathWhileTheMoveRuns() async {
         await open("b.txt", dirty: "edited")
         let editor = editor

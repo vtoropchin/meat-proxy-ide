@@ -38,7 +38,7 @@ public enum FileOperationRules {
             stem = String(name[..<dot])
             suffix = String(name[dot...])
         }
-        if let range = stem.range(of: #" copy( [0-9]+)?$"#, options: .regularExpression), range.lowerBound != stem.startIndex {
+        if let range = stem.firstMatch(of: /\ copy(\ [0-9]+)?$/)?.range, range.lowerBound != stem.startIndex {
             stem.removeSubrange(range)
         }
         return stem + (number == 1 ? " copy" : " copy \(number)") + suffix

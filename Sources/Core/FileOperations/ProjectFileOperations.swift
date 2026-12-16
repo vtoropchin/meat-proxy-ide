@@ -288,6 +288,7 @@ public final class ProjectFileOperations {
     private func relocate(_ path: RepoPath, to destination: RepoPath) async -> String? {
         await editor.beginRelocation(of: path)
         defer { editor.endRelocation(of: path) }
+        if let error = editor.relocationError(from: path, to: destination) { return error }
         do throws(FileOperationError) {
             try await files.moveItem(atPath: absolute(path), toPath: absolute(destination))
         } catch {
