@@ -339,6 +339,9 @@ public final class GitLogViewController: NSObject {
             neighborName: { [weak self] direction in
                 self?.model.neighborFile(of: path, in: commit, direction: direction)?.fileName
             },
+            neighborID: { [weak self] direction in
+                self?.model.neighborFile(of: path, in: commit, direction: direction)?.rawValue
+            },
             open: { [weak self] direction in
                 guard let self, let next = self.model.neighborFile(of: path, in: commit, direction: direction)
                 else { return }

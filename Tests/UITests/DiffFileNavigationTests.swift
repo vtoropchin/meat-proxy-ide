@@ -188,6 +188,51 @@ import Testing
         #expect(!texts(in: viewer).contains("Last change in the last file"))
     }
 
+    /// Порядок списка сменился (дерево / список, свёрнутый каталог), пока переход взведён.
+    @Test func refreshDisarmsWhenTheNeighborChanged() throws {
+        let (_, viewer, files) = makeViewer()
+        viewer.go(toChange: 1)
+        try press(viewer)
+        #expect(texts(in: viewer).contains("Press F7 again to go to b.bin"))
+        viewer.refreshFileNavigation()
+        #expect(texts(in: viewer).contains("Press F7 again to go to b.bin"), "сосед тот же — взвод остаётся")
+
+        viewer.fileNavigation = DiffFileNavigation(
+            neighborName: { $0 == .forward ? "c.txt" : nil }, open: { files.opened.append($0) })
+        #expect(!texts(in: viewer).contains { $0.hasPrefix("Press") })
+        try press(viewer)
+        #expect(files.opened.isEmpty, "нужно снова два нажатия")
+        #expect(texts(in: viewer).contains("Press F7 again to go to c.txt"))
+    }
+
+    /// Сосед с тем же именем, но другой файл — тоже смена.
+    @Test func armedStepDoesNotOpenAnotherFileWithTheSameName() throws {
+        let (_, viewer, files) = makeViewer()
+        var id = "x/index.ts"
+        viewer.fileNavigation = DiffFileNavigation(
+            neighborName: { _ in "index.ts" }, neighborID: { _ in id },
+            open: { files.opened.append($0) })
+        viewer.go(toChange: 1)
+        try press(viewer)
+        id = "y/index.ts"
+        try press(viewer)
+        #expect(files.opened.isEmpty, "второе нажатие после смены соседа только взводит заново")
+        try press(viewer)
+        #expect(files.opened == [.forward])
+    }
+
+    @Test func refreshClearsTheEdgeMessageWhenANeighborAppears() throws {
+        let (_, viewer, files) = makeViewer()
+        files.index = 2
+        viewer.show(files.document(2), selectionEnabled: false)
+        viewer.go(toChange: 2)
+        try press(viewer)
+        #expect(texts(in: viewer).contains("Last change in the last file"))
+        files.index = 0
+        viewer.refreshFileNavigation()
+        #expect(!texts(in: viewer).contains("Last change in the last file"))
+    }
+
     @Test func stepsWaitWhileTheNeighborIsLoading() throws {
         let (_, viewer, files) = makeViewer()
         viewer.go(toChange: 1)

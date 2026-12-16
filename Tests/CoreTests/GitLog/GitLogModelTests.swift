@@ -1,4 +1,5 @@
 import Core
+import Observation
 import Testing
 
 /// Фейковый git для лога: история по ревизиям, файлы коммитов, запись действий.
@@ -87,7 +88,9 @@ private struct LogGit: GitClient {
         return (model, git)
     }
 
-    private func makeModelWithRepository(limit: Int = 100) async -> (GitLogModel, LogGit, Repository) {
+    private func makeModelWithRepository(
+        limit: Int = 100, fileListMode: CommitFileListViewModeModel? = nil
+    ) async -> (GitLogModel, LogGit, Repository) {
         let git = LogGit()
         await git.state.set(history: ["--all": history, "refs/heads/feature": [history[2], history[3]]])
         await git.state.set(refs: [
@@ -97,7 +100,7 @@ private struct LogGit: GitClient {
         ])
         let repository = Repository(root: RepositoryRoot(path: "/r"), git: git)
         await repository.refresh()
-        return (GitLogModel(repository: repository, limit: limit), git, repository)
+        return (GitLogModel(repository: repository, limit: limit, fileListMode: fileListMode), git, repository)
     }
 
     @Test func reloadReadsAllRefsInTopoOrderWithGraph() async {
@@ -208,8 +211,8 @@ private struct LogGit: GitClient {
     }
 
     /// Модель с коммитом `b`, меняющим файлы в порядке git: README.md, src/a.swift, src/z/b.swift, zz.txt.
-    private func makeFileListModel() async -> GitLogModel {
-        let (model, git) = await makeModel()
+    private func makeFileListModel(fileListMode: CommitFileListViewModeModel? = nil) async -> GitLogModel {
+        let (model, git, _) = await makeModelWithRepository(fileListMode: fileListMode)
         let paths: [RepoPath] = ["README.md", "src/a.swift", "src/z/b.swift", "zz.txt"]
         await git.state.set(files: [
             ObjectID("b"): paths.map { FileDiff(oldPath: $0, newPath: $0, change: .modified) }
@@ -275,6 +278,85 @@ private struct LogGit: GitClient {
         model.toggleFileListMode()
         #expect(model.selectedFileRow == .file("src/z/b.swift"))
         #expect(model.fileRows.map(\.id).contains(.file("src/z/b.swift")))
+    }
+
+    @Test func collapsingDirectoryWithSelectedDirectoryInsideSelectsTheCollapsedOne() async {
+        let model = await makeFileListModel()
+        model.selectFile("README.md")
+        model.selectFileRow(.directory("src/z"))
+        model.setDirectory("src", expanded: false)
+        #expect(model.selectedFileRow == .directory("src"))
+        #expect(model.fileRows.map(\.id).contains(.directory("src")), "выделение — на видимой строке")
+        #expect(model.selectedFile == "README.md")
+    }
+
+    @Test func collapsingUnrelatedDirectoryKeepsSelectedDirectory() async {
+        let model = await makeFileListModel()
+        model.selectFileRow(.directory("src"))
+        model.setDirectory("src/z", expanded: false)
+        #expect(model.selectedFileRow == .directory("src"), "предок сворачиваемого остаётся выделен")
+    }
+
+    @Test func modeChangeFromAnotherWindowRevealsSelectedFile() async {
+        let mode = CommitFileListViewModeModel()
+        let a = await makeFileListModel(fileListMode: mode)
+        let b = await makeFileListModel(fileListMode: mode)
+        a.selectFile("src/z/b.swift")
+        a.setDirectory("src", expanded: false)
+        a.setDirectory("src/z", expanded: false)
+        b.toggleFileListMode()
+        b.toggleFileListMode()
+        #expect(mode.mode == .tree)
+        #expect(a.collapsedDirectories.isEmpty)
+        #expect(a.selectedFileRow == .file("src/z/b.swift"))
+        #expect(a.fileRows.map(\.id).contains(.file("src/z/b.swift")))
+    }
+
+    @Test func modeChangeFromAnotherWindowDropsDirectorySelection() async {
+        let mode = CommitFileListViewModeModel()
+        let a = await makeFileListModel(fileListMode: mode)
+        a.selectFile("zz.txt")
+        a.selectFileRow(.directory("src"))
+        mode.toggle()
+        mode.toggle()
+        #expect(a.selectedFileRow == .file("zz.txt"))
+    }
+
+    @Test func modeObserverDoesNotKeepTheModelAlive() async {
+        let mode = CommitFileListViewModeModel()
+        var model: GitLogModel? = GitLogModel(
+            repository: Repository(root: RepositoryRoot(path: "/r"), git: LogGit()), fileListMode: mode)
+        weak let released = model
+        model = nil
+        #expect(released == nil)
+        mode.toggle()
+    }
+
+    /// Соседи F7 наблюдаемы: встраивание диффа узнаёт о смене видимого порядка.
+    @Test func neighborChangesAreObservable() async {
+        let mode = CommitFileListViewModeModel()
+        let model = await makeFileListModel(fileListMode: mode)
+        let commit = ObjectID("b")
+        func changes(_ action: () -> Void) -> Bool {
+            let flag = Flag()
+            withObservationTracking {
+                _ = model.neighborFile(of: "README.md", in: commit, direction: .backward)
+            } onChange: {
+                flag.value = true
+            }
+            action()
+            return flag.value
+        }
+        #expect(model.neighborFile(of: "README.md", in: commit, direction: .backward) == "src/a.swift")
+        #expect(changes { model.setDirectory("src", expanded: false) })
+        #expect(model.neighborFile(of: "README.md", in: commit, direction: .backward) == nil)
+        #expect(changes { model.setDirectory("src", expanded: true) })
+        #expect(changes { mode.toggle() })
+        #expect(model.neighborFile(of: "README.md", in: commit, direction: .backward) == nil)
+    }
+
+    private final class Flag: @unchecked Sendable {
+        var value = false
     }
 
     @Test func directoriesAreExpandedAgainForAnotherCommit() async {

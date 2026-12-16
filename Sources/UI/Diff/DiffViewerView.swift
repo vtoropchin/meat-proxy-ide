@@ -59,7 +59,7 @@ public final class DiffViewerView: NSView, NSMenuItemValidation {
     /// Переход к соседнему файлу списка на краю диффа; `nil` — встраивание его не поддерживает
     /// (F7 на последнем изменении только сигналит).
     public var fileNavigation: DiffFileNavigation? {
-        didSet { updateNavigationState() }
+        didSet { refreshFileNavigation() }
     }
 
     /// Показано «Loading…»: документ ещё придёт, шаги F7 / ⇧F7 ждут его.
@@ -67,6 +67,8 @@ public final class DiffViewerView: NSView, NSMenuItemValidation {
 
     /// Направление, в котором переход к соседнему файлу взведён предыдущим нажатием.
     private var armed: DiffStepDirection?
+    /// Сосед (`DiffFileNavigation.neighborID`), к которому взведён переход.
+    private var armedNeighbor: String?
     /// Подсказка или сообщение о крае вместо счётчика в заголовке.
     private var statusMessage: String?
     /// Файл открыт переходом F7 / ⇧F7: на следующем показанном документе встать на первое
@@ -171,8 +173,23 @@ public final class DiffViewerView: NSView, NSMenuItemValidation {
         pendingEntry = nil
     }
 
-    /// Соседние файлы списка изменились (выделение переехало): кнопки пересчитываются.
+    /// Соседние файлы списка могли измениться (список обновился, сменился порядок показа):
+    /// кнопки пересчитываются, взвод к прежнему соседу и устаревшее сообщение о крае снимаются.
+    /// Соседи читаются в обе стороны всегда: встраивание, вызвавшее это внутри
+    /// `withObservationTracking`, так подписывается на их источник.
     public func refreshFileNavigation() {
+        let neighbors: [DiffStepDirection: String?] = [
+            .forward: fileNavigation?.neighborID(.forward), .backward: fileNavigation?.neighborID(.backward),
+        ]
+        if let armed {
+            if neighbors[armed] != armedNeighbor {
+                self.armed = nil
+                statusMessage = nil
+            }
+        } else if let message = statusMessage,
+            neighbors.contains(where: { $0.value != nil && message == DiffFileStepping.edgeMessage(for: $0.key) }) {
+            statusMessage = nil
+        }
         updateNavigationState()
     }
 
@@ -225,6 +242,8 @@ public final class DiffViewerView: NSView, NSMenuItemValidation {
         // Соседний файл ещё грузится: пропускать его нажатием нельзя.
         if isLoading { return true }
         pendingEntry = nil
+        // Сосед сменился после взвода, а сигнал ещё не дошёл: не открывать файл, которого не было в подсказке.
+        if let armed, fileNavigation?.neighborID(armed) != armedNeighbor { self.armed = nil }
         let outcome = DiffFileStepping.step(
             direction, current: currentChange,
             row: topVisibleRow(in: layoutMode) + (direction == .backward ? 1 : 0), in: document, layout: layoutMode,
@@ -235,6 +254,7 @@ public final class DiffViewerView: NSView, NSMenuItemValidation {
             return true
         case .arm(let direction):
             armed = direction
+            armedNeighbor = fileNavigation?.neighborID(direction)
             statusMessage = fileNavigation?.neighborName(direction).map {
                 DiffFileStepping.hint(for: direction, neighborName: $0)
             }
