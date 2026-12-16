@@ -42,7 +42,8 @@ public enum LogAction: Equatable, Sendable {
 ///
 /// История читается через `Repository.reader` (порт `HistoryReading`) вне главного потока;
 /// граф раскладывается там же. Действия идут методами `Repository`, после них снимок
-/// репозитория обновляется, и лог перечитывается при изменении ссылок (`refsChanged()`).
+/// репозитория обновляется, и лог перечитывается при изменении ссылок, а также при смене HEAD
+/// (фильтр HEAD; «все ветки» — при detached HEAD), см. `refsChanged()`.
 @MainActor
 @Observable
 public final class GitLogModel {
@@ -103,6 +104,8 @@ public final class GitLogModel {
     @ObservationIgnored private var detailsGeneration = 0
     /// Ссылки, с которыми запрошена последняя загрузка (идущая или завершённая).
     @ObservationIgnored private var requestedRefs: [Ref]?
+    /// HEAD, с которым запрошена последняя загрузка; важен для фильтра `.head` и для `.all` при detached HEAD.
+    @ObservationIgnored private var requestedHead: HeadPosition?
     @ObservationIgnored private var detailsTask: Task<Void, Never>?
     @ObservationIgnored private var isObservingRefs = false
     @ObservationIgnored private var indexByID: [ObjectID: Int] = [:]
@@ -144,6 +147,7 @@ public final class GitLogModel {
         let current = generation
         let refs = repository.refs
         requestedRefs = refs
+        requestedHead = headPosition
         let query = LogQuery(revisions: filter.revisions, maxCount: limit + 1, topoOrder: true)
         isLoading = true
         let task = Task { await load(query, refs: refs, generation: current) }
@@ -187,6 +191,7 @@ public final class GitLogModel {
     private func observeRefs() {
         withObservationTracking {
             _ = repository.refs
+            _ = repository.status
         } onChange: { [weak self] in
             // onChange приходит до записи нового значения: читаем на следующем ходу.
             Task { @MainActor [weak self] in
@@ -197,17 +202,39 @@ public final class GitLogModel {
         }
     }
 
-    /// Ссылки репозитория изменились (новый коммит, checkout, fetch): перечитать, если они
-    /// отличаются от тех, с которыми лог читался.
+    /// Ссылки или HEAD могли измениться (новый коммит, checkout, fetch): перечитать, если ссылки
+    /// отличаются от тех, с которыми лог читался, или сменился HEAD при фильтре `.head` либо при
+    /// `.all` и detached HEAD. При фильтре по ветке HEAD не учитывается.
     public func refsChanged() async {
-        guard requestedRefs != repository.refs else { return }
+        guard requestedRefs != repository.refs || (requestedHead != headPosition && headAffectsLog)
+        else { return }
         // Ветки фильтра больше нет (удалена, prune): показывается вся история.
-        if let branch = filter.branch, !repository.refs.contains(where: { $0.fullName == branch }) {
-            filter.branch = nil
+        if case .branch(let branch) = filter.branch, !repository.refs.contains(where: { $0.fullName == branch }) {
+            filter.branch = .all
             await waitUntilLoaded()
             return
         }
         await reload()
+    }
+
+    /// Входит ли HEAD в читаемую историю помимо ссылок: коммит и checkout в detached HEAD ссылок
+    /// не меняют, а `git log --all` включает HEAD.
+    private var headAffectsLog: Bool {
+        switch filter.branch {
+        case .head: true
+        case .all: headPosition.name == nil
+        case .branch: false
+        }
+    }
+
+    /// Текущая ветка и коммит HEAD по последнему status (без upstream и изменений файлов).
+    private struct HeadPosition: Equatable {
+        var name: String?
+        var commit: ObjectID?
+    }
+
+    private var headPosition: HeadPosition {
+        HeadPosition(name: repository.status?.branch.name, commit: repository.status?.branch.head)
     }
 
     /// Выбрать коммит и прочитать его файлы.

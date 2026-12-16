@@ -128,6 +128,32 @@ private final class NoLayoutStore: WindowLayoutStore {
         #expect(panel.branchPopUp.itemTitles.contains("main"))
     }
 
+    @Test func branchMenuHasHeadItemThatFiltersByHead() async {
+        let (window, panel) = await makePanel(count: 5)
+        defer { window.close() }
+        let popUp = panel.branchPopUp
+        #expect(popUp.itemTitles.prefix(2) == ["All branches", "HEAD (Current Branch)"])
+        #expect(popUp.item(at: 2)?.isSeparatorItem == true)
+        #expect(popUp.indexOfSelectedItem == 0 && panel.model.filter.branch == .all)
+
+        popUp.selectItem(at: 1)
+        popUp.sendAction(popUp.action, to: popUp.target)
+        #expect(panel.model.filter.branch == .head)
+        await settle()
+        #expect(popUp.titleOfSelectedItem == "HEAD (Current Branch)", "после перестройки меню пункт отмечен")
+
+        let main = popUp.indexOfItem(withTitle: "main")
+        popUp.selectItem(at: main)
+        popUp.sendAction(popUp.action, to: popUp.target)
+        #expect(panel.model.filter.branch == .branch("refs/heads/main"))
+        await settle()
+        #expect(popUp.titleOfSelectedItem == "main")
+
+        popUp.selectItem(at: 0)
+        popUp.sendAction(popUp.action, to: popUp.target)
+        #expect(panel.model.filter.branch == .all)
+    }
+
     @Test func subjectCellIsOneTruncatedLineWithFullMessageTooltip() {
         let signature = Signature(name: "Dev", email: "dev@example.com", timestamp: 0)
         let commit = Commit(
