@@ -219,7 +219,7 @@ private func eventually(_ condition: () -> Bool) async {
         #expect(selectedNames(view) == ["r"])
     }
 
-    @Test func rightOnEmptyExpandedDirectoryDoesNothing() async {
+    @Test func rightOnEmptyExpandedDirectoryMovesToNextRow() async {
         await disk.set("/r", [dir("empty"), file("a.swift")])
         let (view, _) = makeView()
         await eventually { view.outlineView.numberOfRows == 3 }
@@ -228,7 +228,7 @@ private func eventually(_ condition: () -> Bool) async {
         await eventually { empty.isLoaded }
         view.outlineView.selectRowIndexes(IndexSet(integer: view.outlineView.row(forItem: empty)), byExtendingSelection: false)
         press(view, keyCode: 124)
-        #expect(selectedNames(view) == ["empty"])
+        #expect(selectedNames(view) == ["a.swift"])
         #expect(view.outlineView.isItemExpanded(empty))
     }
 

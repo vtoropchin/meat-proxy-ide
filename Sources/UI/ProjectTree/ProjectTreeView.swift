@@ -402,7 +402,7 @@ final class ProjectOutlineView: NSOutlineView {
         case (36, []), (76, []), (125, [.command]):
             onOpen()
         default:
-            guard !handleTreeArrow(event) else { return }
+            guard !handleTreeArrow(event, isLoading: { ($0 as? ProjectTreeNode)?.isLoaded == false }) else { return }
             super.keyDown(with: event)
         }
     }

@@ -12,18 +12,21 @@ public enum TreeArrowAction: Equatable, Sendable {
 }
 
 /// ← / → в деревьях файлов (как в JetBrains): → раскрывает каталог, следующее → выделяет первого
-/// ребёнка, → на файле идёт на следующую видимую строку (глубже или выше по дереву — как ↓);
+/// ребёнка, → на файле и на раскрытом пустом каталоге идёт на следующую видимую строку (глубже или
+/// выше по дереву — как ↓); раскрытый каталог, чьи дети ещё читаются, → не покидает;
 /// ← сворачивает раскрытый каталог, иначе выделяет родителя.
 public enum TreeArrowNavigation {
-    /// `hasChildren` — показанные дети: у ещё не загруженного каталога их нет.
+    /// `hasChildren` — показанные дети; `isLoading` — дети каталога ещё читаются (их пока нет).
     public static func action(
-        for direction: TreeArrowDirection, isDirectory: Bool, isExpanded: Bool, hasChildren: Bool, hasParent: Bool
+        for direction: TreeArrowDirection, isDirectory: Bool, isExpanded: Bool, hasChildren: Bool, hasParent: Bool,
+        isLoading: Bool = false
     ) -> TreeArrowAction {
         switch direction {
         case .right:
             guard isDirectory else { return .selectNext }
             guard isExpanded else { return .expand }
-            return hasChildren ? .selectFirstChild : .nothing
+            if hasChildren { return .selectFirstChild }
+            return isLoading ? .nothing : .selectNext
         case .left:
             if isDirectory && isExpanded { return .collapse }
             return hasParent ? .selectParent : .nothing

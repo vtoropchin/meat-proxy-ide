@@ -28,8 +28,8 @@ import Testing
         make(.right, dir: true, parent: false, .expand),
         make(.right, dir: true, expanded: true, children: true, .selectFirstChild),
         make(.right, dir: true, expanded: true, children: true, parent: false, .selectFirstChild),
-        // пустой или ещё не загруженный раскрытый каталог
-        make(.right, dir: true, expanded: true, .nothing),
+        // раскрытый пустой каталог — дальше, как ↓
+        make(.right, dir: true, expanded: true, .selectNext),
         make(.right, dir: false, .selectNext),
         make(.right, dir: false, parent: false, .selectNext),
         // ←
@@ -42,6 +42,11 @@ import Testing
         make(.left, dir: false, parent: false, .nothing),
     ])
     func action(_ c: Case) {
+        if c.direction == .right && c.isExpanded && !c.hasChildren {
+            #expect(TreeArrowNavigation.action(
+                for: .right, isDirectory: c.isDirectory, isExpanded: true, hasChildren: false, hasParent: c.hasParent,
+                isLoading: true) == .nothing, "дети ещё читаются — ждать")
+        }
         #expect(TreeArrowNavigation.action(
             for: c.direction, isDirectory: c.isDirectory, isExpanded: c.isExpanded,
             hasChildren: c.hasChildren, hasParent: c.hasParent) == c.expected)
