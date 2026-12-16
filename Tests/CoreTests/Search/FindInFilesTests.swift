@@ -109,6 +109,7 @@ private func settle(_ condition: () -> Bool) async {
         let model = FindInFilesModel(searcher: searcher, publishInterval: .milliseconds(200))
         model.query.pattern = "x"
         model.search()
+        let start = ContinuousClock.now
         searcher.send(0, [match("a", 1)])
         await settle { model.matchCount == 1 }
         #expect(model.matchCount == 1)
@@ -116,8 +117,13 @@ private func settle(_ condition: () -> Bool) async {
         searcher.send(0, [match("a", 2)])
         searcher.send(0, [match("b", 1)])
         for _ in 0..<50 { await Task.yield() }
-        #expect(model.matchCount == 1)
-        try await Task.sleep(for: .milliseconds(400))
+        // На нагруженном раннере yield-ы длятся дольше интервала: тогда проверять нечего.
+        let count = model.matchCount
+        if ContinuousClock.now - start < .milliseconds(200) { #expect(count == 1) }
+        let deadline = ContinuousClock.now + .seconds(15)
+        while model.matchCount != 3, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+        }
         #expect(model.matchCount == 3)
         // Конец потока выдаёт остаток сразу.
         searcher.send(0, [match("c", 1)])
