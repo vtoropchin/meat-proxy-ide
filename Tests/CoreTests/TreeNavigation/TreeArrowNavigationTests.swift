@@ -30,8 +30,8 @@ import Testing
         make(.right, dir: true, expanded: true, children: true, parent: false, .selectFirstChild),
         // пустой или ещё не загруженный раскрытый каталог
         make(.right, dir: true, expanded: true, .nothing),
-        make(.right, dir: false, .nothing),
-        make(.right, dir: false, parent: false, .nothing),
+        make(.right, dir: false, .selectNext),
+        make(.right, dir: false, parent: false, .selectNext),
         // ←
         make(.left, dir: true, expanded: true, children: true, .collapse),
         make(.left, dir: true, expanded: true, .collapse),

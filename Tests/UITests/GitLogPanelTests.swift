@@ -485,7 +485,15 @@ private final class NoLayoutStore: WindowLayoutStore {
         #expect(panel.tableView.selectedRow == 1)
 
         try await pressKey(right.0, keyCode: right.1, in: window)
-        #expect(panel.model.selectedFileRow == .file("src/a.txt"), "→ на файле — ничего")
+        #expect(panel.model.selectedFileRow == .file("src/b.txt"), "→ на файле — следующая строка")
+        try await pressKey(right.0, keyCode: right.1, in: window)
+        #expect(panel.model.selectedFileRow == .file("z.txt"), "→ уходит на уровень выше")
+        #expect(context.editor.commitDiff == CommitDiffTab(commit: commit, path: "z.txt"))
+        try await pressKey(right.0, keyCode: right.1, in: window)
+        #expect(panel.model.selectedFileRow == .file("z.txt"), "последняя строка — ничего")
+        list.selectRowIndexes([1], byExtendingSelection: false)
+        for _ in 0..<10 { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(panel.model.selectedFileRow == .file("src/a.txt"))
 
         try await pressKey(left.0, keyCode: left.1, in: window)
         #expect(panel.model.selectedFileRow == .directory("src"), "← на файле — родитель")

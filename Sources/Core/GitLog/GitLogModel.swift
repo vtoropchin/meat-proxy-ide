@@ -367,6 +367,8 @@ public final class GitLogModel {
             if let child { return .select(child) }
         case .selectParent:
             if let parent { return .select(parent) }
+        case .selectNext:
+            if index + 1 < rows.count { return .select(rows[index + 1].id) }
         case .nothing:
             break
         }

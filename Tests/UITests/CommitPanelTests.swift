@@ -218,7 +218,9 @@ private final class NoLayoutStore: WindowLayoutStore {
         defer { NotificationCenter.default.removeObserver(observer) }
 
         arrow(outline, keyCode: 124)
-        #expect(outline.selectedRowIndexes == [2], "→ на файле — ничего")
+        #expect(outline.selectedRowIndexes == [3], "→ на файле — следующая строка, как ↓")
+        outline.selectRowIndexes(IndexSet(integer: 2), byExtendingSelection: false)
+        selectionChanges = 0
         arrow(outline, keyCode: 123)
         #expect(outline.selectedRowIndexes == [1], "← на файле — родитель")
         #expect(selectionChanges == 1, "переход — обычная смена выделения, как ↓")

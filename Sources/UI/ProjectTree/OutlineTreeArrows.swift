@@ -25,6 +25,7 @@ extension NSOutlineView {
         case .collapse: collapseItem(item)
         case .selectFirstChild: selectTreeItem(child(0, ofItem: item))
         case .selectParent: selectTreeItem(parent)
+        case .selectNext: if selectedRow + 1 < numberOfRows { selectTreeItem(self.item(atRow: selectedRow + 1)) }
         case .nothing: break
         }
         return true

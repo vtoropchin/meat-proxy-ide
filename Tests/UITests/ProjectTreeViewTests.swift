@@ -199,8 +199,12 @@ private func eventually(_ condition: () -> Bool) async {
         await eventually { view.outlineView.numberOfRows == 4 }
         press(view, keyCode: 124)
         #expect(selectedNames(view) == ["main.swift"])
+        // → на файле — следующая строка, в том числе выше по дереву; на последней — ничего.
         press(view, keyCode: 124)
-        #expect(selectedNames(view) == ["main.swift"])
+        #expect(selectedNames(view) == ["a.swift"])
+        press(view, keyCode: 124)
+        #expect(selectedNames(view) == ["a.swift"])
+        view.outlineView.selectRowIndexes(IndexSet(integer: view.outlineView.row(forItem: node(view, "main.swift"))), byExtendingSelection: false)
 
         press(view, keyCode: 123)
         #expect(selectedNames(view) == ["src"])

@@ -168,7 +168,7 @@ registry.setEditorArea { context in NSHostingView(rootView: EditorAreaView(conte
   `ButtonTooltipAudit.hoverViolations` (`Tests/UITests/ButtonTooltipTests.swift`): каждая
   кнопка-значок собранной панели — `HoverIconButton`; SwiftUI-кнопки аудит не видит, их проверяют на ревью.
 - В деревьях файлов ← / → без модификаторов при одной выделенной строке идут по `Core.TreeArrowNavigation`
-  (→ раскрыть, затем первый ребёнок; ← свернуть, иначе родитель): `NSOutlineView` подключает
+  (→ раскрыть, затем первый ребёнок, на файле — следующая видимая строка, как ↓; ← свернуть, иначе родитель): `NSOutlineView` подключает
   `handleTreeArrow(_:)` в `keyDown`, SwiftUI `List` файлов коммита — `GitLogModel.handleFileTreeArrow`.
 - Поля ввода не рисуют системную рамку фокуса: SwiftUI — `.noFocusRing()`, AppKit — `disableFocusRing()` (`Sources/UI/Controls/NoFocusRing.swift`). Защита — `Tests/UITests/NoFocusRingTests.swift`.
 

@@ -5,11 +5,15 @@ public enum TreeArrowDirection: Sendable {
 
 /// Что делает стрелка с выделенной строкой дерева.
 public enum TreeArrowAction: Equatable, Sendable {
-    case expand, collapse, selectFirstChild, selectParent, nothing
+    case expand, collapse, selectFirstChild, selectParent
+    /// Следующая видимая строка, как ↓ (у последней строки — ничего).
+    case selectNext
+    case nothing
 }
 
 /// ← / → в деревьях файлов (как в JetBrains): → раскрывает каталог, следующее → выделяет первого
-/// ребёнка; ← сворачивает раскрытый каталог, иначе выделяет родителя.
+/// ребёнка, → на файле идёт на следующую видимую строку (глубже или выше по дереву — как ↓);
+/// ← сворачивает раскрытый каталог, иначе выделяет родителя.
 public enum TreeArrowNavigation {
     /// `hasChildren` — показанные дети: у ещё не загруженного каталога их нет.
     public static func action(
@@ -17,7 +21,7 @@ public enum TreeArrowNavigation {
     ) -> TreeArrowAction {
         switch direction {
         case .right:
-            guard isDirectory else { return .nothing }
+            guard isDirectory else { return .selectNext }
             guard isExpanded else { return .expand }
             return hasChildren ? .selectFirstChild : .nothing
         case .left:
