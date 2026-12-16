@@ -317,6 +317,7 @@ final class ChangeOutlineView: NSOutlineView {
     var onOpen: (() -> Void)?
 
     override func keyDown(with event: NSEvent) {
+        guard !handleTreeArrow(event) else { return }
         let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         switch event.charactersIgnoringModifiers {
         case " " where modifiers.isEmpty:

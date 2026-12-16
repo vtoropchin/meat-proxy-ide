@@ -194,6 +194,68 @@ private final class NoLayoutStore: WindowLayoutStore {
         #expect(panel.workflow.inclusion.included == ["src/b.txt", "notes.txt"])
     }
 
+    private func arrowEvent(keyCode: UInt16, modifiers: NSEvent.ModifierFlags = []) -> NSEvent {
+        let characters = keyCode == 123 ? "\u{F702}" : "\u{F703}"
+        return NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: modifiers.union([.numericPad, .function]), timestamp: 0,
+            windowNumber: 0, context: nil, characters: characters, charactersIgnoringModifiers: characters,
+            isARepeat: false, keyCode: keyCode)!
+    }
+
+    private func arrow(_ outline: NSOutlineView, keyCode: UInt16) {
+        outline.keyDown(with: arrowEvent(keyCode: keyCode))
+    }
+
+    @Test func arrowsWalkTheChangeTreeLikeJetBrains() async {
+        let (_, panel, window) = await makePanel()
+        defer { window.close() }
+        let outline = outline(panel)
+        outline.selectRowIndexes(IndexSet(integer: 2), byExtendingSelection: false)  // src/a.txt
+        var selectionChanges = 0
+        let observer = NotificationCenter.default.addObserver(
+            forName: NSOutlineView.selectionDidChangeNotification, object: outline, queue: nil
+        ) { _ in MainActor.assumeIsolated { selectionChanges += 1 } }
+        defer { NotificationCenter.default.removeObserver(observer) }
+
+        arrow(outline, keyCode: 124)
+        #expect(outline.selectedRowIndexes == [2], "→ на файле — ничего")
+        arrow(outline, keyCode: 123)
+        #expect(outline.selectedRowIndexes == [1], "← на файле — родитель")
+        #expect(selectionChanges == 1, "переход — обычная смена выделения, как ↓")
+        arrow(outline, keyCode: 123)
+        #expect(titles(outline) == ["Changes", "src", "Unversioned Files", "notes.txt"])
+        #expect(outline.selectedRowIndexes == [1])
+        arrow(outline, keyCode: 123)
+        #expect(outline.selectedRowIndexes == [0])
+        arrow(outline, keyCode: 124)
+        #expect(outline.selectedRowIndexes == [1], "→ на раскрытой группе — первый ребёнок")
+        arrow(outline, keyCode: 124)
+        #expect(titles(outline) == ["Changes", "src", "a.txt", "b.txt", "Unversioned Files", "notes.txt"])
+        #expect(outline.selectedRowIndexes == [1], "→ на свёрнутом только раскрывает")
+        arrow(outline, keyCode: 124)
+        #expect(outline.selectedRowIndexes == [2])
+
+        outline.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+        arrow(outline, keyCode: 123)
+        #expect(!outline.isItemExpanded(outline.item(atRow: 0)))
+        arrow(outline, keyCode: 123)
+        #expect(outline.selectedRowIndexes == [0], "верхний уровень — ничего")
+    }
+
+    @Test func changeTreeArrowRuleNeedsSingleSelectionAndNoModifiers() async {
+        let (_, panel, window) = await makePanel()
+        defer { window.close() }
+        let outline = outline(panel)
+        outline.selectRowIndexes(IndexSet([2, 3]), byExtendingSelection: false)
+        arrow(outline, keyCode: 123)
+        #expect(outline.selectedRowIndexes == [2, 3])
+        outline.selectRowIndexes(IndexSet(integer: 2), byExtendingSelection: false)
+        for modifiers: NSEvent.ModifierFlags in [.command, .option, .shift, .control] {
+            #expect(!outline.handleTreeArrow(arrowEvent(keyCode: 123, modifiers: modifiers)))
+        }
+        #expect(outline.selectedRowIndexes == [2])
+    }
+
     @Test func messageEnablesCommitAndCommitAndPushRuns() async {
         let (git, panel, _) = await makePanel()
         let commitButton = panel.descendants(of: NSButton.self).first { $0.title == "Commit" }!

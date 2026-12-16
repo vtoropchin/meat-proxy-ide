@@ -38,6 +38,14 @@ public enum LogAction: Equatable, Sendable {
     case revert
 }
 
+/// Что сделала стрелка в дереве файлов коммита.
+public enum FileTreeArrowOutcome: Equatable, Sendable {
+    /// Выделение не меняется.
+    case handled
+    /// Выделить строку, как при выборе её в списке.
+    case select(CommitFileRow.ID)
+}
+
 /// Модель панели Git log: история с графом, фильтр, выбранный коммит и его детали, действия.
 ///
 /// История читается через `Repository.reader` (порт `HistoryReading`) вне главного потока;
@@ -335,6 +343,34 @@ public final class GitLogModel {
 
     public func toggleDirectory(_ path: String) {
         setDirectory(path, expanded: collapsedDirectories.contains(path))
+    }
+
+    /// ← / → в дереве файлов (`TreeArrowNavigation`); `nil` — плоский список или нет выделенной строки,
+    /// клавиша не обработана. Свернуть и раскрыть модель делает сама, переход выделения выполняет
+    /// список — как выбор строки, с открытием диффа файла.
+    public func handleFileTreeArrow(_ direction: TreeArrowDirection) -> FileTreeArrowOutcome? {
+        guard fileListMode.mode == .tree else { return nil }
+        let rows = fileRows
+        guard let index = rows.firstIndex(where: { $0.id == selectedFileRow }) else { return nil }
+        let row = rows[index]
+        var directory: (path: String, isExpanded: Bool)?
+        if case .directory(let path, _, let isExpanded) = row.kind { directory = (path, isExpanded) }
+        let child = index + 1 < rows.count && rows[index + 1].depth > row.depth ? rows[index + 1].id : nil
+        let parent = rows[..<index].last { $0.depth < row.depth }?.id
+        let action = TreeArrowNavigation.action(
+            for: direction, isDirectory: directory != nil, isExpanded: directory?.isExpanded ?? false,
+            hasChildren: child != nil, hasParent: parent != nil)
+        switch action {
+        case .expand, .collapse:
+            if let directory { setDirectory(directory.path, expanded: action == .expand) }
+        case .selectFirstChild:
+            if let child { return .select(child) }
+        case .selectParent:
+            if let parent { return .select(parent) }
+        case .nothing:
+            break
+        }
+        return .handled
     }
 
     /// Переключить дерево и плоский список (во всех окнах).

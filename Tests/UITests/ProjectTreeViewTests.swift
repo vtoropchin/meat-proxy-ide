@@ -166,6 +166,90 @@ private func eventually(_ condition: () -> Bool) async {
         #expect(rows(view) == ["r", "src", "main.swift"])
     }
 
+    private func event(keyCode: UInt16, modifiers: NSEvent.ModifierFlags = []) -> NSEvent {
+        let characters = keyCode == 123 ? "\u{F702}" : "\u{F703}"
+        return NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: modifiers.union([.numericPad, .function]), timestamp: 0,
+            windowNumber: 0, context: nil, characters: characters, charactersIgnoringModifiers: characters,
+            isARepeat: false, keyCode: keyCode)!
+    }
+
+    private func press(_ view: ProjectTreeView, keyCode: UInt16) {
+        view.outlineView.keyDown(with: event(keyCode: keyCode))
+    }
+
+    private func selectedNames(_ view: ProjectTreeView) -> [String] {
+        view.outlineView.selectedRowIndexes.compactMap { (view.outlineView.item(atRow: $0) as? ProjectTreeNode)?.name }
+    }
+
+    @Test func rightExpandsThenSelectsFirstChildLeftGoesBack() async {
+        await disk.set("/r", [dir("src"), file("a.swift")])
+        await disk.set("/r/src", [file("main.swift")])
+        let (view, _) = makeView()
+        await eventually { view.outlineView.numberOfRows == 3 }
+        view.outlineView.selectRowIndexes(IndexSet(integer: view.outlineView.row(forItem: node(view, "src"))), byExtendingSelection: false)
+
+        press(view, keyCode: 124)
+        #expect(view.outlineView.isItemExpanded(node(view, "src")))
+        #expect(selectedNames(view) == ["src"])
+        // Раскрыт, но дети ещё читаются: ничего.
+        press(view, keyCode: 124)
+        #expect(selectedNames(view) == ["src"])
+
+        await eventually { view.outlineView.numberOfRows == 4 }
+        press(view, keyCode: 124)
+        #expect(selectedNames(view) == ["main.swift"])
+        press(view, keyCode: 124)
+        #expect(selectedNames(view) == ["main.swift"])
+
+        press(view, keyCode: 123)
+        #expect(selectedNames(view) == ["src"])
+        press(view, keyCode: 123)
+        #expect(!view.outlineView.isItemExpanded(node(view, "src")))
+        #expect(selectedNames(view) == ["src"])
+        press(view, keyCode: 123)
+        #expect(selectedNames(view) == ["r"])
+        press(view, keyCode: 123)
+        #expect(!view.outlineView.isItemExpanded(node(view, "r")))
+        press(view, keyCode: 123)
+        #expect(selectedNames(view) == ["r"])
+    }
+
+    @Test func rightOnEmptyExpandedDirectoryDoesNothing() async {
+        await disk.set("/r", [dir("empty"), file("a.swift")])
+        let (view, _) = makeView()
+        await eventually { view.outlineView.numberOfRows == 3 }
+        let empty = node(view, "empty")!
+        view.outlineView.expandItem(empty)
+        await eventually { empty.isLoaded }
+        view.outlineView.selectRowIndexes(IndexSet(integer: view.outlineView.row(forItem: empty)), byExtendingSelection: false)
+        press(view, keyCode: 124)
+        #expect(selectedNames(view) == ["empty"])
+        #expect(view.outlineView.isItemExpanded(empty))
+    }
+
+    @Test func arrowRuleNeedsSingleSelectionAndNoModifiers() async {
+        await disk.set("/r", [dir("src"), file("a.swift")])
+        await disk.set("/r/src", [file("main.swift"), file("x.swift")])
+        let (view, _) = makeView()
+        await eventually { view.outlineView.numberOfRows == 3 }
+        view.outlineView.expandItem(node(view, "src"))
+        await eventually { view.outlineView.numberOfRows == 5 }
+        let row = { view.outlineView.row(forItem: node(view, $0)) }
+
+        view.outlineView.selectRowIndexes(IndexSet([row("main.swift"), row("x.swift")]), byExtendingSelection: false)
+        press(view, keyCode: 123)
+        #expect(selectedNames(view) == ["main.swift", "x.swift"])
+
+        view.outlineView.selectRowIndexes(IndexSet(integer: row("main.swift")), byExtendingSelection: false)
+        // С модификаторами клавиша остаётся `NSOutlineView`.
+        for modifiers: NSEvent.ModifierFlags in [.command, .option, .shift, .control] {
+            #expect(!view.outlineView.handleTreeArrow(event(keyCode: 123, modifiers: modifiers)))
+            #expect(!view.outlineView.handleTreeArrow(event(keyCode: 124, modifiers: modifiers)))
+        }
+        #expect(selectedNames(view) == ["main.swift"])
+    }
+
     @Test func namesAreColoredByStatus() async {
         await disk.set("/r", [dir("build"), file("a.swift"), file("b.swift"), file("c.swift")])
         git.set([
