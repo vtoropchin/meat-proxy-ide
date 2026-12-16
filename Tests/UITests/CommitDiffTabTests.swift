@@ -1,5 +1,6 @@
 import AppKit
 import Core
+import Observation
 import Testing
 @testable import UI
 
@@ -23,6 +24,13 @@ private struct NoFiles: TextFileAccess {
     }
 
     func write(_ bytes: [UInt8], to path: RepoPath) async throws(EditorFileError) {}
+}
+
+/// «Список файлов лога» с меняющимся порядком.
+@MainActor
+@Observable
+private final class FileOrder {
+    var files: [RepoPath] = ["a.swift", "b.swift"]
 }
 
 /// Preview-вкладка диффа коммита в центральной области (`EditorPanesContainer`).
@@ -146,6 +154,50 @@ private struct NoFiles: TextFileAccess {
         viewer.go(toChange: 2)
         try press()
         #expect(pane.viewer.source == .commit(commit, "b.swift"))
+    }
+
+    /// Видимый порядок файлов сменился (дерево / список, свёрнутый каталог): подсказка взвода
+    /// про прежнего соседа снимается без действий в диффе.
+    @Test func orderChangeInTheLogDisarmsTheCommitDiff() async throws {
+        let session = EditorSession(files: NoFiles(), baseline: nil)
+        let order = FileOrder()
+        let container = EditorPanesContainer(
+            session: session, reader: CommitDiffReader(),
+            commitDiffNavigation: { tab in
+                @MainActor func neighbor(_ direction: DiffStepDirection) -> RepoPath? {
+                    DiffFileStepping.neighbor(of: tab.path, in: order.files, direction: direction)
+                }
+                return DiffFileNavigation(
+                    neighborName: { neighbor($0)?.fileName },
+                    neighborID: { neighbor($0)?.rawValue },
+                    open: { _ in })
+            })
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 900, height: 600), styleMask: [.titled, .closable],
+            backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = container
+        defer { window.close() }
+        session.showCommitDiff(ObjectID("abc"), "a.swift")
+        await settle()
+        let pane = try #require(container.commitDiffPane)
+        await pane.viewer.waitUntilLoaded()
+        let viewer = pane.viewer.view
+        func texts(in view: NSView) -> [String] {
+            ((view as? NSTextField).map { [$0.stringValue] } ?? []) + view.subviews.flatMap(texts)
+        }
+        viewer.go(toChange: 2)
+        viewer.goToNextChange()
+        #expect(texts(in: viewer).contains("Press F7 again to go to b.swift"))
+
+        order.files = ["b.swift", "a.swift"]
+        await settle()
+        #expect(!texts(in: viewer).contains { $0.hasPrefix("Press") })
+
+        order.files = ["a.swift", "c.swift"]
+        await settle()
+        viewer.goToNextChange()
+        #expect(texts(in: viewer).contains("Press F7 again to go to c.swift"))
     }
 
     /// Закрытие вкладки диффа (кнопка на полосе, ⌘W): панель освобождается, окно остаётся;

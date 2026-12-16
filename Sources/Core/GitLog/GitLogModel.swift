@@ -125,6 +125,7 @@ public final class GitLogModel {
         self.repository = repository
         self.limit = limit
         self.fileListMode = fileListMode ?? CommitFileListViewModeModel()
+        self.fileListMode.observeChanges(by: self) { [weak self] in self?.fileListModeChanged() }
     }
 
     /// Строка таблицы → коммит.
@@ -318,13 +319,17 @@ public final class GitLogModel {
         }
     }
 
-    /// Свернуть или раскрыть каталог дерева. Свёрнутый каталог с выбранным файлом выделяется сам.
+    /// Свернуть или раскрыть каталог дерева. Свёрнутый каталог, внутри которого выбранный файл
+    /// или выделенный каталог, выделяется сам: выделение не остаётся на скрытой строке.
     public func setDirectory(_ path: String, expanded: Bool) {
         if expanded {
             collapsedDirectories.remove(path)
         } else {
             collapsedDirectories.insert(path)
-            if let selectedFile, selectedFile.rawValue.hasPrefix(path + "/") { selectedDirectory = path }
+            let inside = path + "/"
+            if selectedFile?.rawValue.hasPrefix(inside) == true || selectedDirectory?.hasPrefix(inside) == true {
+                selectedDirectory = path
+            }
         }
     }
 
@@ -332,9 +337,13 @@ public final class GitLogModel {
         setDirectory(path, expanded: collapsedDirectories.contains(path))
     }
 
-    /// Переключить дерево и плоский список. Выбранный файл сохраняется и в дереве виден.
+    /// Переключить дерево и плоский список (во всех окнах).
     public func toggleFileListMode() {
         fileListMode.toggle()
+    }
+
+    /// Режим сменился — в этом окне или в другом: выбранный файл сохраняется и в дереве виден.
+    private func fileListModeChanged() {
         selectedDirectory = nil
         guard fileListMode.mode == .tree, let selectedFile else { return }
         collapsedDirectories = collapsedDirectories.filter { !selectedFile.rawValue.hasPrefix($0 + "/") }

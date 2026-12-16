@@ -21,6 +21,12 @@ public protocol CommitFileListViewModeStore {
 public final class CommitFileListViewModeModel {
     public private(set) var mode: CommitFileListViewMode
     @ObservationIgnored private let store: (any CommitFileListViewModeStore)?
+    @ObservationIgnored private var observers: [Observer] = []
+
+    private struct Observer {
+        weak var owner: AnyObject?
+        let action: @MainActor () -> Void
+    }
 
     /// `store == nil` — выбор живёт только в памяти.
     public init(store: (any CommitFileListViewModeStore)? = nil) {
@@ -31,6 +37,15 @@ public final class CommitFileListViewModeModel {
     public func toggle() {
         mode = mode == .tree ? .list : .tree
         store?.saveMode(mode)
+        observers.removeAll { $0.owner == nil }
+        for observer in observers { observer.action() }
+    }
+
+    /// Вызывать `action` сразу после каждой смены режима, откуда бы она ни пришла, пока жив
+    /// `owner` (модель окна: режим общий, а раскрытые каталоги у каждого окна свои).
+    func observeChanges(by owner: AnyObject, _ action: @escaping @MainActor () -> Void) {
+        observers.removeAll { $0.owner == nil }
+        observers.append(Observer(owner: owner, action: action))
     }
 }
 

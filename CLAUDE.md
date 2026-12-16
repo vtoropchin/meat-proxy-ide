@@ -192,8 +192,9 @@ make clean      # удалить .build и build
   file», по кругу не идёт. Файл без блоков (бинарный, без изменений, ошибка) открывается как обычно, а F7 из него
   идёт дальше сразу. Взвод снимают щелчок в тексте, шаг в другую сторону, переход к блоку, показ другого документа;
   таймера нет. Вьюер соседей не знает: встраивание задаёт `DiffViewerView.fileNavigation`
-  (`DiffFileNavigation`: `neighborName(direction)` и `open(direction)`; `refreshFileNavigation()` — список
-  изменился) и само выделяет открытый файл в своём списке, фокус остаётся в диффе. Кнопки next/prev ведут себя как
+  (`DiffFileNavigation`: `neighborName(direction)`, `neighborID(direction)` и `open(direction)`; `refreshFileNavigation()` —
+  список или порядок его показа изменился: кнопки пересчитываются, взвод к сменившемуся соседу снимается; присвоение
+  `fileNavigation` делает то же) и само выделяет открытый файл в своём списке, фокус остаётся в диффе. Кнопки next/prev ведут себя как
   F7/⇧F7 и включены, пока есть блоки или сосед. Порядок файлов — как список показан: дерево коммит-панели —
   видимые листья сверху вниз (`ChangeTreeOutline.neighbor(of:direction:)`), файлы коммита в логе
   (`GitLogModel.neighborFile`, выбор — `GitLogModel.selectedFile`, `ProjectContext.commitDiffNavigation`), файлы
@@ -233,7 +234,8 @@ make clean      # удалить .build и build
   вкладку окна проекта при любом фокусе (`MainWindowController.closeSelectedTab`, `docs/commands.md`).
 - Файлы коммита — деревом каталогов (по умолчанию) или плоским списком, кнопка над списком; режим один на
   приложение (`CommitFileListViewModeModel`, `UserDefaults` `gitLog.fileListViewMode`, хранилище — Main). Строки,
-  свёрнутые каталоги и соседи F7 в порядке показа — `GitLogModel.fileRows`/`neighborFile`; дерево путей — общий
+  свёрнутые каталоги и соседи F7 в порядке показа — `GitLogModel.fileRows`/`neighborFile` (наблюдаемы: вкладка диффа
+  пересчитывает соседей сама); смену общего режима модель каждого окна обрабатывает сама; дерево путей — общий
   с панелью коммита `Core.PathTree`.
 - Действия: checkout (detached), cherry-pick, revert — методы `Repository` (порт
   `CommitApplying`, у merge-коммита `-m 1`); лог перечитывается при изменении `repository.refs`.

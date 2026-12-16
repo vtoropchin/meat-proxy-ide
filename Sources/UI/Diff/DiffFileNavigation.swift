@@ -6,14 +6,19 @@ import Core
 public struct DiffFileNavigation {
     /// Имя файла-соседа в этом направлении; `nil` — соседа нет (край списка или файла нет в списке).
     public var neighborName: @MainActor (DiffStepDirection) -> String?
+    /// Что отличает одного соседа от другого (имена файлов повторяются); по нему вьюер замечает,
+    /// что сосед сменился после взвода. По умолчанию — имя.
+    public var neighborID: @MainActor (DiffStepDirection) -> String?
     /// Открыть соседа во вьюере. Вызывается, только если `neighborName` для направления не `nil`.
     public var open: @MainActor (DiffStepDirection) -> Void
 
     public init(
         neighborName: @escaping @MainActor (DiffStepDirection) -> String?,
+        neighborID: (@MainActor (DiffStepDirection) -> String?)? = nil,
         open: @escaping @MainActor (DiffStepDirection) -> Void
     ) {
         self.neighborName = neighborName
+        self.neighborID = neighborID ?? neighborName
         self.open = open
     }
 }
