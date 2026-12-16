@@ -8,7 +8,8 @@ import SwiftUI
 /// Фокус списку по щелчку отдаёт `FileListFocusRecognizer` (подключает панель).
 /// Файлы показаны деревом каталогов или плоским списком (`GitLogModel.fileListMode`, кнопка над
 /// списком); в обоих режимах это один `List` из строк `GitLogModel.fileRows`. Каталог
-/// сворачивают шеврон, ←/→, Enter и двойной щелчок; дифф он не открывает.
+/// сворачивают шеврон, ←/→, Enter и двойной щелчок; дифф он не открывает. ←/→ переводят выделение
+/// на родителя и первого ребёнка (`TreeArrowNavigation`).
 struct CommitDetailsView: View {
     let model: GitLogModel
     let onOpenFile: (ObjectID, RepoPath) -> Void
@@ -85,7 +86,13 @@ struct CommitDetailsView: View {
 
     private func fileList(_ details: CommitDetails) -> some View {
         let isTree = model.fileListMode.mode == .tree
-        return List(model.fileRows, selection: Binding(
+        return ScrollViewReader { scroll in
+            list(details, isTree: isTree, scroll: scroll)
+        }
+    }
+
+    private func list(_ details: CommitDetails, isTree: Bool, scroll: ScrollViewProxy) -> some View {
+        List(model.fileRows, selection: Binding(
             get: { model.selectedFileRow },
             set: { row in
                 if let path = model.selectFileRow(row) { onOpenFile(details.commit.id, path) }
@@ -104,9 +111,13 @@ struct CommitDetailsView: View {
             }
         }
         .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
-            guard press.modifiers.subtracting([.numericPad]).isEmpty,
-                  case .directory(let path) = model.selectedFileRow else { return .ignored }
-            model.setDirectory(path, expanded: press.key == .rightArrow)
+            guard press.modifiers.subtracting([.numericPad, .capsLock]).isEmpty,
+                  let outcome = model.handleFileTreeArrow(press.key == .rightArrow ? .right : .left)
+            else { return .ignored }
+            if case .select(let row) = outcome {
+                if let path = model.selectFileRow(row) { onOpenFile(details.commit.id, path) }
+                scroll.scrollTo(row)
+            }
             return .handled
         }
         .listStyle(.plain)

@@ -1,0 +1,40 @@
+import AppKit
+import Core
+
+extension NSOutlineView {
+    /// ← / → по `TreeArrowNavigation` для деревьев файлов. `false` — клавиша не наша (не стрелка,
+    /// модификаторы, выделена не одна строка): её обрабатывает `NSOutlineView`.
+    func handleTreeArrow(_ event: NSEvent) -> Bool {
+        let direction: TreeArrowDirection
+        switch event.keyCode {
+        case 123: direction = .left
+        case 124: direction = .right
+        default: return false
+        }
+        let modifiers = event.modifierFlags
+            .intersection(.deviceIndependentFlagsMask)
+            .subtracting([.numericPad, .function, .capsLock])
+        guard modifiers.isEmpty, selectedRowIndexes.count == 1, let item = item(atRow: selectedRow) else { return false }
+        let parent = parent(forItem: item)
+        let children = numberOfChildren(ofItem: item)
+        switch TreeArrowNavigation.action(
+            for: direction, isDirectory: isExpandable(item), isExpanded: isItemExpanded(item),
+            hasChildren: children > 0, hasParent: parent != nil)
+        {
+        case .expand: expandItem(item)
+        case .collapse: collapseItem(item)
+        case .selectFirstChild: selectTreeItem(child(0, ofItem: item))
+        case .selectParent: selectTreeItem(parent)
+        case .nothing: break
+        }
+        return true
+    }
+
+    private func selectTreeItem(_ item: Any?) {
+        guard let item else { return }
+        let row = row(forItem: item)
+        guard row >= 0 else { return }
+        selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+        scrollRowToVisible(row)
+    }
+}

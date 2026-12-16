@@ -463,6 +463,46 @@ private final class NoLayoutStore: WindowLayoutStore {
         #expect(context.editor.commitDiff == CommitDiffTab(commit: commit, path: "src/a.txt"))
     }
 
+    @Test func treeListArrowsWalkToFirstChildAndBackToParent() async throws {
+        let context = makeContext(filePath: "src/a.txt", otherFiles: ["src/b.txt", "z.txt"])
+        let (window, panel) = await makePanel(count: 5, context: context)
+        defer { window.close() }
+        panel.tableView.selectRowIndexes([1], byExtendingSelection: false)
+        window.makeFirstResponder(panel.tableView)
+        await panel.model.waitForDetails()
+        let commit = panel.model.commit(atRow: 1).id
+        // src/, a.txt, b.txt, z.txt
+        let list = try await fileList(in: panel, rows: 4)
+        try press(row: 0, of: list, in: panel, window: window)
+        list.selectRowIndexes([0], byExtendingSelection: false)
+        for _ in 0..<10 { try await Task.sleep(for: .milliseconds(10)) }
+        let left = ("\u{F702}", UInt16(123)), right = ("\u{F703}", UInt16(124))
+
+        try await pressKey(right.0, keyCode: right.1, in: window)
+        #expect(panel.model.selectedFileRow == .file("src/a.txt"), "→ на раскрытом — первый ребёнок")
+        #expect(list.selectedRow == 1)
+        #expect(context.editor.commitDiff == CommitDiffTab(commit: commit, path: "src/a.txt"), "дифф открыт, как по ↓")
+        #expect(panel.tableView.selectedRow == 1)
+
+        try await pressKey(right.0, keyCode: right.1, in: window)
+        #expect(panel.model.selectedFileRow == .file("src/a.txt"), "→ на файле — ничего")
+
+        try await pressKey(left.0, keyCode: left.1, in: window)
+        #expect(panel.model.selectedFileRow == .directory("src"), "← на файле — родитель")
+        #expect(list.selectedRow == 0)
+        #expect(panel.model.collapsedDirectories.isEmpty)
+
+        try await pressKey(left.0, keyCode: left.1, in: window)
+        #expect(panel.model.collapsedDirectories == ["src"])
+        _ = try await fileList(in: panel, rows: 2)
+        try await pressKey(left.0, keyCode: left.1, in: window)
+        #expect(panel.model.selectedFileRow == .directory("src"), "верхний уровень — ничего")
+
+        try await pressKey(right.0, keyCode: right.1, in: window)
+        #expect(panel.model.collapsedDirectories.isEmpty)
+        #expect(panel.model.selectedFileRow == .directory("src"), "→ на свёрнутом только раскрывает")
+    }
+
     @Test func switchingToListShowsFlatRowsAndKeepsSelectedFile() async throws {
         let context = makeContext(filePath: "src/a.txt", otherFiles: ["src/b.txt", "z.txt"])
         let (window, panel) = await makePanel(count: 5, context: context)
