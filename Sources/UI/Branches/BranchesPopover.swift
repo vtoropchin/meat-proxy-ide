@@ -157,12 +157,14 @@ struct BranchesPopover: View {
                 .padding(.top, 6)
                 .padding(.bottom, 2)
             ForEach(entries) { entry in
-                BranchRow(entry: entry, isSelected: selection?.selectedID == entry.id)
+                // Курсор и стрелки двигают одну подсветку: наведение выбирает строку.
+                BranchRow(
+                    entry: entry, isSelected: selection?.selectedID == entry.id,
+                    onHoverChange: { inside in
+                        if inside { selection?.select(entry) }
+                    })
                     .background(BranchRowAnchor(id: entry.id, anchors: anchors))
                     .id(entry.id)
-                    .onHover { inside in
-                        if inside { selection?.select(entry) }
-                    }
                     .onTapGesture {
                         selection?.select(entry)
                         showMenu(for: entry)
@@ -224,8 +226,13 @@ struct BranchRow: View {
     let entry: BranchEntry
     /// Выбранная строка (курсор мыши или стрелки) подсвечивается.
     var isSelected = false
+    var onHoverChange: (Bool) -> Void = { _ in }
 
     var body: some View {
+        HoverRow(isSelected: isSelected, cornerRadius: 4, onHoverChange: onHoverChange) { _ in row }
+    }
+
+    private var row: some View {
         HStack(spacing: 6) {
             Image(systemName: entry.isCurrent ? "checkmark" : entry.isRemote ? "cloud" : "arrow.triangle.branch")
                 .frame(width: 14)
@@ -246,10 +253,6 @@ struct BranchRow: View {
         .foregroundStyle(Color.theme(.textPrimary))
         .padding(.horizontal, 6)
         .padding(.vertical, 3)
-        .background(
-            RoundedRectangle(cornerRadius: 4)
-                .fill(isSelected ? Color.theme(.selectionBackground) : Color.clear))
-        .contentShape(Rectangle())
     }
 }
 

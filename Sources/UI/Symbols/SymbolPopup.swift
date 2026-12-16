@@ -130,14 +130,6 @@ enum SymbolCodeText {
     }
 }
 
-/// Фон строки списка символов: выбранная — цвет выделения, под мышью — цвет наведения.
-enum SymbolRowBackground {
-    static func color(selected: Bool, hovered: Bool) -> Color {
-        if selected { return Color.theme(.selectionBackground) }
-        return hovered ? Color.theme(.hoverBackground) : Color.clear
-    }
-}
-
 /// Короткий путь для строки списка: последние две части, остальное — «…/».
 enum SymbolPathText {
     static func short(_ path: RepoPath) -> String {
@@ -151,8 +143,6 @@ struct SymbolPopupView: View {
     @Bindable var model: SymbolPopupModel
     let onChoose: (SymbolPopupChoice) -> Void
     @FocusState private var filterFocused: Bool
-    /// Строка под указателем мыши (фон наведения, выбор клавиатурой не меняет).
-    @State private var hovered: Int?
 
     static let rowHeight: CGFloat = 22
     static let visibleRows = 15
@@ -186,9 +176,10 @@ struct SymbolPopupView: View {
                 Button { onChoose(.showInPanel) } label: {
                     Image(systemName: "rectangle.bottomhalf.inset.filled").font(.system(size: 12))
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.icon)
                 .foregroundStyle(Color.theme(.textSecondary))
                 .help("Open in Usages panel")
+                .accessibilityLabel("Open in Usages panel")
             }
         }
         .padding(.horizontal, 12)
@@ -226,12 +217,8 @@ struct SymbolPopupView: View {
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(Array(rows.enumerated()), id: \.offset) { offset, row in
-                            rowView(row, selected: offset == model.selection, hovered: offset == hovered)
+                            HoverRow(isSelected: offset == model.selection) { _ in rowView(row) }
                                 .id(offset)
-                                .contentShape(Rectangle())
-                                .onHover { inside in
-                                    if inside { hovered = offset } else if hovered == offset { hovered = nil }
-                                }
                                 .onTapGesture { onChoose(.open(row.occurrence)) }
                         }
                     }
@@ -241,7 +228,7 @@ struct SymbolPopupView: View {
         }
     }
 
-    private func rowView(_ row: UsagesModel.Row, selected: Bool, hovered: Bool) -> some View {
+    private func rowView(_ row: UsagesModel.Row) -> some View {
         HStack(spacing: 10) {
             Text(SymbolPathText.short(row.occurrence.path)).font(.system(size: 12))
                 .foregroundStyle(Color.theme(.textPrimary)).lineLimit(1).truncationMode(.head)
@@ -253,7 +240,6 @@ struct SymbolPopupView: View {
         }
         .padding(.horizontal, 12)
         .frame(height: Self.rowHeight)
-        .background(SymbolRowBackground.color(selected: selected, hovered: hovered))
     }
 
     private var footer: some View {

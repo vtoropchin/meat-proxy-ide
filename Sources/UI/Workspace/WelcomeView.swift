@@ -56,14 +56,16 @@ struct WelcomeView: View {
                     Text(product.version).font(.caption).foregroundStyle(Color.theme(.textSecondary))
                 }
             }
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 0) {
                 Button("Open…", systemImage: "folder", action: model.onOpen)
                 Button("Clone Repository…", systemImage: "square.and.arrow.down") {
                     model.isCloneSheetPresented = true
                 }
                 .disabled(model.isCloning)
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.hoverText)
+            // Метки остаются на одной линии с шапкой: подсветка выходит за них на свой отступ.
+            .padding(.horizontal, -IconButtonMetrics.textHorizontalPadding)
             Spacer()
             if model.isCloning {
                 HStack(spacing: 6) {
@@ -90,6 +92,7 @@ struct WelcomeView: View {
                         .lineLimit(1).truncationMode(.middle)
                 }
                 .padding(.vertical, 2)
+                .hoverListRow(isSelected: selection == project)
             }
             .contextMenu(forSelectionType: ProjectLocation.self) { projects in
                 if let project = projects.first {

@@ -240,6 +240,7 @@ struct ConflictsView: View {
                         .font(.system(size: 11))
                         .foregroundStyle(Color.theme(.textSecondary))
                 }
+                .hoverListRow(isSelected: model.selection.contains(file.path))
                 .tag(file.path)
                 .contextMenu { rowMenu(file) }
             }

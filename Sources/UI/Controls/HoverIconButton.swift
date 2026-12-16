@@ -2,7 +2,7 @@ import AppKit
 
 /// Кнопка AppKit без видимого названия (значок): под курсором фон подсвечивается
 /// скруглённым прямоугольником, при нажатии — сильнее; недоступная кнопка не подсвечивается.
-/// Курсор остаётся стрелкой, анимации нет. Цвета и правило состояний — `IconButtonState`.
+/// Курсор остаётся стрелкой, анимации нет. Цвета и правило состояний — `HoverState`.
 /// Правило — `docs/panels.md`.
 @MainActor
 final class HoverIconButton: NSButton {
@@ -11,7 +11,7 @@ final class HoverIconButton: NSButton {
     private var hoverArea: NSTrackingArea?
 
     /// Текущее состояние подсветки.
-    var visualState: IconButtonState {
+    var visualState: HoverState {
         .resolve(isEnabled: isEnabled, isHovering: isHovering, isPressed: isTrackingPress || isHighlighted)
     }
 
