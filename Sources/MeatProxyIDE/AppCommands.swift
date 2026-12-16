@@ -60,6 +60,8 @@ enum AppCommands {
 
         // Дерево проекта (⌘1 уже переключает панель Project; Navigate ▸ Select Opened File ⌥F1):
         registry.register(Command.selectOpenedFile)
+        // Файловые операции дерева (Refactor ▸ Copy… F5, Move… F6, Rename… ⇧F6; Edit ▸ Delete):
+        registry.register(Command.projectTreeFileCommands)
 
         // Коммит (⌘K, Rollback ⌥⌘Z):
         registry.register(commitCommands)

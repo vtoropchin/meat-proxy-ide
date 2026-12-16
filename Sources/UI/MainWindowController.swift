@@ -26,6 +26,9 @@ public struct ProjectWindowEnvironment {
     /// его на `watcher.changes`; `nil` — без навигации по символам.
     public var makeSymbolIndex: (@MainActor (RepositoryRoot, Repository?, WorkspaceWatcher?) -> SymbolIndex?)?
 
+    /// Файловые операции дерева проекта (Main: адаптер FileSystem); `nil` — без них.
+    public var fileOperating: (any FileOperating)?
+
     public init(
         panels: PanelRegistry, layoutStore: any WindowLayoutStore,
         fileWatching: (any FileWatchingFactory)? = nil,
@@ -71,7 +74,8 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
             project: project, repository: repository, layout: layout, watcher: watcher, openFiles: openFiles,
             editor: environment.makeEditor?(root, repository), markdownViewMode: environment.markdownViewMode,
             commitFileListMode: environment.commitFileListMode,
-            webBrowsers: environment.webBrowsers, symbols: environment.makeSymbolIndex?(root, repository, watcher))
+            webBrowsers: environment.webBrowsers, symbols: environment.makeSymbolIndex?(root, repository, watcher),
+            fileOperating: environment.fileOperating)
 
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
