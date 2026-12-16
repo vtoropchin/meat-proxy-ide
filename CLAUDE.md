@@ -200,6 +200,7 @@ make clean      # удалить .build и build
 - `GitLogModel` (`@MainActor @Observable`): читает историю через `repository.reader` (до
   `commitLimit` коммитов), фильтр `LogFilter` — ветка перечитывает лог, автор и текст отбирают
   из прочитанного (граф тогда не рисуется). Детали коммита — файлы из `DiffTarget.commit`.
+  Ветка фильтра — `LogBranchFilter` (all / head / branch); при `.head` лог перечитывается и при смене имени или OID HEAD в `repository.status`.
 - Дифф файла коммита — не в панели, а в preview-вкладке центральной области: выбор файла
   (щелчок, стрелки, Enter, двойной щелчок) вызывает `ProjectContext.openCommitDiff` →
   `EditorSession.showCommitDiff` (Core: `EditorTab`, `CommitDiffTab`). Вкладка одна на окно,
