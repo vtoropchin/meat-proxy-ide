@@ -108,6 +108,19 @@ public final class OpenFilesMonitor {
         conflicts.removeAll { $0.path == path }
     }
 
+    /// Открытый файл перемещён или переименован приложением: сверка продолжается по новому пути
+    /// с той же согласованной версией и признаком правок. Начатое чтение старого пути устаревает;
+    /// «удалён», замеченное до переноса, снимается.
+    public func retrack(from source: RepoPath, to destination: RepoPath) {
+        guard var file = files.removeValue(forKey: source) else { return }
+        file.version = bumpVersion()
+        files[destination] = file
+        conflicts = conflicts.compactMap { conflict in
+            guard conflict.path == source else { return conflict.path == destination ? nil : conflict }
+            return conflict.kind == .deleted ? nil : OpenFileConflict(path: destination, kind: conflict.kind)
+        }
+    }
+
     public func setUnsavedChanges(_ value: Bool, for path: RepoPath) {
         files[path]?.hasUnsavedChanges = value
     }

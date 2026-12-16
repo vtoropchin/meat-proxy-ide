@@ -94,6 +94,23 @@ private struct LetHighlighter: SyntaxHighlighting {
         #expect(session.selected?.textSource?() == "xlet a = 1\n")
     }
 
+    /// Rename/Move файла открытой вкладки: панель пересоздаётся для нового пути с текстом буфера.
+    @Test func relocatedTabShowsTheUnsavedBufferText() async throws {
+        let session = EditorSession(files: MemoryFiles(files: ["a.swift": "let a = 1\n"]), baseline: nil)
+        await session.open("a.swift")
+        let container = EditorPanesContainer(session: session, reader: nil)
+        let pane = try #require(container.shown as? EditorPane)
+        pane.textView.insertText("x", replacementRange: NSRange(location: 0, length: 0))
+        session.relocateTabs(from: "a.swift", to: "b.swift")
+        for _ in 0..<200 where (container.shown as? EditorPane)?.document.path != "b.swift" {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        let moved = try #require(container.shown as? EditorPane)
+        #expect(moved.document.path == "b.swift")
+        #expect(moved.textView.string == "xlet a = 1\n")
+        #expect(moved.document.hasUnsavedChanges)
+    }
+
     @Test func eachTabHasItsOwnUndoStack() async throws {
         let session = EditorSession(files: MemoryFiles(files: ["a": "a", "b": "b"]), baseline: nil)
         await session.open("a")

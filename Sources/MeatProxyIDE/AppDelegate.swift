@@ -57,6 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         projectEnvironment.commitFileListMode = CommitFileListViewModeModel(store: UserDefaultsCommitFileListViewModeStore())
         let webBrowsers = WorkspaceWebBrowsers()
         projectEnvironment.webBrowsers = webBrowsers
+        projectEnvironment.fileOperating = DiskFileOperations()
         projectEnvironment.makeSymbolIndex = SymbolIndexComposition.makeFactory(
             bundleIdentifier: Bundle.main.bundleIdentifier ?? "local.meatproxyide.MeatProxyIDE", environment: .app)
         let windows = WindowManager(product: product, projectEnvironment: projectEnvironment)

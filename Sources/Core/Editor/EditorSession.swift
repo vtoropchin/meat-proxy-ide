@@ -46,6 +46,8 @@ public final class EditorSession {
     @ObservationIgnored private var revealCounter = 0
     /// Ждущие конца идущей записи вкладки (`saveIfModified`).
     @ObservationIgnored private var saveWaiters: [RepoPath: [CheckedContinuation<Void, Never>]] = [:]
+    /// Пути (файлы и каталоги), которые сейчас перемещаются или удаляются (`beginRelocation`).
+    @ObservationIgnored private var relocating: Set<RepoPath> = []
 
     /// - Parameters:
     ///   - files: чтение и запись файлов рабочего дерева.
@@ -226,6 +228,7 @@ public final class EditorSession {
     @discardableResult
     public func save(_ path: RepoPath) async -> Bool {
         guard let document = document(for: path), document.isEditable, !document.isSaving,
+            !isRelocating(path),
             let encoding = document.encoding, let text = document.currentText
         else { return false }
         let bytes = encoding.encode(text)
@@ -356,11 +359,82 @@ public final class EditorSession {
 
     /// Файл удалён с диска: вкладка без правок закрывается, с правками — остаётся с пометкой.
     public func fileDeletedOnDisk(_ path: RepoPath) {
-        guard let document = document(for: path) else { return }
+        guard let document = document(for: path), !isRelocating(path) else { return }
         if document.hasUnsavedChanges {
             document.isDeletedOnDisk = true
         } else {
             close(path)
+        }
+    }
+
+    // MARK: - Перемещение и удаление файлов (дерево проекта)
+
+    /// `path` — сам `ancestor` или лежит внутри него.
+    public nonisolated static func path(_ path: RepoPath, isAtOrInside ancestor: RepoPath) -> Bool {
+        path == ancestor || path.rawValue.hasPrefix(ancestor.rawValue + "/")
+    }
+
+    /// Файл или каталог `path` сейчас переместят или удалят: до `endRelocation` вкладки под ним
+    /// не записываются (запись воссоздала бы старый путь) и не закрываются по событию удаления
+    /// с диска. Идущие записи этих вкладок дожидаются.
+    func beginRelocation(of path: RepoPath) async {
+        relocating.insert(path)
+        while let saving = documents.first(where: { $0.isSaving && Self.path($0.path, isAtOrInside: path) }) {
+            let target = saving.path
+            await withCheckedContinuation { saveWaiters[target, default: []].append($0) }
+        }
+    }
+
+    func endRelocation(of path: RepoPath) {
+        relocating.remove(path)
+    }
+
+    private func isRelocating(_ path: RepoPath) -> Bool {
+        relocating.contains { Self.path(path, isAtOrInside: $0) }
+    }
+
+    /// Почему вкладки не дают переместить `source` в `destination`; `nil` — можно. Вкладка
+    /// удалённого извне файла после переноса записалась бы на диск без решения пользователя, а
+    /// две вкладки одного пути записали бы чужой текст.
+    func relocationError(from source: RepoPath, to destination: RepoPath) -> String? {
+        for document in documents {
+            if Self.path(document.path, isAtOrInside: source) {
+                if document.isDeletedOnDisk {
+                    return "“\(document.path)” was deleted on disk and has unsaved changes. Save or close its tab first"
+                }
+            } else if Self.path(document.path, isAtOrInside: destination) {
+                return "“\(document.path)” is open in a tab. Close the tab first"
+            }
+        }
+        return nil
+    }
+
+    /// Файл или каталог перемещён на диске: вкладки под `source` переходят на пути под
+    /// `destination` вместе с несохранёнными правками, порядком и выбором.
+    public func relocateTabs(from source: RepoPath, to destination: RepoPath) {
+        for index in documents.indices {
+            let old = documents[index]
+            guard Self.path(old.path, isAtOrInside: source) else { continue }
+            let moved = RepoPath(destination.rawValue + old.path.rawValue.dropFirst(source.rawValue.count))
+            var content = old.content
+            // Текст буфера становится снимком: панель новой вкладки строится из него.
+            if case .text(_, let encoding, let readOnly) = content, let text = old.currentText {
+                content = .text(text, encoding: encoding, readOnly: readOnly)
+            }
+            let document = EditorDocument(path: moved, content: content)
+            document.hasUnsavedChanges = old.hasUnsavedChanges
+            document.baseline = old.baseline
+            document.changeMarkers = old.changeMarkers
+            documents[index] = document
+            if selectedTab == .file(old.path) { selectedTab = .file(moved) }
+            observer?.editorDidMove(from: old.path, to: moved)
+        }
+    }
+
+    /// Файл или каталог удалён пользователем: вкладки под `path` закрываются, правки отбрасываются.
+    func closeTabs(atOrInside path: RepoPath) {
+        for document in documents where Self.path(document.path, isAtOrInside: path) {
+            close(document.path)
         }
     }
 

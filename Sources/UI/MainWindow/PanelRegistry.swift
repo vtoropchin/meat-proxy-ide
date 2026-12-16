@@ -53,6 +53,8 @@ public final class ProjectContext {
     /// Индекс символов окна (Go to Declaration, Find Usages, Go to Symbol); `nil` — индекса нет,
     /// команды навигации недоступны. Создаёт Main (`ProjectWindowEnvironment.makeSymbolIndex`).
     public let symbols: SymbolIndex?
+    /// Файловые операции дерева проекта (адаптер из Main); `nil` — команды операций недоступны.
+    public let fileOperating: (any FileOperating)?
     /// Навигация по символам окна поверх `symbols`: переход, Usages, сообщения статус-бара.
     public private(set) lazy var symbolNavigation: SymbolNavigation? = symbols.map { index in
         SymbolNavigation(
@@ -71,9 +73,10 @@ public final class ProjectContext {
         watcher: WorkspaceWatcher? = nil, openFiles: OpenFilesMonitor? = nil, editor: EditorSession? = nil,
         markdownViewMode: MarkdownViewModeModel? = nil, commitFileListMode: CommitFileListViewModeModel? = nil,
         webBrowsers: (any WebBrowserOpening)? = nil,
-        symbols: SymbolIndex? = nil
+        symbols: SymbolIndex? = nil, fileOperating: (any FileOperating)? = nil
     ) {
         self.project = project
+        self.fileOperating = fileOperating
         self.symbols = symbols
         self.repository = repository
         root = repository?.root ?? RepositoryRoot(path: project.path)

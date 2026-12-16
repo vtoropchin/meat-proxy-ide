@@ -153,6 +153,25 @@ public final class TerminalPanelView: NSView, LocalProcessTerminalViewDelegate {
         }
     }
 
+    /// F5, F6 и ⇧F6 — сочетания команд дерева проекта. Пункт меню глотает клавишу и будучи
+    /// недоступным, поэтому терминал с фокусом забирает их раньше меню: они нужны TUI (mc, htop).
+    public override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if Self.belongsToTerminal(event), let terminal = selectedTerminal, window?.firstResponder === terminal {
+            terminal.keyDown(with: event)
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+
+    static func belongsToTerminal(_ event: NSEvent) -> Bool {
+        let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        return switch event.keyCode {
+        case 96: modifiers.isEmpty
+        case 97: modifiers.isEmpty || modifiers == .shift
+        default: false
+        }
+    }
+
     /// Клавиатура сейчас у терминала этой панели.
     public var hasKeyboardFocus: Bool {
         guard let responder = window?.firstResponder as? NSView else { return false }

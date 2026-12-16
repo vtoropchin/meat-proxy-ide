@@ -52,6 +52,9 @@ private final class RecordingObserver: OpenDocumentsObserver {
     func editorDidChangeUnsavedState(_ path: RepoPath, hasUnsavedChanges: Bool) {
         events.append("dirty \(path) \(hasUnsavedChanges)")
     }
+    func editorDidMove(from source: RepoPath, to destination: RepoPath) {
+        events.append("move \(source) \(destination)")
+    }
     func editorDidSave(_ path: RepoPath, content: [UInt8]) {
         events.append("save \(path) \(String(decoding: content, as: UTF8.self))")
     }
@@ -63,6 +66,16 @@ private final class RecordingObserver: OpenDocumentsObserver {
 
     private func session(head: [RepoPath: String] = [:]) -> EditorSession {
         EditorSession(files: files, baseline: FakeHead(files: head), policy: TextDecodingPolicy(readOnlyThreshold: 50, maxBytes: 100))
+    }
+
+    @Test func relocatedTabReportsTheMoveToTheObserver() async {
+        await files.set("src/a.swift", "a")
+        let observer = RecordingObserver()
+        let editor = EditorSession(files: files, baseline: nil, observer: observer)
+        await editor.open("src/a.swift")
+        editor.relocateTabs(from: "src", to: "lib")
+        #expect(observer.events == ["open src/a.swift a", "move src/a.swift lib/a.swift"])
+        #expect(editor.tabs == [.file("lib/a.swift")])
     }
 
     @Test func canOpenChecksExistenceWithoutLoadingTheFile() async {

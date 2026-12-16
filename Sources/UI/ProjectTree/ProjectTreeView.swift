@@ -52,6 +52,16 @@ final class ProjectTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
     private var isRefreshing = false
     /// Подтверждение Rollback (⌥⌘Z); тесты подменяют диалог.
     var confirmRollback: @MainActor ([RepoPath], NSWindow?) async -> Bool = RollbackConfirmation.ask
+    /// Буфер обмена файловых операций; тесты подставляют свой.
+    var pasteboard = NSPasteboard.general
+    /// Диалоги файловых операций; тесты подменяют до первой операции.
+    lazy var fileOperationPrompts: any FileOperationPrompting = FileOperationDialogs { [weak self] in self?.window }
+    /// Файловые операции окна; `nil` — порт не подключён, команды недоступны.
+    lazy var fileOperations: ProjectFileOperations? = context.fileOperating.map {
+        ProjectFileOperations(root: tree.root, files: $0, editor: context.editor, prompts: fileOperationPrompts)
+    }
+    /// Последняя запущенная файловая операция.
+    var fileTask: Task<Void, Never>?
 
     init(context: ProjectContext, tree: ProjectTree) {
         self.context = context
@@ -268,6 +278,7 @@ final class ProjectTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
                 }
                 menu.addItem(.separator())
             }
+            addFileOperationItems(to: menu, hasSelection: true)
             if diffPath != nil || canRollback {
                 menu.addItem(item("Show Diff", #selector(showDiff(_:)), key: "d", modifiers: .command))
                 menu.addItem(item("Rollback…", #selector(rollbackSelected(_:)), key: "z", modifiers: [.command, .option]))
@@ -277,6 +288,8 @@ final class ProjectTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
             menu.addItem(item("Copy Path", #selector(copyPath(_:)), key: "c", modifiers: [.command, .shift]))
             menu.addItem(item("Copy Relative Path", #selector(copyRelativePath(_:)), key: "c", modifiers: [.command, .shift, .option]))
             menu.addItem(.separator())
+        } else {
+            addFileOperationItems(to: menu, hasSelection: false)
         }
         let ignored = item("Show Ignored Files", #selector(toggleShowIgnored(_:)))
         ignored.state = tree.showIgnored ? .on : .off
@@ -365,6 +378,7 @@ final class ProjectTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         outlineView.target = self
         outlineView.doubleAction = #selector(doubleClickAction(_:))
         outlineView.onOpen = { [weak self] in self?.openAction(nil) }
+        outlineView.onDelete = { [weak self] in self?.deleteTreeItems(nil) }
         outlineView.onCopyPath = { [weak self] in self?.copyPath(nil) }
         outlineView.onCopyRelativePath = { [weak self] in self?.copyRelativePath(nil) }
         let menu = NSMenu()
@@ -389,10 +403,11 @@ final class ProjectTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
     }
 }
 
-/// Outline с командами с клавиатуры: Return/Enter и ⌘↓ (Jump to Source) открывают файл,
+/// Outline с командами с клавиатуры: Return/Enter и ⌘↓ (Jump to Source) открывают файл, ⌫ и ⌦ удаляют,
 /// ⇧⌘C и ⌥⇧⌘C копируют путь (как в контекстном меню).
 final class ProjectOutlineView: NSOutlineView {
     var onOpen: () -> Void = {}
+    var onDelete: () -> Void = {}
     var onCopyPath: () -> Void = {}
     var onCopyRelativePath: () -> Void = {}
 
@@ -401,6 +416,9 @@ final class ProjectOutlineView: NSOutlineView {
         switch (event.keyCode, modifiers.subtracting([.numericPad, .function])) {
         case (36, []), (76, []), (125, [.command]):
             onOpen()
+        // ⌫ и ⌦ (fn⌫) — здесь, а не в меню: пункт меню с ⌫ глотал бы Backspace в редакторе.
+        case (51, []), (117, []):
+            if !event.isARepeat { onDelete() }
         default:
             guard !handleTreeArrow(event, isLoading: { ($0 as? ProjectTreeNode)?.isLoaded == false }) else { return }
             super.keyDown(with: event)
@@ -499,7 +517,8 @@ extension ProjectTreeView: ChangeActions, NSMenuItemValidation {
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-        switch menuItem.action {
+        if let enabled = isFileActionEnabled(menuItem) { return enabled }
+        return switch menuItem.action {
         case #selector(showDiff(_:)): diffPath != nil
         case #selector(rollbackSelected(_:)): canRollback
         default: true

@@ -279,6 +279,30 @@ make clean      # удалить .build и build
   (`projectTreeReveal`); пока вью нет — путь ждёт в `pendingTreeReveal`. Доступна, когда есть вкладка и в окне есть панель Project.
 - Кнопка `scope` в шапке — `PanelDescriptor.headerActions` (`docs/panels.md`). Контекстного меню у вкладок нет.
 
+## Файловые операции в дереве проекта
+
+Правила и сценарии — `Core.ProjectFileOperations` (`Sources/Core/FileOperations`), порт диска — `FileOperating`
+(адаптер `FileSystem.DiskFileOperations`), диалоги — порт `FileOperationPrompting` (листы окна,
+`UI/ProjectTree/FileOperationDialogs`), команды и буфер обмена — `UI/ProjectTree/ProjectTreeFileActions`.
+Порт окнам передаёт Main (`ProjectWindowEnvironment.fileOperating` → `ProjectContext.fileOperating`); `nil` — команд нет.
+
+- Как в PhpStorm: ⌘C / ⌘X / ⌘V, F5 Copy…, F6 Move…, ⇧F6 Rename… (меню Refactor), ⌫ и ⌦ Delete (Edit ▸ Delete),
+  всё — и в контекстном меню дерева. Пункты главного меню доступны, только пока фокус в дереве.
+- **⌫ и ⌦ обрабатывает `ProjectOutlineView.keyDown`, у пункта Delete сочетания нет:** пункт меню глотает свою
+  клавишу и будучи недоступным, Backspace перестал бы доходить до редактора и терминала.
+- F5/F6/⇧F6 у терминала с фокусом забирает `TerminalPanelView.performKeyEquivalent` — по той же причине (mc, htop).
+- Перемещение отклоняется, если под путём есть вкладка файла, удалённого с диска, или путь назначения занят открытой вкладкой.
+- Буфер — file URL в `NSPasteboard` (работает с Finder в обе стороны), «вырезано» — тип `projectTreeCut`; после
+  вставки-перемещения признак снимается. Цель вставки — выбранный каталог или каталог выбранного файла.
+- Ничего не перезаписывается. Занятое имя при вставке и копии — вопрос о новом имени («name copy.ext»), при
+  Rename/Move — ошибка в диалоге. Delete — только в корзину, после подтверждения; тесты корзину подменяют.
+- Границы: изменяемый путь и цель — внутри корня с учётом символических ссылок на пути; извне — только копия
+  в проект; корень не трогается; каталог не кладётся в себя; ссылка копируется и перемещается как ссылка.
+- Вкладки: на время перемещения `EditorSession.beginRelocation` запрещает запись и закрытие по событию удаления,
+  затем `relocateTabs` переводит вкладки на новые пути с текстом буфера (панель пересоздаётся, undo не переносится),
+  `OpenFilesMonitor.retrack` — сверку с диском; после Delete вкладки закрываются без сохранения.
+- Без `git mv`, работает и в папке без git. Undo, drag-and-drop и New File нет.
+
 ## Наблюдение за файлами (FSEvents)
 
 Модель и порты — `Sources/Core/FileWatching`, адаптеры — `Sources/FileSystem` (FSEvents,
