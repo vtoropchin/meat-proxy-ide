@@ -7,14 +7,16 @@ extension PanelDescriptor {
     /// вариант использования для окна (Main: хостинг и клиенты API). Панель ставит
     /// `context.openPullRequest`: созданный PR/MR открывается в ней.
     public static func pullRequestsPanel(
-        makeModel: @escaping @MainActor (ProjectContext) -> PullRequestListModel
+        makeModel: @escaping @MainActor (Repository) -> PullRequestListModel
     ) -> PanelDescriptor {
         PanelDescriptor(
             id: .pullRequests, title: "Pull Requests", zone: .left, order: 300,
             icon: .octicon(.gitPullRequest)
         ) { context in
-            PullRequestsPanelView(context: context, model: makeModel(context))
+            guard let repository = context.repository else { return NSView() }
+            return PullRequestsPanelView(context: context, model: makeModel(repository))
         }
+        .requiringRepository()
     }
 }
 

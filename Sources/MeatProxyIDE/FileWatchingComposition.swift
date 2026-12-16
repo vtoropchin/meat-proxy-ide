@@ -14,10 +14,15 @@ struct LiveFileWatchingFactory: FileWatchingFactory {
     }
 
     @MainActor
-    func makeWatcher(repository: Repository, openFiles: OpenFilesMonitor?) -> WorkspaceWatcher {
-        let git = GitRepositoryClient(root: repository.root, environment: environment)
+    func makeWatcher(root: RepositoryRoot, repository: Repository?, openFiles: OpenFilesMonitor?) -> WorkspaceWatcher {
+        guard let repository else {
+            let rules = FolderWatchingRules()
+            return WorkspaceWatcher(
+                root: root, watching: FSEventsWatcher(), ignore: rules, layout: rules, openFiles: openFiles)
+        }
+        let git = GitRepositoryClient(root: root, environment: environment)
         return WorkspaceWatcher(
-            root: repository.root, watching: FSEventsWatcher(), ignore: git, layout: git,
+            root: root, watching: FSEventsWatcher(), ignore: git, layout: git,
             repository: repository, openFiles: openFiles)
     }
 }

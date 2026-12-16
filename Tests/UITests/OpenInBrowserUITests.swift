@@ -49,7 +49,7 @@ private struct Fixture {
         var environment = ProjectWindowEnvironment(panels: .standard, layoutStore: MemoryLayoutStore()) { project in
             Repository(root: RepositoryRoot(path: project.path), git: StubGit())
         }
-        environment.makeEditor = { _ in
+        environment.makeEditor = { _, _ in
             EditorSession(
                 files: MemoryTextFiles(files: ["a.html": Array("<p>".utf8), "b.txt": Array("b".utf8)]), baseline: nil)
         }

@@ -84,6 +84,7 @@ App, File, Edit, View, Navigate, Git, Window, Help (пустые не показ
 | Fetch | `branchesFetch` | — | fetch всех remote |
 | Create Pull Request… | `createPullRequest` | — | лист создания PR (GitHub) / MR (GitLab) из текущей ветки |
 | Resolve Conflicts… | `conflictsResolve` | — | панель Conflicts (только во время merge/rebase/cherry-pick/revert) |
+| Initialize Git Repository | `initializeRepository` | — | только окно папки без git: `git init` в папке, окно переоткрывается в режиме git с теми же вкладками |
 | Remotes… | `hostingAccounts` | — | окно Remotes текущего окна проекта: хостинг и аккаунт каждого remote, «Set Token…» (PAT в Keychain); без окна проекта недоступна |
 | Show Diff | `showDiff` | ⌘D | дифф выбранного файла активной панели: коммит (окно с флажками строк), дерево проекта, вкладка редактора |
 | Jump to Source | `diffJumpToSource` | F4 | Navigate: из diff-вьюера в файл рабочего дерева на строке новой стороны (действие цепочки ответчиков `jumpToSource(_:)`; доступно, когда фокус во вьюере и файл есть на диске) |

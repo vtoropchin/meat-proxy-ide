@@ -6,8 +6,11 @@ import SwiftUI
 @MainActor
 public final class ProjectContext {
     public let project: ProjectLocation
-    /// Модель репозитория окна: status, ссылки, операции. Общая для всех панелей окна.
-    public let repository: Repository
+    /// Корень проекта: корень репозитория либо папка без git.
+    public let root: RepositoryRoot
+    /// Модель репозитория окна: status, ссылки, операции. Общая для всех панелей окна;
+    /// `nil` — папка без git (панели git в таком окне не регистрируются).
+    public let repository: Repository?
     /// Раскладка окна: панель может открыть другую панель (`layout.showPanel(.commit)`).
     public let layout: ProjectLayout
     /// Наблюдатель файлов окна (FSEvents): обновляет `repository` и сообщает изменённые пути
@@ -27,7 +30,8 @@ public final class ProjectContext {
     /// списка файлов лога; `nil` — лог не знает этого коммита. Ставит панель Git log.
     public var commitDiffNavigation: @MainActor (ObjectID, RepoPath) -> DiffFileNavigation? = { _, _ in nil }
     /// Ветки и синхронизация с remote: попап статус-бара и команды Push/Update Project.
-    public private(set) lazy var branches = BranchesModel(repository: repository)
+    /// `nil` — папка без git.
+    public private(set) lazy var branches: BranchesModel? = repository.map { BranchesModel(repository: $0) }
     /// Вкладки редактора: панели открывают файлы через `editor.open(path, at:)`.
     public let editor: EditorSession
     /// Режим Markdown-вкладок: один на приложение (Main), по умолчанию — свой у окна.
@@ -61,7 +65,7 @@ public final class ProjectContext {
     public var pendingTreeReveal: RepoPath?
 
     public init(
-        project: ProjectLocation, repository: Repository, layout: ProjectLayout,
+        project: ProjectLocation, repository: Repository?, layout: ProjectLayout,
         watcher: WorkspaceWatcher? = nil, openFiles: OpenFilesMonitor? = nil, editor: EditorSession? = nil,
         markdownViewMode: MarkdownViewModeModel? = nil, webBrowsers: (any WebBrowserOpening)? = nil,
         symbols: SymbolIndex? = nil
@@ -69,12 +73,13 @@ public final class ProjectContext {
         self.project = project
         self.symbols = symbols
         self.repository = repository
+        root = repository?.root ?? RepositoryRoot(path: project.path)
         self.layout = layout
         self.watcher = watcher
         self.openFiles = openFiles
         self.markdownViewMode = markdownViewMode ?? MarkdownViewModeModel()
         browserOpening = OpenInBrowser(browsers: webBrowsers ?? UnavailableWebBrowsers())
-        let editor = editor ?? EditorSession(files: UnavailableTextFiles(), baseline: repository.reader)
+        let editor = editor ?? EditorSession(files: UnavailableTextFiles(), baseline: repository?.reader)
         self.editor = editor
         // Редактор сообщает монитору об открытых файлах; указания монитора применяет окно.
         if let openFiles { editor.connect(to: openFiles) }
@@ -146,7 +151,7 @@ extension ProjectContext {
         Task {
             for path in paths {
                 let failure = await browserOpening(
-                    path, in: browser, root: repository.root, editor: editor,
+                    path, in: browser, root: root, editor: editor,
                     isBlocked: { [weak openFiles] path in openFiles?.isAwaitingResolution(path) ?? false })
                 if let failure { presentBrowserFailure(failure) }
             }
@@ -167,6 +172,8 @@ public struct PanelDescriptor: Identifiable {
     /// Создаёт вью панели. Вызывается один раз на окно, при первом показе панели;
     /// вью живёт, пока открыто окно, и сохраняет своё состояние при переключении панелей.
     public let makeView: @MainActor (ProjectContext) -> NSView
+    /// Панели нужен git-репозиторий: в окне папки без git её нет (`PanelRegistry.available`).
+    public var requiresRepository = false
     /// Кнопки в шапке зоны, пока панель открыта (слева от «спрятать зону»).
     public var headerActions: [PanelHeaderAction] = []
 
@@ -267,6 +274,14 @@ public struct PanelRegistry {
         return copy
     }
 
+    /// Панели окна: у папки без git — без тех, которым нужен репозиторий.
+    public func available(hasRepository: Bool) -> PanelRegistry {
+        guard !hasRepository else { return self }
+        var copy = self
+        copy.descriptors = descriptors.filter { !$0.value.requiresRepository }
+        return copy
+    }
+
     public func descriptor(for id: PanelID) -> PanelDescriptor? {
         descriptors[id]
     }
@@ -288,15 +303,22 @@ public struct PanelRegistry {
     public static var standard: PanelRegistry {
         var registry = PanelRegistry()
         registry.register(.placeholder(.project, "Project", .left, order: 100, symbol: "folder"))
-        registry.register(.placeholder(.commit, "Commit", .left, order: 200, icon: .octicon(.gitCommit)))
+        registry.register(.placeholder(.commit, "Commit", .left, order: 200, icon: .octicon(.gitCommit)).requiringRepository())
         registry.register(.placeholder(.terminal, "Terminal", .bottom, order: 100, symbol: "apple.terminal"))
-        registry.register(.placeholder(.gitLog, "Git", .bottom, order: 200, icon: .octicon(.gitBranch)))
+        registry.register(.placeholder(.gitLog, "Git", .bottom, order: 200, icon: .octicon(.gitBranch)).requiringRepository())
         registry.register(.placeholder(.find, "Find", .bottom, order: 300, symbol: "magnifyingglass"))
         return registry
     }
 }
 
 extension PanelDescriptor {
+    /// Та же панель, доступная только в окне с git-репозиторием.
+    public func requiringRepository() -> PanelDescriptor {
+        var copy = self
+        copy.requiresRepository = true
+        return copy
+    }
+
     /// Заглушка панели, которая ещё не реализована.
     public static func placeholder(
         _ id: PanelID, _ title: String, _ zone: PanelZone, order: Int, symbol: String

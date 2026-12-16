@@ -79,6 +79,9 @@ enum AppCommands {
         // PR/MR (Git → Create Pull Request…):
         registry.register(dependencies.pullRequests.createCommand)
 
+        // Git ▸ Initialize Git Repository (только папка без git):
+        registry.register(Command.initializeRepository())
+
         // Конфликты (Git ▸ Resolve Conflicts…):
         registry.register(Command.conflictsResolve)
 

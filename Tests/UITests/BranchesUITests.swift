@@ -37,8 +37,8 @@ import Testing
 
         // Fetch через меню проходит через модель окна и оставляет результат в статус-баре.
         #expect(controller.perform(.branchesFetch))
-        for _ in 0..<50 where window.context.branches.notice == nil { await Task.yield() }
-        #expect(window.context.branches.notice == "Fetched all remotes")
+        for _ in 0..<50 where window.context.branches?.notice == nil { await Task.yield() }
+        #expect(window.context.branches?.notice == "Fetched all remotes")
         window.close()
     }
 

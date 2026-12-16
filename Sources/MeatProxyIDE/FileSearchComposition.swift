@@ -1,4 +1,5 @@
 import Core
+import FileSystem
 import Foundation
 import Git
 import UI
@@ -9,7 +10,10 @@ import UI
 enum FileSearchComposition {
     static func makeController() -> FileSearchController {
         FileSearchController(
-            listing: { context in GitRepositoryClient(root: context.repository.root, environment: .app) },
+            listing: { context -> any ProjectFileListing in
+                guard context.repository != nil else { return DiskProjectFileListing(root: context.root) }
+                return GitRepositoryClient(root: context.root, environment: .app)
+            },
             store: UserDefaultsRecentFilesStore())
     }
 }

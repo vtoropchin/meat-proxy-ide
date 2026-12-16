@@ -145,6 +145,24 @@ make clean      # удалить .build и build
 - Тесты адаптера — на временных репозиториях с изолированным конфигом
   (`Tests/GitTests/TestRepository.swift`); Core-тесты — с фейковым `GitClient`.
 
+## Папка без git
+
+Проект — любая папка: `Workspace.resolve` берёт корень git-репозитория, иначе папку
+(`FolderLocator`, адаптер `DiskFolderLocator`). Корень окна — `ProjectContext.root`;
+`ProjectContext.repository` и `branches` — опциональные, `nil` у папки без git. Если git есть, но не смог прочитать
+репозиторий (`RepositoryLookupFailure`: битый конфиг, чужой владелец), папка не открывается — показывается ошибка.
+
+- Панели, которым нужен репозиторий, помечены `PanelDescriptor.requiringRepository()` (Commit, Git,
+  Conflicts, Pull Requests) и в окне папки не регистрируются (`PanelRegistry.available(hasRepository:)`).
+  Команды git недоступны (не скрыты): новая команда git обязана проверять `context.repository`.
+- Порты с другой реализацией без git подставляет Main: список файлов (Go to File, индекс символов) —
+  `DiskProjectFileListing` (без `.gitignore`; `.git`/`.hg`/`.svn`/`.DS_Store` пропущены, ссылки на каталоги
+  не обходятся, до 50 000 файлов), Find in Files — `DiskTextSearcher` (ICU-регулярки, без бинарных и файлов
+  > 5 МБ), наблюдение — `FolderWatchingRules` (ничего не игнорируется, `Repository.refresh()` не вызывается).
+- Git ▸ Initialize Git Repository (только окно папки): `Workspace.initializeRepository(in:)` → правки
+  записываются, `RepositoryInitializer` (`git init`, адаптер Git), затем `WindowManager` пересоздаёт окно
+  в режиме git с теми же вкладками. `git init` снаружи подхватывается при следующем открытии папки.
+
 ## Diff-вьюер (модель Core, вью UI)
 
 Модель — `Sources/Core/DiffView`, вью — `Sources/UI/Diff`. Панели коммита, конфликтов и PR
@@ -273,6 +291,7 @@ make clean      # удалить .build и build
   внешнее изменение без правок — `OpenFileUpdate.reload` в `updates()`, с правками —
   `conflicts` до `resolve(.reload | .keepMine)`; уведомление — `UI.ExternalChangeBanner`.
   Своя запись распознаётся по отпечатку содержимого: `didSave` вызывать до записи на диск.
+- У папки без git `repository` в `FileWatchingFactory.makeWatcher` — `nil` (см. «Папка без git»).
 - Окно проекта получает порт `FileWatchingFactory` (реализация `LiveFileWatchingFactory`
   в Main), вызывает `try await start()` при открытии и `stop()` при закрытии; UI не создаёт
   `WorkspaceWatcher` напрямую.
@@ -488,7 +507,7 @@ FileSystem — `SourceFileStatting`) и UI; Core не знает SQLite, tree-si
   индексы по `name` и `file`. `searchDefinitions` — `LIKE` по подпоследовательности (регистр — только ASCII),
   порядок точное → префикс → прочее, короче раньше.
 - UI навигации — `Sources/UI/Symbols` (+ `UI/Editor/EditorSymbolNavigation.swift`). UI получает `SymbolIndex?` опционально:
-  `ProjectWindowEnvironment.makeSymbolIndex(repository, watcher)` (Main) → `ProjectContext.symbols`; без индекса команды
+  `ProjectWindowEnvironment.makeSymbolIndex(root, repository, watcher)` (Main) → `ProjectContext.symbols`; без индекса команды
   недоступны, панель Usages пуста. Окно запускает `start()` вместе с наблюдением и вызывает `stop()` при закрытии.
   `SymbolNavigation` (`context.symbolNavigation`): `goToDeclaration` (⌘B, ⌘-щелчок в `EditorTextView.commandClick`) — один
   кандидат открывается, несколько — попап `SymbolPopup` «Choose Declaration» у каретки (у мыши для ⌘-щелчка), курсор на
@@ -511,7 +530,7 @@ FileSystem — `SourceFileStatting`) и UI; Core не знает SQLite, tree-si
   Ход индексации — `SymbolIndexStatusView` слева в статус-баре. Команды — `Command.symbolNavigationCommands` (слот Main
   «Индекс символов»), тесты — `Tests/UITests/SymbolNavigationTests.swift`.
 - Main — `Sources/MeatProxyIDE/SymbolIndexComposition.swift`: фабрика `ProjectWindowEnvironment.makeSymbolIndex` (в `AppDelegate`)
-  собирает на окно `SymbolIndex(files: GitRepositoryClient, stat: DiskFileStat (FileSystem), reader: DiskTextFileStore,
+  собирает на окно `SymbolIndex(files: GitRepositoryClient (без git — DiskProjectFileListing), stat: DiskFileStat (FileSystem), reader: DiskTextFileStore,
   extractor: TreeSitterSymbolExtractor, store: SymbolStoreOpener.userCache(bundleIdentifier:), changes: watcher.changes)`.
   Извлекатель один на приложение и отдельный от подсветки редактора и диффа (своя очередь, дерево освобождается сразу).
   `DiskFileStat` — порт `SourceFileStatting` (mtime+size обычного файла). БД — `~/Library/Caches/<bundle id>/SymbolIndex`;

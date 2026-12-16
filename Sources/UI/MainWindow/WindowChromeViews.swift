@@ -133,26 +133,29 @@ struct BranchStatusText: Equatable {
 /// Статус-бар окна: справа — идущая операция с ветками, ahead/behind относительно upstream и
 /// текущая ветка (по клику — попап веток); слева — ошибка обновления репозитория.
 struct StatusBarView: View {
-    let repository: Repository
-    let branches: BranchesModel
+    /// `nil` — папка без git: ветки, расхождения и ошибок обновления нет.
+    let repository: Repository?
+    let branches: BranchesModel?
     var symbols: SymbolIndex?
     var navigation: SymbolNavigation?
 
     var body: some View {
-        let text = BranchStatusText(status: repository.status)
+        let text = BranchStatusText(status: repository?.status)
         HStack(spacing: 6) {
-            if let error = repository.refreshError {
+            if let error = repository?.refreshError {
                 Image(systemName: "exclamationmark.triangle")
                     .foregroundStyle(Color.theme(.statusWarning))
                     .help(error.message.isEmpty ? String(describing: error) : error.message)
             }
             if let symbols { SymbolIndexStatusView(index: symbols, navigation: navigation) }
             Spacer()
-            BranchActivityView(branches: branches)
-            if let sync = text.sync {
-                Text(sync).help(repository.status?.branch.upstream.map { "Compared with \($0)" } ?? "")
+            if let repository, let branches {
+                BranchActivityView(branches: branches)
+                if let sync = text.sync {
+                    Text(sync).help(repository.status?.branch.upstream.map { "Compared with \($0)" } ?? "")
+                }
+                BranchStatusButton(branches: branches, text: text)
             }
-            BranchStatusButton(branches: branches, text: text)
         }
         .font(.system(size: 12))
         .foregroundStyle(Color.theme(.textSecondary))

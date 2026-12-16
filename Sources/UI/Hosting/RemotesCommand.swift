@@ -10,8 +10,9 @@ extension Command {
     /// Git ▸ Remotes…: окно remote текущего окна проекта. Без окна проекта пункт недоступен.
     /// - Parameter open: показать окно для контекста проекта и его окна (Main собирает модель).
     public static func remotes(open: @escaping @MainActor (ProjectContext, NSWindow?) -> Void) -> Command {
-        projectWindow(.hostingAccounts, "Remotes…", MenuPlacement(.git, group: 9, order: 100)) {
-            open($0.context, $0.window)
-        }
+        projectWindow(
+            .hostingAccounts, "Remotes…", MenuPlacement(.git, group: 9, order: 100),
+            isEnabled: { $0.context.repository != nil },
+            perform: { open($0.context, $0.window) })
     }
 }

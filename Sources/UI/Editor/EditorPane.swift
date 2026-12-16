@@ -465,7 +465,7 @@ extension EditorPane: NSMenuItemValidation {
         if let symbolResult = validateSymbolItem(menuItem) { return symbolResult }
         guard menuItem.action == #selector(showDiff(_:)) else { return true }
         guard let context = projectContext else { return false }
-        return ChangeDiffWindows.source(for: document.path, in: context.repository.status) != nil
+        return ChangeDiffWindows.source(for: document.path, in: context.repository?.status) != nil
     }
 }
 

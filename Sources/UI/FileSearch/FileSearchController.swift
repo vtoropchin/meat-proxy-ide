@@ -67,7 +67,7 @@ public final class FileSearchController {
         let key = ObjectIdentifier(window)
         if let popup = popups[key] { return popup }
         let context = window.context
-        let model = FileSearchModel(root: context.repository.root, listing: listing(context), store: store)
+        let model = FileSearchModel(root: context.root, listing: listing(context), store: store)
         let popup = FileSearchPopup(model: model, owner: window) { [weak context] path in
             context?.openFile(path)
         }

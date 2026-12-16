@@ -73,11 +73,13 @@
 - `symbol` — имя SF Symbol для кнопки, `title` — заголовок зоны и подсказка кнопки.
 - `makeView(ProjectContext) -> NSView` — вызывается один раз на окно, при первом показе панели;
   вью живёт до закрытия окна и сохраняет состояние при переключении панелей.
+- `requiresRepository` — панели git объявляются с `.requiringRepository()`: в окне папки без git
+  их нет ни в полосе, ни в зонах.
 
 `ProjectContext`, общий для всех панелей окна:
 
-- `project: ProjectLocation` — корень репозитория;
-- `repository: Repository` — модель репозитория окна (`@Observable`: status, refs, операции,
+- `project: ProjectLocation`, `root: RepositoryRoot` — корень проекта (репозитория или папки без git);
+- `repository: Repository?` — `nil` у папки без git; иначе модель репозитория окна (`@Observable`: status, refs, операции,
   `reader` для диффа/лога/содержимого). Окно вызывает `refresh()` при открытии и при
   возврате фокуса; наблюдатель FSEvents дополняет это своей задачей;
 - `layout: ProjectLayout` — раскладка; панель может открыть другую: `context.layout.showPanel(.commit)`;

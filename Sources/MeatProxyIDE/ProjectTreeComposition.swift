@@ -8,13 +8,13 @@ extension GitEnvironment {
     static let app = GitEnvironment.loginShell()
 }
 
-/// Дерево проекта окна: каталоги с диска, правила игнорирования — git CLI.
+/// Дерево проекта окна: каталоги с диска, правила игнорирования — git CLI (в папке без git — нет).
 @MainActor
 enum ProjectTreeComposition {
     static func makeTree(_ context: ProjectContext) -> ProjectTree {
-        let root = context.repository.root
-        return ProjectTree(
-            root: root, listing: DiskDirectoryLister(),
-            ignore: GitRepositoryClient(root: root, environment: .app))
+        let root = context.root
+        let ignore: any IgnoreChecking =
+            context.repository == nil ? FolderWatchingRules() : GitRepositoryClient(root: root, environment: .app)
+        return ProjectTree(root: root, listing: DiskDirectoryLister(), ignore: ignore)
     }
 }

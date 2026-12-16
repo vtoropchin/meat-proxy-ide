@@ -8,8 +8,10 @@ extension PanelDescriptor {
         PanelDescriptor(
             id: .gitLog, title: "Git", zone: .bottom, order: 200, icon: .octicon(.gitBranch)
         ) { context in
-            GitLogViewController(repository: context.repository, context: context).view
+            guard let repository = context.repository else { return NSView() }
+            return GitLogViewController(repository: repository, context: context).view
         }
+        .requiringRepository()
     }
 }
 

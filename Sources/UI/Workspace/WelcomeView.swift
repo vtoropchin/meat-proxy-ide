@@ -17,6 +17,7 @@ final class WelcomeModel {
     @ObservationIgnored var onOpenRecent: (ProjectLocation) -> Void = { _ in }
     @ObservationIgnored var onRemoveRecent: (ProjectLocation) -> Void = { _ in }
     @ObservationIgnored var onClone: (CloneRequest) -> Void = { _ in }
+    @ObservationIgnored var onDrop: ([URL]) -> Bool = { _ in false }
 }
 
 struct WelcomeView: View {
@@ -33,6 +34,8 @@ struct WelcomeView: View {
         .frame(minWidth: 640, minHeight: 400)
         .foregroundStyle(Color.theme(.textPrimary))
         .background(Color.theme(.windowBackground))
+        // Папка из Finder открывается как проект.
+        .dropDestination(for: URL.self) { urls, _ in model.onDrop(urls) }
         .sheet(isPresented: $model.isCloneSheetPresented) {
             CloneSheet(model: model)
         }

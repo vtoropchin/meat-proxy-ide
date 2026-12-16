@@ -3,8 +3,38 @@
 
 /// Находит корень git-репозитория, которому принадлежит папка.
 public protocol RepositoryLocator: Sendable {
-    /// Корень репозитория либо `nil`, если папка не в git-репозитории или недоступна.
-    func repositoryRoot(containing path: String) async -> ProjectLocation?
+    /// Корень репозитория либо `nil`, если папка не в рабочем дереве git, недоступна или git
+    /// не установлен. Ошибка — git есть, но не смог ответить (чужой владелец, битый репозиторий):
+    /// такая папка не должна молча открыться как папка без git.
+    func repositoryRoot(containing path: String) async throws(RepositoryLookupFailure) -> ProjectLocation?
+}
+
+public struct RepositoryLookupFailure: Error, Equatable, Sendable {
+    public let message: String
+
+    public init(message: String) {
+        self.message = message
+    }
+}
+
+/// Находит папку на диске: проект без git открывается как есть.
+public protocol FolderLocator: Sendable {
+    /// Папка `path` с разрешёнными симлинками (FSEvents сообщает разрешённые пути) либо `nil`,
+    /// если папки нет, это не папка или она недоступна.
+    func folder(at path: String) async -> ProjectLocation?
+}
+
+/// Создаёт git-репозиторий в папке (`git init`).
+public protocol RepositoryInitializer: Sendable {
+    func initializeRepository(at project: ProjectLocation) async throws(RepositoryInitFailure)
+}
+
+public struct RepositoryInitFailure: Error, Equatable, Sendable {
+    public let message: String
+
+    public init(message: String) {
+        self.message = message
+    }
 }
 
 /// Клонирует удалённый репозиторий.
@@ -33,7 +63,13 @@ public protocol WorkspaceStore: AnyObject {
 /// Выход варианта использования: окна и сообщения. Реализует UI.
 @MainActor
 public protocol WorkspacePresenter: AnyObject {
-    func showProjectWindow(for project: ProjectLocation)
+    /// `hasRepository`: `false` — папка без git, окно работает в режиме «папка».
+    func showProjectWindow(for project: ProjectLocation, hasRepository: Bool)
+    /// Записать несохранённые правки окна перед `git init`, после которого окно пересоздаётся.
+    /// `false` — записать нельзя (ошибка записи, конфликт с диском): presenter сам сообщает причину.
+    func prepareToInitializeRepository(for project: ProjectLocation) async -> Bool
+    /// Заменить окно проекта окном с git той же папки (после `git init`), сохранив вкладки.
+    func replaceProjectWindow(for project: ProjectLocation) async
     func focusProjectWindow(for project: ProjectLocation)
     func showWelcome(recent: [ProjectLocation])
     func hideWelcome()
@@ -43,8 +79,12 @@ public protocol WorkspacePresenter: AnyObject {
 }
 
 public enum WorkspaceError: Error, Equatable, Sendable {
-    /// Выбранная папка не лежит в git-репозитории.
-    case notARepository(path: String)
+    /// Выбранной папки нет на диске (или это не папка, или она недоступна).
+    case folderNotFound(path: String)
+    /// git не смог определить, репозиторий ли папка.
+    case repositoryLookupFailed(path: String, message: String)
+    /// `git init` не создал репозиторий в папке проекта.
+    case initFailed(path: String, message: String)
     /// Из адреса не извлечь имя папки клона.
     case invalidCloneURL(String)
     /// `git clone` завершился ошибкой.

@@ -193,6 +193,11 @@ public final class TerminalPanelView: NSView, LocalProcessTerminalViewDelegate {
         }
     }
 
+    /// Есть ли живые оболочки (их завершит закрытие окна).
+    var hasRunningSessions: Bool {
+        sessions.values.contains { $0.process.running }
+    }
+
     /// Окно закрывается: завершить все оболочки.
     func hangUpAll() {
         sessions.values.forEach(Self.hangUp)

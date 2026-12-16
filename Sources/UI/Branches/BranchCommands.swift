@@ -20,9 +20,9 @@ extension Command {
     ) -> Command {
         .projectWindow(
             id, title, MenuPlacement(.git, group: 0, order: order),
-            isEnabled: { !$0.context.branches.isBusy },
+            isEnabled: { $0.context.branches.map { !$0.isBusy } ?? false },
             perform: { window in
-                let branches = window.context.branches
+                guard let branches = window.context.branches else { return }
                 Task { await run(branches) }
             })
     }

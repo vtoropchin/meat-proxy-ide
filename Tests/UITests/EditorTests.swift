@@ -318,7 +318,7 @@ private struct LetHighlighter: SyntaxHighlighting {
             panels: PanelRegistry.standard.withEditorArea { EditorAreaView.make(context: $0) },
             layoutStore: MemoryLayoutStore(),
             makeRepository: { Repository(root: RepositoryRoot(path: $0.path), git: StubGit()) },
-            makeEditor: { _ in EditorSession(files: files, baseline: nil, highlighter: LetHighlighter()) })
+            makeEditor: { _, _ in EditorSession(files: files, baseline: nil, highlighter: LetHighlighter()) })
         let controller = MainWindowController(project: ProjectLocation(path: "/tmp/meatproxyide-editor-test"), environment: environment)
         defer { controller.close() }
         let window = try #require(controller.window)

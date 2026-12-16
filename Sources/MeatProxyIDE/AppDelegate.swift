@@ -1,5 +1,6 @@
 import AppKit
 import Core
+import FileSystem
 import Git
 import Syntax
 import UI
@@ -46,9 +47,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let root = RepositoryRoot(path: project.path)
                 return Repository(root: root, git: git.client(for: root))
             },
-            makeEditor: { repository in
+            makeEditor: { root, repository in
                 EditorSession(
-                    files: DiskTextFileStore(root: repository.root), baseline: repository.reader, highlighter: syntax)
+                    files: DiskTextFileStore(root: root), baseline: repository?.reader, highlighter: syntax)
             }
         )
         // Режим Markdown-вкладок общий для всех окон и переживает перезапуск.
@@ -60,6 +61,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let windows = WindowManager(product: product, projectEnvironment: projectEnvironment)
         let workspace = Workspace(
             locator: GitRepositoryLocator(cli: git),
+            folders: DiskFolderLocator(),
+            initializer: GitRepositoryInitializer(cli: git),
             cloner: GitRepositoryCloner(cli: git),
             store: UserDefaultsWorkspaceStore(),
             presenter: windows
@@ -80,7 +83,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         windowManager = windows
         self.workspace = workspace
         NSApp.activate()
-        Task { await workspace.start() }
+        let requested = pendingOpenPaths
+        pendingOpenPaths = []
+        Task {
+            await workspace.start()
+            for path in requested { await workspace.open(path: path) }
+        }
+    }
+
+    /// Папки из Finder, Dock и `open -a` (в том числе пришедшие до конца запуска).
+    private var pendingOpenPaths: [String] = []
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        let paths = urls.filter(\.isFileURL).map(\.path)
+        guard let workspace else {
+            pendingOpenPaths += paths
+            return
+        }
+        Task { for path in paths { await workspace.open(path: path) } }
     }
 
     /// ⌘Q: несохранённые правки — только их вопрос; иначе при открытых проектах — подтверждение

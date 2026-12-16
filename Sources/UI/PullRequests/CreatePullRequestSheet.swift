@@ -10,11 +10,15 @@ extension Command {
     /// «Create Pull Request…» (меню Git): лист создания PR/MR над окном проекта.
     /// `makeModel` собирает вариант использования для окна (Main: хостинг и клиенты API).
     public static func createPullRequest(
-        makeModel: @escaping @MainActor (MainWindowController) -> CreatePullRequestModel
+        makeModel: @escaping @MainActor (Repository) -> CreatePullRequestModel
     ) -> Command {
         .projectWindow(
             .createPullRequest, "Create Pull Request…", MenuPlacement(.git, group: 8, order: 100),
-            perform: { window in CreatePullRequestSheet.present(makeModel(window), over: window) })
+            isEnabled: { $0.context.repository != nil },
+            perform: { window in
+                guard let repository = window.context.repository else { return }
+                CreatePullRequestSheet.present(makeModel(repository), over: window)
+            })
     }
 }
 

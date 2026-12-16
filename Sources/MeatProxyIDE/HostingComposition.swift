@@ -53,7 +53,7 @@ final class HostingComposition: NSObject {
             Task { await existing.controller.model.reload() }
             return
         }
-        let reader = context.repository.reader
+        guard let reader = context.repository?.reader else { return }
         let model = HostingAccountsModel(
             title: context.project.name, remotes: { try await reader.remotes() }, service: service,
             tokenStore: tokenStore, settings: settings)

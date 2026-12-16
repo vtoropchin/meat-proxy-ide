@@ -21,12 +21,12 @@ final class PullRequestComposition {
 
     /// Команда «Create Pull Request…» в меню Git.
     var createCommand: Command {
-        .createPullRequest { [self] window in makeCreateModel(for: window.context.repository) }
+        .createPullRequest { [self] repository in makeCreateModel(for: repository) }
     }
 
     /// Панель Pull Requests / Merge Requests.
     var listPanel: PanelDescriptor {
-        .pullRequestsPanel { [self] context in makeListModel(for: context.repository) }
+        .pullRequestsPanel { [self] repository in makeListModel(for: repository) }
     }
 
     func makeCreateModel(for repository: Repository) -> CreatePullRequestModel {

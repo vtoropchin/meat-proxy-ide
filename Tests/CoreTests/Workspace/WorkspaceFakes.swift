@@ -4,7 +4,7 @@ import Core
 struct FakeLocator: RepositoryLocator {
     var roots: [String: String]
 
-    func repositoryRoot(containing path: String) async -> ProjectLocation? {
+    func repositoryRoot(containing path: String) async throws(RepositoryLookupFailure) -> ProjectLocation? {
         roots[path].map(ProjectLocation.init(path:))
     }
 }
@@ -40,6 +40,9 @@ final class InMemoryStore: WorkspaceStore {
 final class SpyPresenter: WorkspacePresenter {
     enum Event: Equatable {
         case show(String)
+        case showFolder(String)
+        case prepareInit(String)
+        case replace(String)
         case focus(String)
         case welcome([String])
         case hideWelcome
@@ -49,7 +52,16 @@ final class SpyPresenter: WorkspacePresenter {
 
     private(set) var events: [Event] = []
 
-    func showProjectWindow(for project: ProjectLocation) { events.append(.show(project.path)) }
+    var canInitialize = true
+
+    func showProjectWindow(for project: ProjectLocation, hasRepository: Bool) {
+        events.append(hasRepository ? .show(project.path) : .showFolder(project.path))
+    }
+    func prepareToInitializeRepository(for project: ProjectLocation) async -> Bool {
+        events.append(.prepareInit(project.path))
+        return canInitialize
+    }
+    func replaceProjectWindow(for project: ProjectLocation) async { events.append(.replace(project.path)) }
     func focusProjectWindow(for project: ProjectLocation) { events.append(.focus(project.path)) }
     func showWelcome(recent: [ProjectLocation]) { events.append(.welcome(recent.map(\.path))) }
     func hideWelcome() { events.append(.hideWelcome) }
@@ -75,7 +87,7 @@ actor GatedLocator: RepositoryLocator {
         self.gatedPath = gatedPath
     }
 
-    func repositoryRoot(containing path: String) async -> ProjectLocation? {
+    func repositoryRoot(containing path: String) async throws(RepositoryLookupFailure) -> ProjectLocation? {
         if path == gatedPath {
             await withCheckedContinuation { continuation in
                 gate = continuation
@@ -94,5 +106,38 @@ actor GatedLocator: RepositoryLocator {
     func release() {
         gate?.resume()
         gate = nil
+    }
+}
+
+/// Папки на диске по таблице: папка без git → сама папка.
+struct FakeFolders: FolderLocator {
+    var folders: Set<String>
+
+    func folder(at path: String) async -> ProjectLocation? {
+        folders.contains(path) ? ProjectLocation(path: path) : nil
+    }
+}
+
+/// `git init`: после успеха папка становится репозиторием в таблице локатора.
+final class FakeInitializer: RepositoryInitializer, @unchecked Sendable {
+    var failure: RepositoryInitFailure?
+    private(set) var calls: [ProjectLocation] = []
+
+    func initializeRepository(at project: ProjectLocation) async throws(RepositoryInitFailure) {
+        calls.append(project)
+        if let failure { throw failure }
+    }
+}
+
+/// Локатор, где корни меняются по ходу теста (git init).
+final class MutableLocator: RepositoryLocator, @unchecked Sendable {
+    var roots: [String: String]
+
+    init(roots: [String: String] = [:]) {
+        self.roots = roots
+    }
+
+    func repositoryRoot(containing path: String) async throws(RepositoryLookupFailure) -> ProjectLocation? {
+        roots[path].map(ProjectLocation.init(path:))
     }
 }

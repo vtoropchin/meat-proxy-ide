@@ -90,7 +90,7 @@ private func waitUntil(_ condition: @MainActor () -> Bool) async {
 @Suite struct PullRequestsPanelTests {
     @Test func createdPullRequestOpensPanelAndSelectsIt() async throws {
         let environment = ProjectWindowEnvironment(
-            panels: PanelRegistry.standard.registering([.pullRequestsPanel { makeModel($0.repository) }]),
+            panels: PanelRegistry.standard.registering([.pullRequestsPanel { makeModel($0) }]),
             layoutStore: NoStore()
         ) { project in
             Repository(root: RepositoryRoot(path: project.path), git: PanelGit())

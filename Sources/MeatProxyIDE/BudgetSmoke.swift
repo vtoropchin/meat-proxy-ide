@@ -96,8 +96,8 @@ final class BudgetSmoke {
         mark("filesOpened")
         sample("filesOpened")
 
-        if let diffFile = configuration.diffFile {
-            let viewer = DiffViewerController(reader: context.repository.reader)
+        if let diffFile = configuration.diffFile, let repository = context.repository {
+            let viewer = DiffViewerController(reader: repository.reader)
             let window = NSWindow(
                 contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
                 styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
@@ -134,7 +134,7 @@ final class BudgetSmoke {
             indexState = String(describing: symbols.state)
             sample("indexFinished")
             if let name = ProcessInfo.processInfo.environment["MEATPROXY_SMOKE_SYMBOL_QUERY"], !name.isEmpty {
-                await checkSymbolNavigation(name, symbols: symbols, root: context.repository.root)
+                await checkSymbolNavigation(name, symbols: symbols, root: context.root)
             }
         }
 

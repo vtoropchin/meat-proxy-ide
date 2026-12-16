@@ -14,8 +14,10 @@ extension PanelDescriptor {
         PanelDescriptor(
             id: .conflicts, title: "Conflicts", zone: .bottom, order: 250, symbol: "exclamationmark.triangle"
         ) { context in
-            ConflictsPanelView(context: context, agentCommand: agentCommand)
+            guard context.repository != nil else { return NSView() }
+            return ConflictsPanelView(context: context, agentCommand: agentCommand)
         }
+        .requiringRepository()
     }
 }
 
@@ -33,7 +35,10 @@ public final class ConflictsPanelView: NSView {
     public init(context: ProjectContext, agentCommand: @escaping @MainActor () -> String) {
         self.context = context
         self.agentCommand = agentCommand
-        model = ConflictsModel(repository: context.repository)
+        guard let repository = context.repository else {
+            preconditionFailure("Панель конфликтов создаётся только в окне с репозиторием")
+        }
+        model = ConflictsModel(repository: repository)
         super.init(frame: NSRect(x: 0, y: 0, width: 600, height: 240))
         let host = NSHostingView(
             rootView: ConflictsView(

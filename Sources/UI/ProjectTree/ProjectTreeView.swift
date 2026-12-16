@@ -37,7 +37,7 @@ extension FileTreeStatus {
 /// Дерево проекта: `NSOutlineView` над `ProjectTree` с ленивой загрузкой каталогов.
 ///
 /// Обновляется от наблюдателя файлов окна (`context.watcher`), цвета — от снимка статуса
-/// `context.repository.status`. Двойной щелчок, Return и ⌘↓ открывают файл через
+/// `context.repository?.status`. Двойной щелчок, Return и ⌘↓ открывают файл через
 /// `context.openFile`; контекстное меню — Open in Browser (HTML), Reveal in Finder,
 /// копирование пути, показ игнорируемых файлов.
 @MainActor
@@ -58,7 +58,7 @@ final class ProjectTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         self.tree = tree
         super.init(frame: NSRect(x: 0, y: 0, width: 280, height: 400))
         setUpOutline()
-        statusMap = FileStatusMap(context.repository.status)
+        statusMap = FileStatusMap(context.repository?.status)
         observeStatus()
         subscribeToChanges()
         context.projectTreeReveal = { [weak self] path in self?.startReveal(path) }
@@ -144,11 +144,11 @@ final class ProjectTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
     /// Снимок статуса изменился — перекрасить видимые строки.
     private func observeStatus() {
         withObservationTracking {
-            _ = context.repository.status
+            _ = context.repository?.status
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                self.statusMap = FileStatusMap(self.context.repository.status)
+                self.statusMap = FileStatusMap(self.context.repository?.status)
                 self.refreshVisibleRows()
                 self.observeStatus()
             }
@@ -474,13 +474,13 @@ final class ProjectTreeCellView: NSTableCellView {
 extension ProjectTreeView: ChangeActions, NSMenuItemValidation {
     /// Первый выбранный файл с локальными изменениями — для Show Diff.
     var diffPath: RepoPath? {
-        actionNodes.first { !$0.isDirectory && ChangeDiffWindows.source(for: $0.path, in: context.repository.status) != nil }?
+        actionNodes.first { !$0.isDirectory && ChangeDiffWindows.source(for: $0.path, in: context.repository?.status) != nil }?
             .path
     }
 
     /// Есть ли среди выбранного (файлы и каталоги) что вернуть к HEAD.
     var canRollback: Bool {
-        !RollbackChanges.entries(for: actionNodes.map(\.path), in: context.repository.status).isEmpty
+        !RollbackChanges.entries(for: actionNodes.map(\.path), in: context.repository?.status).isEmpty
     }
 
     @objc func showDiff(_ sender: Any?) {

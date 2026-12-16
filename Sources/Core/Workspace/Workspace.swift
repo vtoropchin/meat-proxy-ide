@@ -2,7 +2,8 @@
 /// что показывает Welcome, что восстанавливается при запуске.
 ///
 /// Правила:
-/// - проект — корень git-репозитория; папка внутри репозитория открывает его корень;
+/// - проект — корень git-репозитория (папка внутри репозитория открывает его корень)
+///   либо папка без git, которая открывается как есть, без репозитория;
 /// - один проект — одно окно: повторное открытие фокусирует уже открытое;
 /// - Welcome виден, когда не открыт ни один проект;
 /// - недавние и открытые проекты переживают перезапуск (через `WorkspaceStore`);
@@ -11,6 +12,8 @@
 @MainActor
 public final class Workspace {
     private let locator: any RepositoryLocator
+    private let folders: any FolderLocator
+    private let initializer: any RepositoryInitializer
     private let cloner: any RepositoryCloner
     private let store: any WorkspaceStore
     private weak var presenter: (any WorkspacePresenter)?
@@ -20,14 +23,19 @@ public final class Workspace {
     private var isTerminating = false
     private var isRestoring = false
     private var activeClones = 0
+    private var initializing: Set<ProjectLocation> = []
 
     public init(
         locator: any RepositoryLocator,
+        folders: any FolderLocator,
+        initializer: any RepositoryInitializer,
         cloner: any RepositoryCloner,
         store: any WorkspaceStore,
         presenter: any WorkspacePresenter
     ) {
         self.locator = locator
+        self.folders = folders
+        self.initializer = initializer
         self.cloner = cloner
         self.store = store
         self.presenter = presenter
@@ -40,8 +48,15 @@ public final class Workspace {
         // выход посреди восстановления не должен терять ещё не открытые проекты.
         isRestoring = true
         for saved in store.loadOpen() {
-            guard let root = await locator.repositoryRoot(containing: saved.path) else { continue }
-            activate(root, rememberInRecent: false)
+            let resolved: Resolved?
+            do {
+                resolved = try await resolve(saved.path)
+            } catch {
+                presenter?.showError(.repositoryLookupFailed(path: saved.path, message: error.message))
+                continue
+            }
+            guard let project = resolved else { continue }
+            activate(project.location, hasRepository: project.hasRepository, rememberInRecent: false)
         }
         isRestoring = false
         guard !isTerminating else { return }
@@ -53,17 +68,53 @@ public final class Workspace {
 
     /// Открыть папку (из диалога или списка недавних).
     public func open(path: String) async {
-        guard let root = await locator.repositoryRoot(containing: path) else {
+        let resolved: Resolved?
+        do {
+            resolved = try await resolve(path)
+        } catch {
+            presenter?.showError(.repositoryLookupFailed(path: path, message: error.message))
+            return
+        }
+        guard let project = resolved else {
             let missing = ProjectLocation(path: path)
             if recent.items.contains(missing) {
                 recent.remove(missing)
                 store.saveRecent(recent.items)
                 refreshWelcomeIfVisible()
             }
-            presenter?.showError(.notARepository(path: path))
+            presenter?.showError(.folderNotFound(path: path))
             return
         }
-        activate(root, rememberInRecent: true)
+        activate(project.location, hasRepository: project.hasRepository, rememberInRecent: true)
+    }
+
+    /// Git ▸ Initialize Git Repository: `git init` в папке открытого проекта без git,
+    /// после успеха окно заменяется окном с репозиторием.
+    public func initializeRepository(in project: ProjectLocation) async {
+        guard openProjects.contains(project), !initializing.contains(project) else { return }
+        initializing.insert(project)
+        defer { initializing.remove(project) }
+        guard await presenter?.prepareToInitializeRepository(for: project) == true else { return }
+        // Репозиторий мог появиться после открытия окна (git init в терминале): создавать нечего.
+        do {
+            if try await locator.repositoryRoot(containing: project.path) != project {
+                do {
+                    try await initializer.initializeRepository(at: project)
+                } catch {
+                    presenter?.showError(.initFailed(path: project.path, message: error.message))
+                    return
+                }
+                guard try await locator.repositoryRoot(containing: project.path) == project else {
+                    presenter?.showError(.initFailed(path: project.path, message: "git does not see a repository in this folder"))
+                    return
+                }
+            }
+        } catch {
+            presenter?.showError(.repositoryLookupFailed(path: project.path, message: error.message))
+            return
+        }
+        guard openProjects.contains(project) else { return }
+        await presenter?.replaceProjectWindow(for: project)
     }
 
     /// Клонировать репозиторий и открыть клон.
@@ -126,7 +177,16 @@ public final class Workspace {
         }
     }
 
-    private func activate(_ project: ProjectLocation, rememberInRecent: Bool) {
+    private typealias Resolved = (location: ProjectLocation, hasRepository: Bool)
+
+    /// Корень репозитория, содержащего `path`; нет репозитория — сама папка без git.
+    private func resolve(_ path: String) async throws(RepositoryLookupFailure) -> Resolved? {
+        if let root = try await locator.repositoryRoot(containing: path) { return (root, true) }
+        if let folder = await folders.folder(at: path) { return (folder, false) }
+        return nil
+    }
+
+    private func activate(_ project: ProjectLocation, hasRepository: Bool, rememberInRecent: Bool) {
         if rememberInRecent {
             recent.touch(project)
             store.saveRecent(recent.items)
@@ -139,7 +199,7 @@ public final class Workspace {
         if !isRestoring {
             store.saveOpen(openProjects)
         }
-        presenter?.showProjectWindow(for: project)
+        presenter?.showProjectWindow(for: project, hasRepository: hasRepository)
         presenter?.hideWelcome()
     }
 

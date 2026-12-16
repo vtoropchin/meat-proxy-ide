@@ -12,7 +12,7 @@ extension Command {
         .projectWindow(
             .conflictsResolve, "Resolve Conflicts…", MenuPlacement(.git, group: 2, order: 100),
             isEnabled: { window in
-                window.context.repository.operation != .none && window.context.layout.zone(of: .conflicts) != nil
+                (window.context.repository?.operation ?? .none) != .none && window.context.layout.zone(of: .conflicts) != nil
             },
             perform: { $0.showPanel(.conflicts) })
     }

@@ -23,8 +23,8 @@ private struct MemoryFiles: TextFileAccess {
         let environment = ProjectWindowEnvironment(
             panels: .standard, layoutStore: MemoryLayoutStore(),
             makeRepository: { project in Repository(root: RepositoryRoot(path: project.path), git: StubGit()) },
-            makeEditor: { repository in
-                EditorSession(files: MemoryFiles(files: ["a.swift": "a", "b.swift": "b"]), baseline: repository.reader)
+            makeEditor: { _, repository in
+                EditorSession(files: MemoryFiles(files: ["a.swift": "a", "b.swift": "b"]), baseline: repository?.reader)
             })
         let controller = MainWindowController(project: project, environment: environment)
         controller.window?.orderFront(nil)

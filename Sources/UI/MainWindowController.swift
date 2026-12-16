@@ -12,7 +12,8 @@ public struct ProjectWindowEnvironment {
     public var makeRepository: @MainActor (ProjectLocation) -> Repository
     /// Вкладки редактора окна (адаптер файлов и подсветка подключаются в Main);
     /// `nil` — редактор без доступа к файлам.
-    public var makeEditor: (@MainActor (Repository) -> EditorSession)?
+    /// Второй аргумент — репозиторий окна; `nil` — папка без git (без отметок на полях).
+    public var makeEditor: (@MainActor (RepositoryRoot, Repository?) -> EditorSession)?
     /// Пауза в наборе до автосохранения редактора.
     public var autosaveIdleDelay: Duration = EditorAutosave.defaultIdleDelay
     /// Режим Markdown-вкладок, общий для всех окон; `nil` — у каждого окна свой, без сохранения.
@@ -21,13 +22,13 @@ public struct ProjectWindowEnvironment {
     public var webBrowsers: (any WebBrowserOpening)?
     /// Индекс символов окна: Main собирает адаптеры (Syntax, SymbolStore, FileSystem) и подписывает
     /// его на `watcher.changes`; `nil` — без навигации по символам.
-    public var makeSymbolIndex: (@MainActor (Repository, WorkspaceWatcher?) -> SymbolIndex?)?
+    public var makeSymbolIndex: (@MainActor (RepositoryRoot, Repository?, WorkspaceWatcher?) -> SymbolIndex?)?
 
     public init(
         panels: PanelRegistry, layoutStore: any WindowLayoutStore,
         fileWatching: (any FileWatchingFactory)? = nil,
         makeRepository: @escaping @MainActor (ProjectLocation) -> Repository,
-        makeEditor: (@MainActor (Repository) -> EditorSession)? = nil
+        makeEditor: (@MainActor (RepositoryRoot, Repository?) -> EditorSession)? = nil
     ) {
         self.panels = panels
         self.layoutStore = layoutStore
@@ -37,7 +38,7 @@ public struct ProjectWindowEnvironment {
     }
 }
 
-/// Окно проекта: одно на репозиторий. Внутри — фиксированные зоны панелей вокруг редактора
+/// Окно проекта: одно на репозиторий или папку без git. Внутри — фиксированные зоны панелей вокруг редактора
 /// и статус-бар (`MainLayoutViewController`).
 @MainActor
 public final class MainWindowController: NSWindowController, NSWindowDelegate {
@@ -54,17 +55,20 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// Попап Go to Symbol окна; создаётся при первом показе.
     private var symbolSearch: SymbolSearchPopup?
 
-    public init(project: ProjectLocation, environment: ProjectWindowEnvironment) {
+    /// - Parameter hasRepository: `false` — папка без git: окно без модели `Repository`
+    ///   и без панелей, которым она нужна.
+    public init(project: ProjectLocation, hasRepository: Bool = true, environment: ProjectWindowEnvironment) {
         self.project = project
-        let registry = environment.panels
+        let registry = environment.panels.available(hasRepository: hasRepository)
         let layout = ProjectLayout(project: project, panels: registry.panelIDsByZone, store: environment.layoutStore)
-        let repository = environment.makeRepository(project)
-        let openFiles = environment.fileWatching?.makeOpenFilesMonitor(root: repository.root)
-        let watcher = environment.fileWatching?.makeWatcher(repository: repository, openFiles: openFiles)
+        let repository = hasRepository ? environment.makeRepository(project) : nil
+        let root = repository?.root ?? RepositoryRoot(path: project.path)
+        let openFiles = environment.fileWatching?.makeOpenFilesMonitor(root: root)
+        let watcher = environment.fileWatching?.makeWatcher(root: root, repository: repository, openFiles: openFiles)
         context = ProjectContext(
             project: project, repository: repository, layout: layout, watcher: watcher, openFiles: openFiles,
-            editor: environment.makeEditor?(repository), markdownViewMode: environment.markdownViewMode,
-            webBrowsers: environment.webBrowsers, symbols: environment.makeSymbolIndex?(repository, watcher))
+            editor: environment.makeEditor?(root, repository), markdownViewMode: environment.markdownViewMode,
+            webBrowsers: environment.webBrowsers, symbols: environment.makeSymbolIndex?(root, repository, watcher))
 
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
@@ -93,7 +97,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
             window?.makeKeyAndOrderFront(nil)
         }
         context.presentBrowserFailure = { [weak window] in BrowserFailureAlert.show($0, in: window) }
-        conflictsAutoShow = ConflictsAutoShow(repository: repository, layout: layout)
+        conflictsAutoShow = repository.map { ConflictsAutoShow(repository: $0, layout: layout) }
         startAutosave(idleDelay: environment.autosaveIdleDelay)
         refreshRepository()
         startWatching()
@@ -171,6 +175,11 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         }
     }
 
+    /// Работают ли оболочки в терминале окна (пересоздание окна их завершит).
+    var hasRunningTerminals: Bool {
+        (layoutController?.loadedPanelView(for: .terminal) as? TerminalPanelView)?.hasRunningSessions == true
+    }
+
     private var layoutController: MainLayoutViewController? {
         window?.contentViewController as? MainLayoutViewController
     }
@@ -219,11 +228,11 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
             session: editor, idleDelay: idleDelay,
             isBlocked: { [weak openFiles] path in openFiles?.isAwaitingResolution(path) ?? false },
             isPaused: { [weak self] in self?.window?.attachedSheet != nil },
-            didSave: { await repository.refresh() })
+            didSave: { await repository?.refresh() })
     }
 
     private func refreshRepository() {
-        let repository = context.repository
+        guard let repository = context.repository else { return }
         Task { await repository.refresh() }
     }
 }

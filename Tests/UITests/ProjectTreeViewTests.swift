@@ -84,9 +84,9 @@ private struct ManualFileWatching: FileWatchingFactory {
         OpenFilesMonitor(root: root, reader: NoFiles())
     }
 
-    @MainActor func makeWatcher(repository: Repository, openFiles: OpenFilesMonitor?) -> WorkspaceWatcher {
+    @MainActor func makeWatcher(root: RepositoryRoot, repository: Repository?, openFiles: OpenFilesMonitor?) -> WorkspaceWatcher {
         WorkspaceWatcher(
-            root: repository.root, watching: watching, ignore: FixedIgnore(), layout: FixedIgnore(),
+            root: root, watching: watching, ignore: FixedIgnore(), layout: FixedIgnore(),
             repository: repository, openFiles: openFiles)
     }
 }
@@ -173,7 +173,7 @@ private func eventually(_ condition: () -> Bool) async {
             StatusEntry(path: "b.swift", kind: .untracked),
         ])
         let (view, context) = makeView(ignored: ["build/"])
-        await context.repository.refresh()
+        await context.repository?.refresh()
         await eventually { view.outlineView.numberOfRows == 5 }
         #expect(color(view, "a.swift") == .theme(.fileStatusModified))
         #expect(color(view, "b.swift") == .theme(.fileStatusUntracked))
@@ -184,7 +184,7 @@ private func eventually(_ condition: () -> Bool) async {
 
         // Новый снимок статуса перекрашивает видимые строки.
         git.set([])
-        await context.repository.refresh()
+        await context.repository?.refresh()
         await eventually { color(view, "a.swift") == .theme(.textPrimary) }
         #expect(color(view, "a.swift") == .theme(.textPrimary))
     }
@@ -317,7 +317,7 @@ private func eventually(_ condition: () -> Bool) async {
         await disk.set("/r/src", [file("a.swift")])
         let watching = ManualWatching()
         let repository = Repository(root: RepositoryRoot(path: "/r"), git: git)
-        let watcher = ManualFileWatching(watching: watching).makeWatcher(repository: repository, openFiles: nil)
+        let watcher = ManualFileWatching(watching: watching).makeWatcher(root: repository.root, repository: repository, openFiles: nil)
         let (view, _) = makeView(watcher: watcher, repository: repository)
         try await watcher.start()
         await eventually { view.outlineView.numberOfRows == 2 }

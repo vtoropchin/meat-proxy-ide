@@ -13,6 +13,15 @@ public final class WindowManager: NSObject, WorkspacePresenter {
     private let welcomeModel = WelcomeModel()
     /// Welcome создаётся при первом показе: запуск с восстановленным проектом его не строит.
     private var welcomeWindow: NSWindow?
+    /// Согласие закрыть работающие терминалы окна перед его пересозданием (подменяется в тестах).
+    var confirmClosingTerminals: @MainActor (NSWindow) async -> Bool = { window in
+        let alert = NSAlert()
+        alert.messageText = "Initialize a Git repository?"
+        alert.informativeText = "The project window will reopen, and its terminal sessions will be terminated."
+        alert.addButton(withTitle: "Initialize")
+        alert.addButton(withTitle: "Cancel")
+        return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn
+    }
     /// Окно проекта показано (для смоук-замера бюджета в Main).
     public var onProjectWindowShown: ((MainWindowController) -> Void)?
 
@@ -24,6 +33,7 @@ public final class WindowManager: NSObject, WorkspacePresenter {
         welcomeModel.onOpenRecent = { [weak self] project in self?.run { await $0.open(path: project.path) } }
         welcomeModel.onRemoveRecent = { [weak self] project in self?.workspace?.removeFromRecent(project) }
         welcomeModel.onClone = { [weak self] request in self?.clone(request) }
+        welcomeModel.onDrop = { [weak self] urls in self?.openFolders(urls) ?? false }
     }
 
     /// Связь с вариантом использования; вызывается один раз из Main после создания `Workspace`.
@@ -48,8 +58,9 @@ public final class WindowManager: NSObject, WorkspacePresenter {
 
     // MARK: WorkspacePresenter
 
-    public func showProjectWindow(for project: ProjectLocation) {
-        let controller = MainWindowController(project: project, environment: projectEnvironment)
+    public func showProjectWindow(for project: ProjectLocation, hasRepository: Bool) {
+        let controller = MainWindowController(
+            project: project, hasRepository: hasRepository, environment: projectEnvironment)
         controller.onClose = { [weak self] in
             guard let self else { return }
             workspace?.projectWindowClosed(project)
@@ -61,6 +72,64 @@ public final class WindowManager: NSObject, WorkspacePresenter {
         projectWindows[project] = controller
         controller.showWindow(nil)
         onProjectWindowShown?(controller)
+    }
+
+    /// Git ▸ Initialize Git Repository для окна папки без git.
+    public func initializeRepository(for project: ProjectLocation) {
+        run { await $0.initializeRepository(in: project) }
+    }
+
+    public func prepareToInitializeRepository(for project: ProjectLocation) async -> Bool {
+        guard let controller = projectWindows[project] else { return false }
+        if controller.hasRunningTerminals, let window = controller.window {
+            guard await confirmClosingTerminals(window) else { return false }
+        }
+        return await saveEdits(of: controller)
+    }
+
+    public func replaceProjectWindow(for project: ProjectLocation) async {
+        guard let old = projectWindows[project] else { return }
+        // Правки, набранные, пока работал `git init`: окно закрывается без вопросов.
+        guard await saveEdits(of: old), projectWindows[project] === old else { return }
+        let editor = old.context.editor
+        let paths = editor.documents.map(\.path)
+        let selected = editor.selectedPath
+        old.onClose = {}
+        projectWindows[project] = nil
+        // Имя автосохранения рамки одно на проект: пока им владеет старое окно, новое его не получит.
+        old.window?.setFrameAutosaveName("")
+        old.close()
+        showProjectWindow(for: project, hasRepository: true)
+        guard let fresh = projectWindows[project]?.context.editor else { return }
+        for path in paths { await fresh.open(path) }
+        if let selected { fresh.select(selected) }
+    }
+
+    /// Записать правки вкладок окна. Конфликт «изменён на диске» и ошибка записи — сообщение и `false`.
+    private func saveEdits(of controller: MainWindowController) async -> Bool {
+        let context = controller.context
+        let editor = context.editor
+        var failed: [RepoPath] = []
+        // Пока шла запись, в вкладках могли набрать ещё: окно закроется без вопросов, поэтому
+        // записываем, пока правок не останется. Идущее автосохранение `saveIfModified` дожидается.
+        for _ in 0..<5 where editor.hasUnsavedChanges {
+            failed = []
+            for path in editor.unsavedDocuments.map(\.path) {
+                let saved = await editor.saveIfModified(path) { context.openFiles?.isAwaitingResolution($0) == true }
+                if !saved { failed.append(path) }
+            }
+            if !failed.isEmpty { break }
+        }
+        if failed.isEmpty { failed = editor.unsavedDocuments.map(\.path) }
+        guard !failed.isEmpty else { return true }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Could not save open files"
+        alert.informativeText = failed.map(\.rawValue).joined(separator: "\n")
+        if let window = controller.window {
+            alert.beginSheetModal(for: window) { _ in }
+        }
+        return false
     }
 
     /// Окно открытого проекта (для команд меню и keymap, действующих на окно).
@@ -124,9 +193,15 @@ public final class WindowManager: NSObject, WorkspacePresenter {
         let alert = NSAlert()
         alert.alertStyle = .warning
         switch error {
-        case let .notARepository(path):
-            alert.messageText = "Not a Git repository"
+        case let .folderNotFound(path):
+            alert.messageText = "Cannot open the folder"
             alert.informativeText = path
+        case let .repositoryLookupFailed(path, message):
+            alert.messageText = "Git cannot read \(path)"
+            alert.informativeText = message
+        case let .initFailed(path, message):
+            alert.messageText = "Cannot create a Git repository in \(path)"
+            alert.informativeText = message
         case let .invalidCloneURL(url):
             alert.messageText = "Cannot clone"
             alert.informativeText = url.isEmpty ? "Repository URL is empty." : "Cannot derive a folder name from \(url)."
@@ -139,12 +214,21 @@ public final class WindowManager: NSObject, WorkspacePresenter {
 
     // MARK: Внутреннее
 
+    /// Папки, перетащенные на Welcome; файлы и не-файловые адреса пропускаются.
+    /// `false` — открывать нечего.
+    func openFolders(_ urls: [URL]) -> Bool {
+        let folders = urls.filter { $0.isFileURL && $0.hasDirectoryPath }
+        guard !folders.isEmpty else { return false }
+        for url in folders { run { await $0.open(path: url.path) } }
+        return true
+    }
+
     private func chooseAndOpen() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        panel.message = "Choose a folder inside a Git repository"
+        panel.message = "Choose a project folder"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         run { await $0.open(path: url.path) }
     }

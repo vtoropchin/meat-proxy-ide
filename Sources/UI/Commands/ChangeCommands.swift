@@ -63,12 +63,14 @@ public enum ChangeDiffWindows {
     /// Окно диффа закрывается вместе с окном проекта `projectWindow`.
     @discardableResult
     public static func show(_ path: RepoPath, in context: ProjectContext, projectWindow: NSWindow?) -> Bool {
-        guard let source = source(for: path, in: context.repository.status) else { return false }
+        guard context.repository != nil, let source = source(for: path, in: context.repository?.status)
+        else { return false }
         show(source, in: context, projectWindow: projectWindow)
         return true
     }
 
     private static func show(_ source: DiffSource, in context: ProjectContext, projectWindow: NSWindow?) {
+        guard let reader = context.repository?.reader else { return }
         // Окна ушедших проектов: их контекст освобождён, а адрес мог достаться новому.
         for (key, controller) in windows where controller.context == nil {
             windows[key] = nil
@@ -79,7 +81,7 @@ public enum ChangeDiffWindows {
         if let existing = windows[key], existing.context === context {
             controller = existing
         } else {
-            controller = ChangeDiffWindowController(context: context, projectWindow: projectWindow) {
+            controller = ChangeDiffWindowController(context: context, reader: reader, projectWindow: projectWindow) {
                 [weak context] in
                 guard let context else { return }
                 let key = ObjectIdentifier(context)
@@ -106,8 +108,10 @@ final class ChangeDiffWindowController: NSWindowController, NSWindowDelegate {
     /// Сохранённой рамки нет: первый показ — по центру, дальше рамка пользователя.
     private var needsCentering: Bool
 
-    init(context: ProjectContext, projectWindow: NSWindow?, onClose: @escaping () -> Void) {
-        viewer = DiffViewerController(reader: context.repository.reader)
+    init(
+        context: ProjectContext, reader: any DiffReading, projectWindow: NSWindow?, onClose: @escaping () -> Void
+    ) {
+        viewer = DiffViewerController(reader: reader)
         self.context = context
         self.onClose = onClose
         let window = NSWindow(
@@ -160,7 +164,7 @@ final class ChangeDiffWindowController: NSWindowController, NSWindowDelegate {
     /// порядок — стабильный порядок путей.
     private func neighbor(_ direction: DiffStepDirection) -> DiffSource? {
         guard let context, let current = viewer.source?.path else { return nil }
-        let status = context.repository.status
+        let status = context.repository?.status
         let paths = Set(status?.entries.map(\.path) ?? []).filter {
             ChangeDiffWindows.source(for: $0, in: status) != nil
         }.sorted()
@@ -214,8 +218,9 @@ public enum RollbackConfirmation {
         _ paths: [RepoPath], in context: ProjectContext, window: NSWindow?,
         confirm: @escaping @MainActor ([RepoPath], NSWindow?) async -> Bool = ask
     ) async {
+        guard let repository = context.repository else { return }
         do {
-            try await RollbackChanges.run(paths, in: context.repository) { await confirm($0, window) }
+            try await RollbackChanges.run(paths, in: repository) { await confirm($0, window) }
         } catch {
             let alert = NSAlert()
             alert.messageText = "Rollback failed"

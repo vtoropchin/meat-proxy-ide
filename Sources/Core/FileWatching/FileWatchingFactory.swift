@@ -3,7 +3,10 @@
 public protocol FileWatchingFactory: Sendable {
     /// Монитор открытых файлов репозитория.
     @MainActor func makeOpenFilesMonitor(root: RepositoryRoot) -> OpenFilesMonitor
-    /// Наблюдатель: обновляет `repository` и `openFiles`. Запуск — `start()`, остановка при
-    /// закрытии окна — `stop()`.
-    @MainActor func makeWatcher(repository: Repository, openFiles: OpenFilesMonitor?) -> WorkspaceWatcher
+    /// Наблюдатель папки `root`: обновляет `repository` (если он есть) и `openFiles`; без
+    /// репозитория нет ни правил игнорирования, ни служебных каталогов git. Запуск — `start()`,
+    /// остановка при закрытии окна — `stop()`.
+    @MainActor func makeWatcher(
+        root: RepositoryRoot, repository: Repository?, openFiles: OpenFilesMonitor?
+    ) -> WorkspaceWatcher
 }

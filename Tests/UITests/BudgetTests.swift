@@ -22,7 +22,7 @@ import Testing
             controller.window?.setFrameAutosaveName("")
             shown.append(controller.project)
         }
-        manager.showProjectWindow(for: project)
+        manager.showProjectWindow(for: project, hasRepository: true)
         manager.hideWelcome()
         #expect(shown == [project])
         #expect(!manager.isWelcomeWindowLoaded)

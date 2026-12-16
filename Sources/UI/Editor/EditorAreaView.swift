@@ -10,7 +10,8 @@ import SwiftUI
 /// (`context.openFiles.conflicts`).
 public struct EditorAreaView: View {
     let session: EditorSession
-    let repository: Repository
+    let repository: Repository?
+    let root: RepositoryRoot
     let openFiles: OpenFilesMonitor?
     let markdownMode: MarkdownViewModeModel
     let openFile: @MainActor (RepoPath) -> Void
@@ -24,6 +25,7 @@ public struct EditorAreaView: View {
     public init(context: ProjectContext) {
         session = context.editor
         repository = context.repository
+        root = context.root
         openFiles = context.openFiles
         markdownMode = context.markdownViewMode
         openFile = { [weak context] path in context?.openFile(path) }
@@ -63,7 +65,7 @@ public struct EditorAreaView: View {
             }
             ZStack {
                 EditorPanesRepresentable(
-                    session: session, reader: repository.reader, link: panes, markdownMode: markdownMode,
+                    session: session, reader: repository?.reader, link: panes, markdownMode: markdownMode,
                     openFile: openFile, browsers: browsers, openInBrowser: openInBrowser, sourceJump: sourceJump,
                     commitDiffNavigation: commitDiffNavigation)
                 if session.tabs.isEmpty {
@@ -74,13 +76,13 @@ public struct EditorAreaView: View {
         .background(Color.theme(.editorBackground))
         // Файлы, перетащенные из Finder, открываются во вкладках (только из этого репозитория).
         .dropDestination(for: URL.self) { urls, _ in
-            let paths = urls.filter(\.isFileURL).compactMap { repository.root.relativePath(ofFile: $0.standardizedFileURL.path) }
+            let paths = urls.filter(\.isFileURL).compactMap { root.relativePath(ofFile: $0.standardizedFileURL.path) }
             guard !paths.isEmpty else { return false }
             Task { for path in paths { await session.open(path) } }
             return true
         }
         // Новый HEAD (коммит, checkout, pull) — пересчитать отметки на полях.
-        .task(id: repository.status?.branch.head) {
+        .task(id: repository?.status?.branch.head) {
             await session.refreshBaselines()
         }
     }
@@ -258,7 +260,7 @@ struct EmptyEditorView: View {
 /// сохраняются при переключении) и панель диффа коммита, в иерархии — только выбранная.
 struct EditorPanesRepresentable: NSViewRepresentable {
     let session: EditorSession
-    let reader: any DiffReading
+    let reader: (any DiffReading)?
     let link: EditorPanesLink
     let markdownMode: MarkdownViewModeModel
     let openFile: @MainActor (RepoPath) -> Void
@@ -288,7 +290,7 @@ final class EditorPanesLink {
 @MainActor
 final class EditorPanesContainer: NSView {
     private let session: EditorSession
-    private let reader: any DiffReading
+    private let reader: (any DiffReading)?
     private let markdownMode: MarkdownViewModeModel
     private let openFile: @MainActor (RepoPath) -> Void
     private let browsers: [WebBrowser]
@@ -306,7 +308,7 @@ final class EditorPanesContainer: NSView {
     private var wantsCommitDiffFocus = false
 
     init(
-        session: EditorSession, reader: any DiffReading, markdownMode: MarkdownViewModeModel = MarkdownViewModeModel(),
+        session: EditorSession, reader: (any DiffReading)?, markdownMode: MarkdownViewModeModel = MarkdownViewModeModel(),
         openFile: @escaping @MainActor (RepoPath) -> Void = { _ in }, browsers: [WebBrowser] = [],
         openInBrowser: @escaping @MainActor (RepoPath, WebBrowser) -> Void = { _, _ in },
         sourceJump: DiffSourceJumpAction? = nil,
@@ -347,7 +349,8 @@ final class EditorPanesContainer: NSView {
             panes[path] = nil
         }
         if selectedTab != .commitDiff { wantsCommitDiffFocus = false }
-        if let commitDiff {
+        // Вкладка диффа коммита бывает только в окне с репозиторием (её открывает Git log).
+        if let commitDiff, let reader {
             if commitDiffPane == nil { commitDiffPane = CommitDiffPane(reader: reader, sourceJump: sourceJump) }
             commitDiffPane?.show(commitDiff, navigation: commitDiffNavigation?(commitDiff))
         } else if let pane = commitDiffPane {

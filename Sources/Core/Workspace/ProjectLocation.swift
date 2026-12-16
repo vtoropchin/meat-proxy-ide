@@ -1,7 +1,7 @@
-/// Проект — корень git-репозитория, открытый в своём окне.
+/// Проект — корень git-репозитория или папка без git, открытые в своём окне.
 ///
 /// Путь абсолютный, в форме POSIX; нормализацию (корень репозитория, симлинки)
-/// делает адаптер `RepositoryLocator`, а не эта модель.
+/// делают адаптеры `RepositoryLocator` и `FolderLocator`, а не эта модель.
 public struct ProjectLocation: Hashable, Sendable {
     public let path: String
 

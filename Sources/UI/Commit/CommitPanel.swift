@@ -6,15 +6,17 @@ extension PanelDescriptor {
     /// по проекту в `historyStore` (реализация — в Main).
     public static func commitPanel(historyStore: any CommitMessageHistoryStore) -> PanelDescriptor {
         PanelDescriptor(id: .commit, title: "Commit", zone: .left, order: 200, icon: .octicon(.gitCommit)) { context in
+            guard let repository = context.repository else { return NSView() }
             let editor = context.editor
             let view = CommitPanelView(
                 workflow: CommitWorkflow(
-                    repository: context.repository, historyStore: historyStore,
+                    repository: repository, historyStore: historyStore,
                     saveOpenFiles: { await editor.saveAllFailures() }),
                 sourceJump: context.diffSourceJump)
             CommitPanels.register(view, for: context)
             return view
         }
+        .requiringRepository()
     }
 }
 

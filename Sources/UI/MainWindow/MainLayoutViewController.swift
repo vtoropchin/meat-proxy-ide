@@ -256,6 +256,9 @@ final class MainLayoutViewController: NSViewController, NSSplitViewDelegate {
     /// Горизонтальный split: левая зона | центр | правая зона.
     var sideSplitView: NSSplitView { horizontalSplit }
 
+    /// Уже созданное вью панели (и скрытой тоже); `nil` — панель ещё не показывали.
+    func loadedPanelView(for id: PanelID) -> NSView? { panelViews[id] }
+
     private func panelView(for id: PanelID) -> NSView {
         if let view = panelViews[id] { return view }
         let view = registry.descriptor(for: id)?.makeView(context)

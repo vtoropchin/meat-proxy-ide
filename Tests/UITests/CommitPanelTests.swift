@@ -261,11 +261,11 @@ private final class NoLayoutStore: WindowLayoutStore {
             panels: PanelRegistry.standard.registering([.commitPanel(historyStore: InMemoryCommitMessageHistoryStore())]),
             layoutStore: NoLayoutStore(),
             makeRepository: { project in Repository(root: RepositoryRoot(path: project.path), git: PanelGit(state: state)) },
-            makeEditor: { repository in EditorSession(files: DiskBackedFiles(state: state), baseline: repository.reader) })
+            makeEditor: { _, repository in EditorSession(files: DiskBackedFiles(state: state), baseline: repository?.reader) })
         let controller = MainWindowController(project: ProjectLocation(path: "/tmp/commit-unsaved"), environment: environment)
         controller.window?.setFrameAutosaveName("")
         defer { controller.close() }
-        await controller.context.repository.refresh()
+        await controller.context.repository?.refresh()
         let editor = controller.context.editor
         await editor.open("edited.txt")
         let document = try #require(editor.selected)
@@ -292,11 +292,11 @@ private final class NoLayoutStore: WindowLayoutStore {
             panels: PanelRegistry.standard.registering([.commitPanel(historyStore: InMemoryCommitMessageHistoryStore())]),
             layoutStore: NoLayoutStore(),
             makeRepository: { project in Repository(root: RepositoryRoot(path: project.path), git: PanelGit(state: state)) },
-            makeEditor: { repository in EditorSession(files: DiskBackedFiles(state: state), baseline: repository.reader) })
+            makeEditor: { _, repository in EditorSession(files: DiskBackedFiles(state: state), baseline: repository?.reader) })
         environment.autosaveIdleDelay = idleDelay
         let controller = MainWindowController(project: ProjectLocation(path: "/tmp/commit-autosave"), environment: environment)
         controller.window?.setFrameAutosaveName("")
-        await controller.context.repository.refresh()
+        await controller.context.repository?.refresh()
         return (controller, state)
     }
 

@@ -79,12 +79,12 @@ private struct ConflictPanelGit: GitClient {
     @Test func panelOpensItselfWhenTheOperationStopsOnConflicts() async {
         let git = ConflictPanelGit()
         let controller = makeWindow(git: git)
-        await controller.context.repository.refresh()
+        await controller.context.repository?.refresh()
         await settle()
         #expect(!controller.context.layout.isShowing(.conflicts))
 
         await git.state.stopOnConflict()
-        await controller.context.repository.refresh()
+        await controller.context.repository?.refresh()
         await settle()
         #expect(controller.context.layout.isShowing(.conflicts))
         controller.close()
@@ -98,11 +98,11 @@ private struct ConflictPanelGit: GitClient {
         let commands = CommandController(registry: registry, keymap: .jetBrainsMacOS) {
             CommandContext(windows: nil, projectWindow: controller)
         }
-        await controller.context.repository.refresh()
+        await controller.context.repository?.refresh()
         #expect(!commands.isEnabled(.conflictsResolve))
 
         await git.state.stopOnConflict()
-        await controller.context.repository.refresh()
+        await controller.context.repository?.refresh()
         controller.context.layout.showPanel(.project)
         #expect(commands.isEnabled(.conflictsResolve))
         #expect(commands.perform(.conflictsResolve))
@@ -114,7 +114,7 @@ private struct ConflictPanelGit: GitClient {
         let git = ConflictPanelGit()
         await git.state.stopOnConflict()
         let controller = makeWindow(git: git)
-        await controller.context.repository.refresh()
+        await controller.context.repository?.refresh()
         await settle()
         controller.window?.layoutIfNeeded()
         let view = try #require(panel(in: controller))
@@ -145,7 +145,7 @@ private struct ConflictPanelGit: GitClient {
             TerminalPanelView(launch: launch, startsProcesses: false)
         }
         let controller = makeWindow(git: git, panels: [.conflictsPanel(agentCommand: { "my-agent" }), terminalPanel])
-        await controller.context.repository.refresh()
+        await controller.context.repository?.refresh()
         await settle()
         controller.window?.layoutIfNeeded()
         let view = try #require(panel(in: controller))
@@ -177,7 +177,7 @@ private struct ConflictPanelGit: GitClient {
         }
         let controller = MainWindowController(project: ProjectLocation(path: "/tmp/meatproxyide-conflicts-2"), environment: environment)
         controller.window?.setFrameAutosaveName("")
-        await controller.context.repository.refresh()
+        await controller.context.repository?.refresh()
         await settle()
         controller.window?.layoutIfNeeded()
         let view = try #require(panel(in: controller))

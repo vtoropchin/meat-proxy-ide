@@ -48,7 +48,7 @@ import Testing
 
     @Test func locatorFindsRootFromNestedFolder() async throws {
         let repo = try makeRepository(named: "app")
-        let root = await GitRepositoryLocator(cli: isolatedCLI).repositoryRoot(
+        let root = try await GitRepositoryLocator(cli: isolatedCLI).repositoryRoot(
             containing: repo.appendingPathComponent("nested/dir").path
         )
         #expect(root?.path == canonical(repo))
@@ -59,8 +59,8 @@ import Testing
         let plain = sandbox.appendingPathComponent("plain")
         try FileManager.default.createDirectory(at: plain, withIntermediateDirectories: true)
         let locator = GitRepositoryLocator(cli: isolatedCLI)
-        #expect(await locator.repositoryRoot(containing: plain.path) == nil)
-        #expect(await locator.repositoryRoot(containing: sandbox.appendingPathComponent("missing").path) == nil)
+        #expect(try await locator.repositoryRoot(containing: plain.path) == nil)
+        #expect(try await locator.repositoryRoot(containing: sandbox.appendingPathComponent("missing").path) == nil)
         try? FileManager.default.removeItem(at: sandbox)
     }
 
@@ -68,7 +68,7 @@ import Testing
         let origin = try makeRepository(named: "origin")
         let destination = ProjectLocation(path: sandbox.appendingPathComponent("copy").path)
         try await GitRepositoryCloner(cli: isolatedCLI).clone(remoteURL: origin.path, into: destination)
-        let root = await GitRepositoryLocator(cli: isolatedCLI).repositoryRoot(containing: destination.path)
+        let root = try await GitRepositoryLocator(cli: isolatedCLI).repositoryRoot(containing: destination.path)
         #expect(root?.path == canonical(URL(fileURLWithPath: destination.path)))
         try? FileManager.default.removeItem(at: sandbox)
     }
@@ -79,6 +79,33 @@ import Testing
             try await GitRepositoryCloner(cli: isolatedCLI).clone(
                 remoteURL: sandbox.appendingPathComponent("no-such-repo").path, into: destination
             )
+        }
+        try? FileManager.default.removeItem(at: sandbox)
+    }
+
+    @Test func initializerCreatesRepositoryInPlainFolder() async throws {
+        let plain = sandbox.appendingPathComponent("fresh")
+        try FileManager.default.createDirectory(at: plain, withIntermediateDirectories: true)
+        let project = ProjectLocation(path: canonical(plain))
+        try await GitRepositoryInitializer(cli: isolatedCLI).initializeRepository(at: project)
+        let root = try await GitRepositoryLocator(cli: isolatedCLI).repositoryRoot(containing: plain.path)
+        #expect(root?.path == project.path)
+        try? FileManager.default.removeItem(at: sandbox)
+    }
+
+    @Test func initializerReportsFailure() async throws {
+        let missing = ProjectLocation(path: sandbox.appendingPathComponent("missing").path)
+        await #expect(throws: RepositoryInitFailure.self) {
+            try await GitRepositoryInitializer(cli: isolatedCLI).initializeRepository(at: missing)
+        }
+        try? FileManager.default.removeItem(at: sandbox)
+    }
+
+    @Test func locatorReportsBrokenRepositoryInsteadOfPlainFolder() async throws {
+        let repo = try makeRepository(named: "broken")
+        try Data("[core\n".utf8).write(to: repo.appendingPathComponent(".git/config"))
+        await #expect(throws: RepositoryLookupFailure.self) {
+            _ = try await GitRepositoryLocator(cli: isolatedCLI).repositoryRoot(containing: repo.path)
         }
         try? FileManager.default.removeItem(at: sandbox)
     }
