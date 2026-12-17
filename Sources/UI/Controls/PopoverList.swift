@@ -103,3 +103,24 @@ struct RigidScrollEdges: NSViewRepresentable {
         }
     }
 }
+
+/// Наведение выбирает строку попапа, только если мышь сдвинулась после последнего шага
+/// клавишами. Иначе прокрутка к выбранной строке проносит строки под неподвижным курсором,
+/// и наведение возвращает выбор назад.
+struct PopoverHoverGate {
+    /// Положение курсора (экранные координаты) при последнем шаге клавишами.
+    private var keyboardPointer: CGPoint?
+
+    /// Шаг клавишами: наведение молчит, пока курсор стоит на `pointer`.
+    mutating func noteKeyboard(pointer: CGPoint) {
+        keyboardPointer = pointer
+    }
+
+    /// Может ли наведение при курсоре на `pointer` выбрать строку.
+    mutating func allowsHover(pointer: CGPoint) -> Bool {
+        guard let keyboardPointer else { return true }
+        if pointer == keyboardPointer { return false }
+        self.keyboardPointer = nil
+        return true
+    }
+}

@@ -30,3 +30,30 @@ struct PopoverScrollListTests {
         window.contentView = nil
     }
 }
+
+/// Наведение не возвращает выбор, сдвинутый клавишами, пока мышь стоит на месте.
+struct PopoverHoverGateTests {
+    @Test func hoverSelectsWithoutKeyboardSteps() {
+        var gate = PopoverHoverGate()
+        let allowed1 = gate.allowsHover(pointer: CGPoint(x: 10, y: 10))
+        #expect(allowed1)
+    }
+
+    @Test func rowsScrolledUnderStillPointerDoNotTakeSelection() {
+        var gate = PopoverHoverGate()
+        gate.noteKeyboard(pointer: CGPoint(x: 10, y: 10))
+        let allowed2 = gate.allowsHover(pointer: CGPoint(x: 10, y: 10))
+        #expect(!allowed2)
+        let allowed3 = gate.allowsHover(pointer: CGPoint(x: 10, y: 10))
+        #expect(!allowed3)
+    }
+
+    @Test func movedPointerSelectsAgain() {
+        var gate = PopoverHoverGate()
+        gate.noteKeyboard(pointer: CGPoint(x: 10, y: 10))
+        let allowed4 = gate.allowsHover(pointer: CGPoint(x: 12, y: 10))
+        #expect(allowed4)
+        let allowed5 = gate.allowsHover(pointer: CGPoint(x: 10, y: 10))
+        #expect(allowed5)
+    }
+}

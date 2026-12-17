@@ -22,6 +22,7 @@ struct ProjectsPopover: View {
     let close: () -> Void
     @State private var switcher: ProjectSwitcher
     @State private var hoveredID: ProjectSwitcher.Row.ID?
+    @State private var hoverGate = PopoverHoverGate()
     @FocusState private var searchFocused: Bool
 
     init(
@@ -74,6 +75,7 @@ struct ProjectsPopover: View {
 
     private func move(by offset: Int) -> KeyPress.Result {
         hoveredID = nil
+        hoverGate.noteKeyboard(pointer: NSEvent.mouseLocation)
         switcher.move(by: offset)
         return .handled
     }
@@ -81,7 +83,7 @@ struct ProjectsPopover: View {
     private func rowView(_ row: ProjectSwitcher.Row) -> some View {
         let isSelected = switcher.selectedID == row.id
         return ProjectPopoverRow(row: row, isSelected: isSelected) { inside in
-            guard inside else { return }
+            guard inside, hoverGate.allowsHover(pointer: NSEvent.mouseLocation) else { return }
             hoveredID = row.id
             switcher.select(id: row.id)
         }
