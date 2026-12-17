@@ -254,7 +254,7 @@ enum BranchSearchArrow: Equatable {
         _ key: SwiftUI.KeyEquivalent, modifiers: EventModifiers, searchIsEmpty: Bool, rows: [BranchTreeRow],
         selection: inout BranchSelection?
     ) -> BranchSearchArrow {
-        guard modifiers.subtracting([.numericPad, .capsLock]).isEmpty else { return .ignored }
+        guard modifiers.isDisjoint(with: [.option, .shift, .command, .control]) else { return .ignored }
         var next = selection ?? BranchSelection(in: rows)
         var change: BranchFolderChange?
         switch key {

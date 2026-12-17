@@ -45,9 +45,15 @@ import Testing
         #expect(press(.upArrow, on: feat, rows: rows()).selected == "refs/heads/main")
     }
 
-    /// Стрелки macOS приходят с флагом `numericPad`.
-    @Test func numericPadFlagIsNotAModifier() {
-        #expect(press(.downArrow, on: "refs/heads/main", modifiers: .numericPad, rows: rows()).selected == feat)
+    /// Стрелки macOS приходят с флагами `numericPad` и `function` (raw 64).
+    @Test func systemArrowFlagsAreNotModifiers() {
+        let flags: EventModifiers = [.numericPad, EventModifiers(rawValue: 64)]
+        #expect(press(.downArrow, on: "refs/heads/main", modifiers: flags, rows: rows()).selected == feat)
+        #expect(press(.upArrow, on: feat, modifiers: flags, rows: rows()).selected == "refs/heads/main")
+        #expect(press(.leftArrow, on: "refs/heads/feat/two", modifiers: flags, rows: rows(expanded: true)).selected == feat)
+        #expect(
+            press(.rightArrow, on: feat, modifiers: flags, rows: rows()).result
+                == .handled(BranchFolderChange(id: feat, expanded: true)))
     }
 
     @Test(arguments: [SwiftUI.KeyEquivalent.leftArrow, .rightArrow])
