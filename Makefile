@@ -1,6 +1,7 @@
 # MeatProxyIDE — сборка, тесты и установка.
 #   make build    — debug-сборка всех модулей
-#   make test     — архитектурный тест + тесты Swift Testing
+#   make test     — архитектурный тест, проверка локализации + тесты Swift Testing
+#   make l10n-check — проверка каталогов Support/Localization/*.xcstrings и ключей в Sources
 #   make app      — Release-сборка и упаковка build/MeatProxyIDE.app
 #   make icon     — пересобрать Support/AppIcon.icns из Support/AppIcon.svg
 #   make install  — make app + установка в /Applications
@@ -28,7 +29,7 @@ VERSION        = $(shell /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersion
 NOTARY_ZIP    := $(BUILD_DIR)/$(APP_NAME)-notary.zip
 DIST_ZIP       = $(BUILD_DIR)/$(APP_NAME)-$(VERSION).zip
 
-.PHONY: build test arch-check app icon install install-notarized notarize staple sign-release copy-to-applications run clean
+.PHONY: build test arch-check l10n-check app icon install install-notarized notarize staple sign-release copy-to-applications run clean
 
 build: arch-check
 	swift build $(SWIFT_FLAGS)
@@ -36,10 +37,13 @@ build: arch-check
 arch-check:
 	sh scripts/check-architecture.sh
 
-test: arch-check
+l10n-check:
+	sh scripts/check-localization.sh
+
+test: arch-check l10n-check
 	swift test $(SWIFT_FLAGS)
 
-app: arch-check
+app: arch-check l10n-check
 	swift build -c release --product $(APP_NAME) $(SWIFT_FLAGS)
 	rm -rf "$(APP_BUNDLE)"
 	mkdir -p "$(APP_BUNDLE)/Contents/MacOS" "$(APP_BUNDLE)/Contents/Resources"
@@ -47,6 +51,11 @@ app: arch-check
 	cp Support/Info.plist "$(APP_BUNDLE)/Contents/Info.plist"
 	cp Support/AppIcon.icns "$(APP_BUNDLE)/Contents/Resources/AppIcon.icns"
 	cp LICENSE THIRD-PARTY-NOTICES.md "$(APP_BUNDLE)/Contents/Resources/"
+	# Каталоги строк → <язык>.lproj/<таблица>.strings (и .stringsdict для plural) в Resources бандла.
+	for catalog in Support/Localization/*.xcstrings; do \
+		[ -e "$$catalog" ] || continue; \
+		xcrun xcstringstool compile "$$catalog" --output-directory "$(APP_BUNDLE)/Contents/Resources" || exit 1; \
+	done
 	printf 'APPL????' > "$(APP_BUNDLE)/Contents/PkgInfo"
 	# Ad-hoc подпись бандла (без сертификата): запечатывает Info.plist, codesign --verify проходит.
 	codesign --force --sign - "$(APP_BUNDLE)"

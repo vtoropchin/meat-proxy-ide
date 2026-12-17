@@ -1,0 +1,105 @@
+{
+  "sourceLanguage": "en",
+  "version": "1.0",
+  "strings": {
+    "General": {
+      "comment": "Settings tab",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Основные"
+          }
+        }
+      }
+    },
+    "Language": {
+      "comment": "Picker of the interface language",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Язык"
+          }
+        }
+      }
+    },
+    "Later": {
+      "comment": "Alert button",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Позже"
+          }
+        }
+      }
+    },
+    "Restart Now": {
+      "comment": "Alert button",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перезапустить сейчас"
+          }
+        }
+      }
+    },
+    "Restart to change the language?": {
+      "comment": "Alert title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перезапустить, чтобы сменить язык?"
+          }
+        }
+      }
+    },
+    "Settings": {
+      "comment": "Settings window title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройки"
+          }
+        }
+      }
+    },
+    "Settings…": {
+      "comment": "App menu item",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройки…"
+          }
+        }
+      }
+    },
+    "System": {
+      "comment": "Language option: follow macOS",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Системный"
+          }
+        }
+      }
+    },
+    "The new language is applied after %@ restarts.": {
+      "comment": "Alert text; %@ is the app name",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый язык применится после перезапуска %@."
+          }
+        }
+      }
+    }
+  }
+}
