@@ -69,9 +69,23 @@ public final class WindowManager: NSObject, WorkspacePresenter {
                 self?.projectWindows[project] = nil
             }
         }
+        controller.projectMenuActions = projectMenuActions()
         projectWindows[project] = controller
         controller.showWindow(nil)
         onProjectWindowShown?(controller)
+    }
+
+    /// Меню проекта в заголовке окна: те же пути, что у меню File и Welcome.
+    func projectMenuActions() -> ProjectMenuActions {
+        ProjectMenuActions(
+            projects: { [weak self] in
+                guard let workspace = self?.workspace else { return ([], []) }
+                return (workspace.openProjects, workspace.recent.items)
+            },
+            chooseAndOpen: { [weak self] in self?.chooseAndOpen() },
+            clone: { [weak self] in self?.cloneRepository(nil) },
+            focus: { [weak self] project in self?.focusProjectWindow(for: project) },
+            openRecent: { [weak self] project in self?.run { await $0.open(path: project.path) } })
     }
 
     /// Git ▸ Initialize Git Repository для окна папки без git.

@@ -1,8 +1,50 @@
 import Core
 import SwiftUI
 
+/// Иконка и имя ветки: одинаковы у кнопки в статус-баре и у кнопки в заголовке окна.
+struct BranchButtonLabel: View {
+    static let icon = PanelIcon.octicon(.gitCommit)
+
+    let text: BranchStatusText
+    var iconSize: CGFloat = 11
+
+    var body: some View {
+        HStack(spacing: 4) {
+            PanelIconView(icon: Self.icon, size: iconSize).accessibilityHidden(true)
+            Text(text.branch).lineLimit(1).truncationMode(.middle)
+        }
+    }
+}
+
+/// Попап веток у кнопки — общий для статус-бара и заголовка окна.
+private struct BranchesPopoverPresenter: ViewModifier {
+    let branches: BranchesModel
+    @Binding var isPresented: Bool
+    let arrowEdge: Edge
+
+    func body(content: Content) -> some View {
+        content.popover(isPresented: $isPresented, arrowEdge: arrowEdge) {
+            BranchesPopover(model: branches) { action in
+                if action.closesPopover { isPresented = false }
+                Task {
+                    await action.run(on: branches)
+                    // Диалог ошибки показывает кнопка ветки в статус-баре: попап не должен его перекрывать.
+                    if branches.failure != nil || branches.unmergedBranch != nil { isPresented = false }
+                }
+            }
+        }
+    }
+}
+
+extension View {
+    func branchesPopover(_ branches: BranchesModel, isPresented: Binding<Bool>, arrowEdge: Edge) -> some View {
+        modifier(BranchesPopoverPresenter(branches: branches, isPresented: isPresented, arrowEdge: arrowEdge))
+    }
+}
+
 /// Ветка в статус-баре: по клику открывает попап веток. Ошибки операций с ветками
-/// (из попапа и из команд меню) показываются отсюда диалогом окна.
+/// (из обоих попапов и из команд меню) показываются отсюда диалогом окна; вторая кнопка
+/// ветки алертов не вешает, иначе на одну ошибку было бы два диалога.
 struct BranchStatusButton: View {
     @Bindable var branches: BranchesModel
     let text: BranchStatusText
@@ -12,23 +54,11 @@ struct BranchStatusButton: View {
         Button {
             isPresented.toggle()
         } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "arrow.triangle.branch").font(.system(size: 11))
-                Text(text.branch).lineLimit(1).truncationMode(.middle)
-            }
+            BranchButtonLabel(text: text)
         }
         .buttonStyle(.icon(.fitting(horizontal: 4, vertical: 2)))
         .help("Git branches")
-        .popover(isPresented: $isPresented, arrowEdge: .top) {
-            BranchesPopover(model: branches) { action in
-                if action.closesPopover { isPresented = false }
-                Task {
-                    await action.run(on: branches)
-                    // Диалог ошибки показывается от кнопки ветки: попап не должен его перекрывать.
-                    if branches.failure != nil || branches.unmergedBranch != nil { isPresented = false }
-                }
-            }
-        }
+        .branchesPopover(branches, isPresented: $isPresented, arrowEdge: .top)
         .alert(
             branches.failure?.title ?? "", isPresented: failurePresented, presenting: branches.failure
         ) { _ in
@@ -53,6 +83,31 @@ struct BranchStatusButton: View {
 
     private var unmergedPresented: Binding<Bool> {
         Binding(get: { branches.unmergedBranch != nil }, set: { if !$0 { branches.dismissUnmergedBranch() } })
+    }
+}
+
+/// Ветка в заголовке окна проекта: та же метка и тот же попап, открывается под кнопкой.
+struct BranchTitleButton: View {
+    let repository: Repository
+    let branches: BranchesModel
+    @State private var isPresented = false
+
+    var body: some View {
+        Button {
+            isPresented.toggle()
+        } label: {
+            HStack(spacing: 5) {
+                BranchButtonLabel(text: BranchStatusText(status: repository.status), iconSize: 13)
+                    .frame(maxWidth: 220)
+                    .fixedSize()
+                TitleChevron()
+            }
+            .font(.system(size: 13))
+            .foregroundStyle(Color.theme(.textPrimary))
+        }
+        .buttonStyle(.icon(.fitting(horizontal: 6, vertical: 4), cornerRadius: 6))
+        .help("Git branches")
+        .branchesPopover(branches, isPresented: $isPresented, arrowEdge: .bottom)
     }
 }
 

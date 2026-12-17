@@ -187,7 +187,9 @@ final class MemoryLayoutStore: WindowLayoutStore {
 
 /// git, у которого всё пусто: окно не ходит в настоящий репозиторий.
 struct StubGit: GitClient {
-    func status() async throws -> WorkingTreeStatus { WorkingTreeStatus(branch: BranchStatus(name: "main"), entries: []) }
+    var branchName: @Sendable () -> String = { "main" }
+
+    func status() async throws -> WorkingTreeStatus { WorkingTreeStatus(branch: BranchStatus(name: branchName()), entries: []) }
     func inProgressOperation() async throws -> InProgressOperation { .none }
     func diff(_ target: DiffTarget, paths: [RepoPath], contextLines: Int) async throws -> [FileDiff] { [] }
     func content(of path: RepoPath, at version: FileVersion) async throws -> [UInt8] { [] }
