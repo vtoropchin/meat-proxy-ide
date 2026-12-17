@@ -19,7 +19,7 @@ extension Command {
         [
             Command(
                 spec: CommandSpec(
-                    id: .editorSaveAll, title: "Save All", menu: MenuPlacement(.file, group: 1, order: 100),
+                    id: .editorSaveAll, title: String(localized: "Save All", table: "UIWorkspace", comment: "Menu command"), menu: MenuPlacement(.file, group: 1, order: 100),
                     defaultShortcut: .stroke("s", [.command])),
                 action: .perform(
                     isEnabled: { $0.projectWindow?.context.editor.hasUnsavedChanges ?? false },
@@ -28,13 +28,13 @@ extension Command {
                         Task { await editor.saveAll() }
                     })),
             responder(
-                .editorFind, "Find…", MenuPlacement(.edit, group: 2, order: 10), shortcut: .stroke("f", [.command]),
+                .editorFind, String(localized: "Find…", table: "UIWorkspace", comment: "Menu command"), MenuPlacement(.edit, group: 2, order: 10), shortcut: .stroke("f", [.command]),
                 #selector(EditorPane.editorFind(_:))),
             responder(
-                .editorReplace, "Replace…", MenuPlacement(.edit, group: 2, order: 20), shortcut: .stroke("r", [.command]),
+                .editorReplace, String(localized: "Replace…", table: "UIWorkspace", comment: "Menu command"), MenuPlacement(.edit, group: 2, order: 20), shortcut: .stroke("r", [.command]),
                 #selector(EditorPane.editorReplace(_:))),
             responder(
-                .editorGoToLine, "Line/Column…", MenuPlacement(.navigate, group: 1, order: 100),
+                .editorGoToLine, String(localized: "Line/Column…", table: "UIWorkspace", comment: "Menu command"), MenuPlacement(.navigate, group: 1, order: 100),
                 shortcut: .stroke("l", [.command]), #selector(EditorPane.editorGoToLine(_:))),
         ]
     }

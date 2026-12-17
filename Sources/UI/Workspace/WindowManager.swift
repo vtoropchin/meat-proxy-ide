@@ -16,10 +16,10 @@ public final class WindowManager: NSObject, WorkspacePresenter {
     /// Согласие закрыть работающие терминалы окна перед его пересозданием (подменяется в тестах).
     var confirmClosingTerminals: @MainActor (NSWindow) async -> Bool = { window in
         let alert = NSAlert()
-        alert.messageText = "Initialize a Git repository?"
-        alert.informativeText = "The project window will reopen, and its terminal sessions will be terminated."
-        alert.addButton(withTitle: "Initialize")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = String(localized: "Initialize a Git repository?", table: "UIWorkspace", comment: "Alert title")
+        alert.informativeText = String(localized: "The project window will reopen, and its terminal sessions will be terminated.", table: "UIWorkspace", comment: "Alert text")
+        alert.addButton(withTitle: String(localized: "Initialize", table: "UIWorkspace", comment: "Alert button"))
+        alert.addButton(withTitle: String(localized: "Cancel", table: "UIWorkspace", comment: "Button"))
         return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn
     }
     /// Выбор папки проекта для «Open…» (подменяется в тестах).
@@ -146,7 +146,7 @@ public final class WindowManager: NSObject, WorkspacePresenter {
         guard !failed.isEmpty else { return true }
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = "Could not save open files"
+        alert.messageText = String(localized: "Could not save open files", table: "UIWorkspace", comment: "Alert title")
         alert.informativeText = failed.map(\.rawValue).joined(separator: "\n")
         if let window = controller.window {
             alert.beginSheetModal(for: window) { _ in }
@@ -216,19 +216,19 @@ public final class WindowManager: NSObject, WorkspacePresenter {
         alert.alertStyle = .warning
         switch error {
         case let .folderNotFound(path):
-            alert.messageText = "Cannot open the folder"
+            alert.messageText = String(localized: "Cannot open the folder", table: "UIWorkspace", comment: "Alert title")
             alert.informativeText = path
         case let .repositoryLookupFailed(path, message):
-            alert.messageText = "Git cannot read \(path)"
+            alert.messageText = String(localized: "Git cannot read \(path)", table: "UIWorkspace", comment: "Alert title; %@ is a path")
             alert.informativeText = message
         case let .initFailed(path, message):
-            alert.messageText = "Cannot create a Git repository in \(path)"
+            alert.messageText = String(localized: "Cannot create a Git repository in \(path)", table: "UIWorkspace", comment: "Alert title; %@ is a path")
             alert.informativeText = message
         case let .invalidCloneURL(url):
-            alert.messageText = "Cannot clone"
-            alert.informativeText = url.isEmpty ? "Repository URL is empty." : "Cannot derive a folder name from \(url)."
+            alert.messageText = String(localized: "Cannot clone", table: "UIWorkspace", comment: "Alert title")
+            alert.informativeText = url.isEmpty ? String(localized: "Repository URL is empty.", table: "UIWorkspace", comment: "Alert text") : String(localized: "Cannot derive a folder name from \(url).", table: "UIWorkspace", comment: "Alert text; %@ is a URL")
         case let .cloneFailed(url, message):
-            alert.messageText = "Clone of \(url) failed"
+            alert.messageText = String(localized: "Clone of \(url) failed", table: "UIWorkspace", comment: "Alert title; %@ is a URL")
             alert.informativeText = message
         }
         alert.runModal()
@@ -282,7 +282,7 @@ public final class WindowManager: NSObject, WorkspacePresenter {
         )
         window.isReleasedWhenClosed = false
         window.isRestorable = false
-        window.title = "Welcome to \(product.name)"
+        window.title = String(localized: "Welcome to \(product.name)", table: "UIWorkspace", comment: "Welcome window title; %@ is the app name")
         window.backgroundColor = .theme(.windowBackground)
         window.contentView = NSHostingView(rootView: WelcomeView(model: welcomeModel, product: product))
         window.center()
@@ -307,7 +307,7 @@ final class OpenPanelFolderChooser: ProjectFolderChoosing {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        panel.message = "Choose a project folder"
+        panel.message = String(localized: "Choose a project folder", table: "UIWorkspace", comment: "Open panel message")
         self.panel = panel
         panel.begin { [weak self] response in
             MainActor.assumeIsolated {

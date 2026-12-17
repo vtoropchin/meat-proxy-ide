@@ -13,7 +13,7 @@ extension Command {
         }
     ) -> Command {
         Command(
-            id: .initializeRepository, title: "Initialize Git Repository",
+            id: .initializeRepository, title: String(localized: "Initialize Git Repository", table: "UIWorkspace", comment: "Menu command"),
             menu: MenuPlacement(.git, group: 9, order: 200),
             isEnabled: { $0.projectWindow.map { $0.context.repository == nil } ?? false },
             perform: { context in

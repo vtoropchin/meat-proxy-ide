@@ -68,8 +68,8 @@ struct TerminalTabStrip: View {
             }
             .buttonStyle(.icon)
             .foregroundStyle(Color.theme(.textSecondary))
-            .help("New Tab")
-            .accessibilityLabel("New Terminal Tab")
+            .help(String(localized: "New Tab", table: "UIWorkspace", comment: "Tooltip"))
+            .accessibilityLabel(String(localized: "New Terminal Tab", table: "UIWorkspace", comment: "Accessibility label"))
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 6)
@@ -110,8 +110,8 @@ private struct TerminalTabItem: View {
             .buttonStyle(.icon(.square(18)))
             .foregroundStyle(Color.theme(.textSecondary))
             .opacity(isSelected || isHovering ? 1 : 0)
-            .help("Close Tab")
-            .accessibilityLabel("Close \(title)")
+            .help(String(localized: "Close Tab", table: "UIWorkspace", comment: "Tooltip"))
+            .accessibilityLabel(String(localized: "Close \(title)", table: "UIWorkspace", comment: "Accessibility label; %@ is a tab title"))
         }
         .padding(.leading, 10)
         .padding(.trailing, 6)
@@ -147,10 +147,10 @@ final class TerminalEmptyStateView: NSView {
 
         var body: some View {
             VStack(spacing: 8) {
-                Text("No terminal sessions")
+                Text("No terminal sessions", tableName: "UIWorkspace")
                     .font(.system(size: 13))
                     .foregroundStyle(Color.theme(.textSecondary))
-                Button("New Terminal", action: new)
+                Button(String(localized: "New Terminal", table: "UIWorkspace", comment: "Button"), action: new)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.theme(.editorBackground))

@@ -100,7 +100,7 @@ struct FileSearchView: View {
             }
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Color.theme(.textSecondary))
-                TextField(model.mode == .files ? "Type file name or path" : "Filter recent files", text: $model.query)
+                TextField(model.mode == .files ? String(localized: "Type file name or path", table: "UIWorkspace", comment: "Search field placeholder") : String(localized: "Filter recent files", table: "UIWorkspace", comment: "Search field placeholder"), text: $model.query)
                     .textFieldStyle(.plain)
                     .font(.system(size: 14))
                     .foregroundStyle(Color.theme(.textPrimary))
@@ -131,9 +131,9 @@ struct FileSearchView: View {
     }
 
     private var countText: String {
-        if model.showsRecentFiles && model.mode == .files { return "Recent files" }
+        if model.showsRecentFiles && model.mode == .files { return String(localized: "Recent files", table: "UIWorkspace", comment: "File search caption") }
         return model.totalCount > model.matches.count
-            ? "\(model.matches.count) of \(model.totalCount)" : "\(model.totalCount)"
+            ? String(localized: "\(model.matches.count) of \(model.totalCount)", table: "UIWorkspace", comment: "Match counter: shown of total") : "\(model.totalCount)"
     }
 
     @ViewBuilder
@@ -162,9 +162,9 @@ struct FileSearchView: View {
     }
 
     private var emptyText: String {
-        if model.isLoading { return "Loading project files…" }
-        if model.mode == .recentFiles && model.query.isEmpty { return "No recent files" }
-        return model.query.isEmpty ? "No files" : "Nothing found"
+        if model.isLoading { return String(localized: "Loading project files…", table: "UIWorkspace", comment: "File search empty state") }
+        if model.mode == .recentFiles && model.query.isEmpty { return String(localized: "No recent files", table: "UIWorkspace", comment: "File search empty state") }
+        return model.query.isEmpty ? String(localized: "No files", table: "UIWorkspace", comment: "File search empty state") : String(localized: "Nothing found", table: "UIWorkspace", comment: "Empty search results")
     }
 
     private func message(_ text: String, token: ThemeToken) -> some View {

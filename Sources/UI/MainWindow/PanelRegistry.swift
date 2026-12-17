@@ -253,7 +253,7 @@ public struct PanelRegistry {
     private var descriptors: [PanelID: PanelDescriptor] = [:]
     /// Содержимое центра окна; по умолчанию — заглушка редактора.
     public private(set) var makeEditorArea: @MainActor (ProjectContext) -> NSView = { _ in
-        NSHostingView(rootView: PlaceholderPanelView(title: "Editor", symbol: "doc.text"))
+        NSHostingView(rootView: PlaceholderPanelView(title: String(localized: "Editor", table: "UIWorkspace", comment: "Placeholder panel title"), symbol: "doc.text"))
     }
 
     public init() {}
@@ -309,11 +309,11 @@ public struct PanelRegistry {
     /// Задача каждой панели регистрирует настоящую панель с тем же ID.
     public static var standard: PanelRegistry {
         var registry = PanelRegistry()
-        registry.register(.placeholder(.project, "Project", .left, order: 100, symbol: "folder"))
-        registry.register(.placeholder(.commit, "Commit", .left, order: 200, icon: .octicon(.gitCommit)).requiringRepository())
-        registry.register(.placeholder(.terminal, "Terminal", .bottom, order: 100, symbol: "apple.terminal"))
-        registry.register(.placeholder(.gitLog, "Git", .bottom, order: 200, icon: .octicon(.gitBranch)).requiringRepository())
-        registry.register(.placeholder(.find, "Find", .bottom, order: 300, symbol: "magnifyingglass"))
+        registry.register(.placeholder(.project, String(localized: "Project", table: "UIWorkspace", comment: "Tool window title"), .left, order: 100, symbol: "folder"))
+        registry.register(.placeholder(.commit, String(localized: "Commit", table: "UIWorkspace", comment: "Tool window title"), .left, order: 200, icon: .octicon(.gitCommit)).requiringRepository())
+        registry.register(.placeholder(.terminal, String(localized: "Terminal", table: "UIWorkspace", comment: "Tool window title"), .bottom, order: 100, symbol: "apple.terminal"))
+        registry.register(.placeholder(.gitLog, String(localized: "Git", table: "UIWorkspace", comment: "Tool window title"), .bottom, order: 200, icon: .octicon(.gitBranch)).requiringRepository())
+        registry.register(.placeholder(.find, String(localized: "Find", table: "UIWorkspace", comment: "Tool window title"), .bottom, order: 300, symbol: "magnifyingglass"))
         return registry
     }
 }
@@ -372,18 +372,18 @@ struct UnavailableWebBrowsers: WebBrowserOpening {
     func installedApplications() -> [WebBrowserCandidate] { [] }
 
     func open(fileAtPath path: String, in browser: WebBrowser?) async throws(WebBrowserError) {
-        throw WebBrowserError(message: "Открытие в браузере не подключено")
+        throw WebBrowserError(message: String(localized: "Opening in the browser is not available", table: "UIWorkspace", comment: "Error when the service is not wired"))
     }
 }
 
 /// Файлы недоступны: окно собрано без адаптера файловой системы (тесты, превью).
 struct UnavailableTextFiles: TextFileAccess {
     func read(_ path: RepoPath, maxBytes: Int) async throws(EditorFileError) -> FileReadResult {
-        throw EditorFileError(kind: .other, message: "Чтение файлов не подключено")
+        throw EditorFileError(kind: .other, message: String(localized: "Reading files is not available", table: "UIWorkspace", comment: "Error when the service is not wired"))
     }
 
     func write(_ bytes: [UInt8], to path: RepoPath) async throws(EditorFileError) {
-        throw EditorFileError(kind: .other, message: "Запись файлов не подключена")
+        throw EditorFileError(kind: .other, message: String(localized: "Writing files is not available", table: "UIWorkspace", comment: "Error when the service is not wired"))
     }
 }
 

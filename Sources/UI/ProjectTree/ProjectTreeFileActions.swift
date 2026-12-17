@@ -43,16 +43,16 @@ extension Command {
         }
         return [
             command(
-                .projectTreeCopyTo, "Copy…", MenuPlacement(refactor, group: 0, order: 100), .stroke(.function(5), []),
+                .projectTreeCopyTo, String(localized: "Copy…", table: "UIWorkspace", comment: "Menu item: copy a file to another path"), MenuPlacement(refactor, group: 0, order: 100), .stroke(.function(5), []),
                 #selector(ProjectTreeFileActions.copyTreeItems(_:))),
             command(
-                .projectTreeMove, "Move…", MenuPlacement(refactor, group: 0, order: 200), .stroke(.function(6), []),
+                .projectTreeMove, String(localized: "Move…", table: "UIWorkspace", comment: "Menu item"), MenuPlacement(refactor, group: 0, order: 200), .stroke(.function(6), []),
                 #selector(ProjectTreeFileActions.moveTreeItems(_:))),
             command(
-                .projectTreeRename, "Rename…", MenuPlacement(refactor, group: 0, order: 300),
+                .projectTreeRename, String(localized: "Rename…", table: "UIWorkspace", comment: "Menu item"), MenuPlacement(refactor, group: 0, order: 300),
                 .stroke(.function(6), [.shift]), #selector(ProjectTreeFileActions.renameTreeItem(_:))),
             command(
-                .projectTreeDelete, "Delete", MenuPlacement(.edit, group: 1, order: 500), nil,
+                .projectTreeDelete, String(localized: "Delete", table: "UIWorkspace", comment: "Menu item"), MenuPlacement(.edit, group: 1, order: 500), nil,
                 #selector(ProjectTreeFileActions.deleteTreeItems(_:))),
         ]
     }
@@ -174,16 +174,16 @@ extension ProjectTreeView: ProjectTreeFileActions {
             UnicodeScalar(NSF1FunctionKey + number - 1).map { String(Character($0)) } ?? ""
         }
         if hasSelection {
-            add("Cut", #selector(cutFiles(_:)), key: "x", modifiers: .command)
-            add("Copy", #selector(copyFiles(_:)), key: "c", modifiers: .command)
+            add(String(localized: "Cut", table: "UIWorkspace", comment: "Menu item"), #selector(cutFiles(_:)), key: "x", modifiers: .command)
+            add(String(localized: "Copy", table: "UIWorkspace", comment: "Menu item"), #selector(copyFiles(_:)), key: "c", modifiers: .command)
         }
-        add("Paste", #selector(pasteFiles(_:)), key: "v", modifiers: .command)
+        add(String(localized: "Paste", table: "UIWorkspace", comment: "Menu item"), #selector(pasteFiles(_:)), key: "v", modifiers: .command)
         if hasSelection {
             menu.addItem(.separator())
-            add("Copy…", #selector(copyTreeItems(_:)), key: function(5))
-            add("Move…", #selector(moveTreeItems(_:)), key: function(6))
-            add("Rename…", #selector(renameTreeItem(_:)), key: function(6), modifiers: .shift)
-            add("Delete", #selector(deleteTreeItems(_:)))
+            add(String(localized: "Copy…", table: "UIWorkspace", comment: "Menu item: copy a file to another path"), #selector(copyTreeItems(_:)), key: function(5))
+            add(String(localized: "Move…", table: "UIWorkspace", comment: "Menu item"), #selector(moveTreeItems(_:)), key: function(6))
+            add(String(localized: "Rename…", table: "UIWorkspace", comment: "Menu item"), #selector(renameTreeItem(_:)), key: function(6), modifiers: .shift)
+            add(String(localized: "Delete", table: "UIWorkspace", comment: "Menu item"), #selector(deleteTreeItems(_:)))
         }
         menu.addItem(.separator())
     }

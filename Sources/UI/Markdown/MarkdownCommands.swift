@@ -15,7 +15,7 @@ extension Command {
         return modes.enumerated().map { index, entry in
             let (id, mode) = entry
             return .projectWindow(
-                id, "Markdown: \(mode.title)", MenuPlacement(.view, group: 1, order: 100 * (index + 1)),
+                id, String(localized: "Markdown: \(mode.title)", table: "UIWorkspace", comment: "Menu command; %@ is a view mode"), MenuPlacement(.view, group: 1, order: 100 * (index + 1)),
                 isEnabled: { $0.context.editor.selectedPath.map(MarkdownFile.matches) == true },
                 perform: { $0.context.markdownViewMode.select(mode) })
         }

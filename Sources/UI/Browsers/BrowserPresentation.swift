@@ -22,15 +22,15 @@ enum BrowserFailureText {
     static func title(_ failure: OpenInBrowser.Failure) -> String {
         switch failure {
         case .changedOnDisk(let path), .notSaved(let path, _), .openFailed(let path, _):
-            "Не удалось открыть «\(path.fileName)» в браузере"
+            String(localized: "Couldn’t open “\(path.fileName)” in the browser", table: "UIWorkspace", comment: "Alert title; %@ is a file name")
         }
     }
 
     static func message(_ failure: OpenInBrowser.Failure) -> String {
         switch failure {
         case .changedOnDisk:
-            "Файл изменён на диске, а во вкладке есть несохранённые правки. Выберите версию в баннере над редактором."
-        case .notSaved(_, let reason): "Правки не сохранены: \(reason)"
+            String(localized: "The file was changed on disk, and the tab has unsaved changes. Choose a version in the banner above the editor.", table: "UIWorkspace", comment: "Alert text")
+        case .notSaved(_, let reason): String(localized: "Changes not saved: \(reason)", table: "UIWorkspace", comment: "Alert text; %@ is the error")
         case .openFailed(_, let reason): reason
         }
     }
