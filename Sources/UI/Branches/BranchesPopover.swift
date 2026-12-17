@@ -260,6 +260,7 @@ struct BranchRow: View {
 
     var body: some View {
         PopoverRow(isSelected: isSelected, indent: CGFloat(row.depth) * Self.indent, onHoverChange: onHoverChange) { content }
+            .help(row.entry?.name ?? row.title)
     }
 
     private var content: some View {
@@ -291,7 +292,6 @@ struct BranchRow: View {
                 }
             }
         }
-        .help(row.entry?.name ?? row.title)
     }
 
     @ViewBuilder

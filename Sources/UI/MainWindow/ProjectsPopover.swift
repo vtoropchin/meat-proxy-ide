@@ -151,8 +151,15 @@ struct ProjectPopoverRow: View {
                             .accessibilityLabel("Current project")
                     }
                 }
-                .help(item.project.path)
             }
+        }
+        .help(help)
+    }
+
+    private var help: String {
+        switch row {
+        case .action(let action): action.title
+        case .project(let item, _): item.project.path
         }
     }
 }
