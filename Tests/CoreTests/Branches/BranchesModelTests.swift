@@ -97,6 +97,18 @@ private func ref(_ name: String, head: Bool = false, upstream: String? = nil, ah
         #expect(model.list.local.isEmpty && model.list.remote.map(\.localName) == ["topic"])
     }
 
+    @Test func folderExpansionLivesInModelAndShapesSections() async {
+        let model = await makeModel()
+        #expect(model.sections.map(\.title) == ["Local", "Remote"])
+        #expect(model.sections[1].rows.map(\.title) == ["origin"])
+        model.setFolder("folder:remote:origin", expanded: true)
+        #expect(model.sections[1].rows.map(\.title) == ["origin", "main", "topic"])
+        model.filter = "top"
+        #expect(model.sections.map(\.title) == ["Remote"])
+        model.filter = ""
+        #expect(model.sections[1].rows.count == 3)
+    }
+
     @Test func checkoutOfRemoteBranchCreatesOrReusesLocalBranch() async throws {
         let model = await makeModel()
         let topic = try #require(model.list.remote.first { $0.name == "origin/topic" })

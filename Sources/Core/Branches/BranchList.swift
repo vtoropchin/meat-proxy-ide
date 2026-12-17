@@ -43,7 +43,7 @@ public struct BranchList: Equatable, Sendable {
     public var remote: [BranchEntry]
 
     public init(refs: [Ref], filter: String = "") {
-        let needle = String(filter.drop(while: \.isWhitespace).reversed().drop(while: \.isWhitespace).reversed()).lowercased()
+        let needle = Self.needle(filter)
         func matches(_ entry: BranchEntry) -> Bool {
             needle.isEmpty || entry.name.lowercased().contains(needle)
         }
@@ -61,6 +61,11 @@ public struct BranchList: Equatable, Sendable {
             }
             .filter(matches)
             .sorted { $0.name.branchOrderLess($1.name) }
+    }
+
+    /// Искомая подстрока фильтра: без пробелов по краям, в нижнем регистре; пустая — фильтра нет.
+    static func needle(_ filter: String) -> String {
+        String(filter.drop(while: \.isWhitespace).reversed().drop(while: \.isWhitespace).reversed()).lowercased()
     }
 
     public var isEmpty: Bool { local.isEmpty && remote.isEmpty }
