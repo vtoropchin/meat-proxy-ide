@@ -169,11 +169,17 @@ registry.setEditorArea { context in NSHostingView(rootView: EditorAreaView(conte
     `NSButton`; `ButtonTooltipAudit.hoverViolations` проверяет кнопки-значки AppKit, SwiftUI — на ревью;
   - текстовая кнопка без рамки: `.buttonStyle(.hoverText)`; у тех и других скруглённый фон,
     под курсором ~9%, при нажатии ~18% системного цвета текста;
+  - действие в колонке-сайдбаре (Welcome): `.buttonStyle(.sidebarRow)` — строка 28 pt на всю ширину колонки,
+    фон `hoverBackground` под содержимым (при нажатии темнее на тон), значок в колонке 16 pt цвета
+    `textSecondary`; колонка сдвигает строки на `-SidebarRowMetrics.horizontalPadding`, чтобы значки стояли
+    на одной линии с шапкой;
   - строка SwiftUI `List`: `.hoverListRow(isSelected:)` на содержимом строки (фон `hoverBackground`,
     выделение рисует список);
   - строка `LazyVStack` или вкладка: `HoverRow(isSelected:idle:selected:cornerRadius:)` — фон покоя,
     `hoverBackground` под курсором, фон выделения; содержимое получает признак наведения. Если наведение
     само двигает выделение (попап веток), — `highlightsHover: false`, иначе подсвеченных строк будет две.
+    Выбранная строка, которая должна выглядеть как строка под курсором (список проектов Welcome), —
+    `selected: .hoverBackground`; системное выделение `List` так не перекрасить, поэтому там свой список.
 
   Не касается ссылок `.link`, флажков, сегментов, стандартных кнопок с рамкой и строк AppKit-таблиц и деревьев.
 - В деревьях файлов ← / → без модификаторов при одной выделенной строке идут по `Core.TreeArrowNavigation`

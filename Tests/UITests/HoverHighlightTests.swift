@@ -103,6 +103,13 @@ import Testing
         #expect(try pixels(of: selected.disabled(true), hovered: true) != pixels(of: plain.disabled(true), hovered: true))
     }
 
+    @Test func rowSelectedWithHoverFillLooksLikeHoveredRow() throws {
+        let selected = HoverRow(isSelected: true, selected: .hoverBackground) { _ in Color.clear.frame(width: 200, height: 30) }
+        let plain = HoverRow { _ in Color.clear.frame(width: 200, height: 30) }
+        #expect(try pixels(of: selected, hovered: false) == pixels(of: plain, hovered: true))
+        #expect(try pixels(of: selected, hovered: true) == pixels(of: plain, hovered: true))
+    }
+
     // MARK: Welcome
 
     private static let size = NSSize(width: 640, height: 400)
@@ -151,6 +158,15 @@ import Testing
         try #require(!changed.isNull)
         // Обе кнопки: от «Open…» до «Clone Repository…».
         #expect(changed.height > 35)
+    }
+
+    /// Подсветка действий — строка на всю ширину колонки, а не плашка по длине подписи.
+    @Test func sidebarButtonHighlightSpansColumnWidth() async throws {
+        let changed = difference(try await render(hovered: false), try await render(hovered: true), in: 0..<Self.sidebarWidth)
+        try #require(!changed.isNull)
+        // Колонка 250 pt с отступами 20 pt, подсветка выходит на 8 pt за содержимое: 226 pt.
+        #expect(changed.width > 220)
+        #expect(changed.minX < 20)
     }
 
     @Test func disabledCloneButtonIsNotHighlighted() async throws {

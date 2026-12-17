@@ -25,6 +25,7 @@ struct WelcomeView: View {
     let product: ProductInfo
     var icon: NSImage = NSApplication.shared.applicationIconImage
     @State private var selection: ProjectLocation?
+    @FocusState private var listFocused: Bool
 
     var body: some View {
         HStack(spacing: 0) {
@@ -56,16 +57,16 @@ struct WelcomeView: View {
                     Text(product.version).font(.caption).foregroundStyle(Color.theme(.textSecondary))
                 }
             }
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 2) {
                 Button("Open…", systemImage: "folder", action: model.onOpen)
                 Button("Clone Repository…", systemImage: "square.and.arrow.down") {
                     model.isCloneSheetPresented = true
                 }
                 .disabled(model.isCloning)
             }
-            .buttonStyle(.hoverText)
-            // Метки остаются на одной линии с шапкой: подсветка выходит за них на свой отступ.
-            .padding(.horizontal, -IconButtonMetrics.textHorizontalPadding)
+            .buttonStyle(.sidebarRow)
+            // Значки остаются на одной линии с шапкой: подсветка выходит за них на свой отступ.
+            .padding(.horizontal, -SidebarRowMetrics.horizontalPadding)
             Spacer()
             if model.isCloning {
                 HStack(spacing: 6) {
@@ -85,25 +86,60 @@ struct WelcomeView: View {
                 .foregroundStyle(Color.theme(.textSecondary))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            List(model.recent, id: \.self, selection: $selection) { project in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(project.name).font(.body.weight(.medium))
-                    Text(project.path).font(.caption).foregroundStyle(Color.theme(.textSecondary))
-                        .lineLimit(1).truncationMode(.middle)
+            // Свой список вместо `List`: выделение `List` рисует система (синим), а выбранная строка
+            // здесь выглядит как строка под курсором — фон `hoverBackground` на всю ширину.
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(model.recent, id: \.self) { project in
+                        recentRow(project)
+                    }
                 }
-                .padding(.vertical, 2)
-                .hoverListRow(isSelected: selection == project)
+                .padding(.vertical, 6)
             }
-            .contextMenu(forSelectionType: ProjectLocation.self) { projects in
-                if let project = projects.first {
-                    Button("Open") { model.onOpenRecent(project) }
-                    Button("Remove from Recent Projects") { model.onRemoveRecent(project) }
-                }
-            } primaryAction: { projects in
-                // Двойной щелчок или Return открывает проект.
-                if let project = projects.first { model.onOpenRecent(project) }
+            .focusable()
+            .focusEffectDisabled()
+            .focused($listFocused)
+            .onKeyPress(.upArrow) { moveSelection(by: -1) }
+            .onKeyPress(.downArrow) { moveSelection(by: 1) }
+            .onKeyPress(.return) {
+                // Return открывает выбранный проект.
+                guard let selection else { return .ignored }
+                model.onOpenRecent(selection)
+                return .handled
             }
         }
+    }
+
+    private func recentRow(_ project: ProjectLocation) -> some View {
+        HoverRow(isSelected: selection == project, selected: .hoverBackground) { _ in
+            VStack(alignment: .leading, spacing: 2) {
+                Text(project.name).font(.body.weight(.medium))
+                Text(project.path).font(.caption).foregroundStyle(Color.theme(.textSecondary))
+                    .lineLimit(1).truncationMode(.middle)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
+        }
+        // Двойной щелчок открывает проект; одиночный только выбирает строку без задержки.
+        .onTapGesture(count: 2) { model.onOpenRecent(project) }
+        .simultaneousGesture(TapGesture().onEnded {
+            selection = project
+            listFocused = true
+        })
+        .contextMenu {
+            Button("Open") { model.onOpenRecent(project) }
+            Button("Remove from Recent Projects") { model.onRemoveRecent(project) }
+        }
+    }
+
+    private func moveSelection(by step: Int) -> KeyPress.Result {
+        let recent = model.recent
+        guard !recent.isEmpty else { return .ignored }
+        let current = selection.flatMap { recent.firstIndex(of: $0) }
+        let index = current.map { min(max($0 + step, 0), recent.count - 1) } ?? (step > 0 ? 0 : recent.count - 1)
+        selection = recent[index]
+        return .handled
     }
 }
 
