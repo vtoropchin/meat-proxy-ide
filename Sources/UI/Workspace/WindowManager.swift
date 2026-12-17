@@ -22,6 +22,9 @@ public final class WindowManager: NSObject, WorkspacePresenter {
         alert.addButton(withTitle: "Cancel")
         return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn
     }
+    /// Выбор папки проекта для «Open…» (подменяется в тестах).
+    var folderChooser: any ProjectFolderChoosing = OpenPanelFolderChooser()
+    private var isChoosingFolder = false
     /// Окно проекта показано (для смоук-замера бюджета в Main).
     public var onProjectWindowShown: ((MainWindowController) -> Void)?
 
@@ -242,14 +245,22 @@ public final class WindowManager: NSObject, WorkspacePresenter {
         return true
     }
 
-    private func chooseAndOpen() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        panel.message = "Choose a project folder"
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        run { await $0.open(path: url.path) }
+    /// «Open…» из меню File, Welcome и попапа проектов. Панель выбора не модальная: `runModal`
+    /// внутри блока главной очереди (попап зовёт действие из `DispatchQueue.main.async`) не даёт
+    /// выполняться задачам `@MainActor` и блокам главной очереди, пока панель открыта.
+    /// Повторный вызов при открытой панели выводит её вперёд.
+    func chooseAndOpen() {
+        guard !isChoosingFolder else {
+            folderChooser.bringToFront()
+            return
+        }
+        isChoosingFolder = true
+        folderChooser.choose { [weak self] url in
+            guard let self else { return }
+            isChoosingFolder = false
+            guard let url else { return }
+            run { await $0.open(path: url.path) }
+        }
     }
 
     private func clone(_ request: CloneRequest) {
@@ -276,5 +287,37 @@ public final class WindowManager: NSObject, WorkspacePresenter {
         window.contentView = NSHostingView(rootView: WelcomeView(model: welcomeModel, product: product))
         window.center()
         return window
+    }
+}
+
+/// Выбор папки проекта: результат приходит в `completion` (`nil` — отмена), вызов не ждёт выбора.
+@MainActor
+protocol ProjectFolderChoosing {
+    func choose(completion: @escaping @MainActor (URL?) -> Void)
+    func bringToFront()
+}
+
+/// `NSOpenPanel` без вложенного модального цикла (`begin` вместо `runModal`).
+@MainActor
+final class OpenPanelFolderChooser: ProjectFolderChoosing {
+    private var panel: NSOpenPanel?
+
+    func choose(completion: @escaping @MainActor (URL?) -> Void) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.message = "Choose a project folder"
+        self.panel = panel
+        panel.begin { [weak self] response in
+            MainActor.assumeIsolated {
+                self?.panel = nil
+                completion(response == .OK ? panel.url : nil)
+            }
+        }
+    }
+
+    func bringToFront() {
+        panel?.makeKeyAndOrderFront(nil)
     }
 }
