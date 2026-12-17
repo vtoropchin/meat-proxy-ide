@@ -163,11 +163,11 @@ struct ProjectTitleButton: View {
             HStack(spacing: 6) {
                 Image(nsImage: ProjectAvatarStyle.image(for: project, size: 20))
                     .accessibilityHidden(true)
-                Text(project.name)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .frame(maxWidth: 220)
-                    .fixedSize()
+                OpticallyCentered(font: .systemFont(ofSize: 13, weight: .semibold)) {
+                    Text(project.name).lineLimit(1).truncationMode(.middle)
+                }
+                .frame(maxWidth: 220)
+                .fixedSize()
                 TitleChevron()
             }
             .font(.system(size: 13, weight: .semibold))
