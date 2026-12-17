@@ -58,6 +58,7 @@ struct BranchesPopover: View {
     let perform: (BranchesPopoverAction) -> Void
     @State var mode: BranchesPopoverMode = .list
     @State private var selection: BranchSelection?
+    @State private var hoveredID: String?
     @State private var anchors = BranchRowAnchors()
     @FocusState private var searchFocused: Bool
 
@@ -111,21 +112,13 @@ struct BranchesPopover: View {
             }
             .disabled(model.isBusy)
             Divider()
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        if sections.isEmpty {
-                            Text(model.filter.isEmpty ? "No branches" : "No matching branches")
-                                .foregroundStyle(Color.theme(.textSecondary))
-                                .padding(6)
-                        }
-                        ForEach(sections, id: \.title) { section($0) }
-                    }
+            PopoverScrollList(selectedID: selection?.selectedID, hoveredID: hoveredID) {
+                if sections.isEmpty {
+                    Text(model.filter.isEmpty ? "No branches" : "No matching branches")
+                        .foregroundStyle(Color.theme(.textSecondary))
+                        .padding(6)
                 }
-                .frame(height: PopoverListMetrics.listHeight)
-                .onChange(of: selection?.selectedID) { _, id in
-                    if let id { proxy.scrollTo(id) }
-                }
+                ForEach(sections, id: \.title) { section($0) }
             }
         }
         .padding(PopoverListMetrics.padding)
@@ -144,6 +137,7 @@ struct BranchesPopover: View {
     private var rows: [BranchTreeRow] { model.sections.flatMap(\.rows) }
 
     private func arrow(_ press: KeyPress) -> KeyPress.Result {
+        hoveredID = nil
         switch BranchSearchArrow.handle(
             press.key, modifiers: press.modifiers, searchIsEmpty: model.filter.isEmpty, rows: rows,
             selection: &selection)
@@ -176,7 +170,9 @@ struct BranchesPopover: View {
         let isSelected = selection?.selectedID == row.id
         // Курсор и стрелки двигают одну подсветку: наведение выбирает строку.
         return BranchRow(row: row, isSelected: isSelected) { inside in
-            if inside { selection?.select(id: row.id) }
+            guard inside else { return }
+            hoveredID = row.id
+            selection?.select(id: row.id)
         }
         .background(BranchRowAnchor(id: row.id, anchors: anchors))
         .id(row.id)

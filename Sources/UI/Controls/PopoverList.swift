@@ -59,3 +59,47 @@ struct PopoverRow<Content: View>: View {
         }
     }
 }
+
+/// Прокручиваемый список попапа (ветки, проекты): высота постоянна, упругой прокрутки за край
+/// нет. К выбранной строке список прокручивается, когда выбор сдвинули клавишами или фильтром;
+/// строку под курсором (`hoveredID`) не прокручивает: иначе прокрутка колесом спорит с
+/// наведением, и список дёргается.
+struct PopoverScrollList<ID: Hashable, Content: View>: View {
+    let selectedID: ID?
+    /// Строка, которую выбрало наведение мыши.
+    var hoveredID: ID?
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    content()
+                }
+                .background(RigidScrollEdges())
+            }
+            .frame(height: PopoverListMetrics.listHeight)
+            .onChange(of: selectedID) { _, id in
+                if let id, id != hoveredID { proxy.scrollTo(id) }
+            }
+            .onAppear {
+                if let selectedID { proxy.scrollTo(selectedID) }
+            }
+        }
+    }
+}
+
+/// Снимает упругость с `NSScrollView`, в котором лежит: прокрутка останавливается на краю.
+struct RigidScrollEdges: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { RigidView() }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    final class RigidView: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard let scrollView = enclosingScrollView else { return }
+            scrollView.verticalScrollElasticity = .none
+            scrollView.horizontalScrollElasticity = .none
+        }
+    }
+}

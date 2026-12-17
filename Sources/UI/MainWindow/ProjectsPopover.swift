@@ -21,6 +21,7 @@ struct ProjectsPopover: View {
     let activate: (ProjectSwitcher.Row) -> Void
     let close: () -> Void
     @State private var switcher: ProjectSwitcher
+    @State private var hoveredID: ProjectSwitcher.Row.ID?
     @FocusState private var searchFocused: Bool
 
     init(
@@ -52,28 +53,17 @@ struct ProjectsPopover: View {
                 ForEach(switcher.actionRows) { rowView($0) }
             }
             Divider()
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        if sections.isEmpty {
-                            Text(switcher.filter.isEmpty ? "No projects" : "No matching projects")
-                                .foregroundStyle(Color.theme(.textSecondary))
-                                .padding(PopoverListMetrics.rowHorizontalPadding)
-                        }
-                        ForEach(sections, id: \.title) { section in
-                            PopoverSectionHeader(title: section.title)
-                            ForEach(section.items.map { ProjectSwitcher.Row.project($0, in: section.kind) }) {
-                                rowView($0)
-                            }
-                        }
+            PopoverScrollList(selectedID: switcher.selectedID, hoveredID: hoveredID) {
+                if sections.isEmpty {
+                    Text(switcher.filter.isEmpty ? "No projects" : "No matching projects")
+                        .foregroundStyle(Color.theme(.textSecondary))
+                        .padding(PopoverListMetrics.rowHorizontalPadding)
+                }
+                ForEach(sections, id: \.title) { section in
+                    PopoverSectionHeader(title: section.title)
+                    ForEach(section.items.map { ProjectSwitcher.Row.project($0, in: section.kind) }) {
+                        rowView($0)
                     }
-                }
-                .frame(height: PopoverListMetrics.listHeight)
-                .onChange(of: switcher.selectedID) { _, id in
-                    if let id { proxy.scrollTo(id) }
-                }
-                .onAppear {
-                    if let id = switcher.selectedID { proxy.scrollTo(id) }
                 }
             }
         }
@@ -83,6 +73,7 @@ struct ProjectsPopover: View {
     }
 
     private func move(by offset: Int) -> KeyPress.Result {
+        hoveredID = nil
         switcher.move(by: offset)
         return .handled
     }
@@ -90,7 +81,9 @@ struct ProjectsPopover: View {
     private func rowView(_ row: ProjectSwitcher.Row) -> some View {
         let isSelected = switcher.selectedID == row.id
         return ProjectPopoverRow(row: row, isSelected: isSelected) { inside in
-            if inside { switcher.select(id: row.id) }
+            guard inside else { return }
+            hoveredID = row.id
+            switcher.select(id: row.id)
         }
         .id(row.id)
         .onTapGesture {
