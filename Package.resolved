@@ -1,5 +1,5 @@
 {
-  "originHash" : "b435b902732e0c3506b1314c9c5bd6965142e9aa0c7e8182818ff895f5ef7c29",
+  "originHash" : "33d275fbe1957ba58ed97c3d9d9ec64e14908cb3c1375a62ae2c484562fc2aae",
   "pins" : [
     {
       "identity" : "h",
@@ -65,6 +65,15 @@
       }
     },
     {
+      "identity" : "tree-sitter-c-sharp",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/tree-sitter/tree-sitter-c-sharp",
+      "state" : {
+        "revision" : "362a8a41b265056592a0c3771664a21d23a71392",
+        "version" : "0.23.1"
+      }
+    },
+    {
       "identity" : "tree-sitter-css",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/tree-sitter/tree-sitter-css",
@@ -92,12 +101,30 @@
       }
     },
     {
+      "identity" : "tree-sitter-java",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/tree-sitter/tree-sitter-java",
+      "state" : {
+        "revision" : "94703d5a6bed02b98e438d7cad1136c01a60ba2c",
+        "version" : "0.23.5"
+      }
+    },
+    {
       "identity" : "tree-sitter-javascript",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/tree-sitter/tree-sitter-javascript",
       "state" : {
         "revision" : "3a837b6f3658ca3618f2022f8707e29739c91364",
         "version" : "0.23.1"
+      }
+    },
+    {
+      "identity" : "tree-sitter-json",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/tree-sitter/tree-sitter-json",
+      "state" : {
+        "revision" : "ee35a6ebefcef0c5c416c0d1ccec7370cfca5a24",
+        "version" : "0.24.8"
       }
     },
     {
@@ -154,12 +181,30 @@
       }
     },
     {
+      "identity" : "tree-sitter-toml",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/tree-sitter-grammars/tree-sitter-toml",
+      "state" : {
+        "revision" : "64b56832c2cffe41758f28e05c756a3a98d16f41",
+        "version" : "0.7.0"
+      }
+    },
+    {
       "identity" : "tree-sitter-typescript",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/tree-sitter/tree-sitter-typescript",
       "state" : {
         "revision" : "f975a621f4e7f532fe322e13c4f79495e0a7b2e7",
         "version" : "0.23.2"
+      }
+    },
+    {
+      "identity" : "tree-sitter-xml",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/tree-sitter-grammars/tree-sitter-xml",
+      "state" : {
+        "revision" : "4b64dd3a03ec002258d6268d712fd93716d6ab57",
+        "version" : "0.7.0"
       }
     },
     {
