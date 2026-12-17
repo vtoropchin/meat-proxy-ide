@@ -1117,17 +1117,6 @@
         }
       }
     },
-    "Edit": {
-      "comment": "Main menu title",
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Правка"
-          }
-        }
-      }
-    },
     "Enter a new name": {
       "comment": "Branch rename validation",
       "localizations": {
@@ -1216,17 +1205,6 @@
         }
       }
     },
-    "File": {
-      "comment": "Main menu title",
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Файл"
-          }
-        }
-      }
-    },
     "First change in the first file": {
       "comment": "Diff navigation edge message",
       "localizations": {
@@ -1289,17 +1267,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Detached HEAD: чтобы выполнить push, сделайте checkout ветки."
-          }
-        }
-      }
-    },
-    "Help": {
-      "comment": "Main menu title",
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Справка"
           }
         }
       }
@@ -1678,17 +1645,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Части имени не могут начинаться с «.» или заканчиваться на «.lock»"
-          }
-        }
-      }
-    },
-    "Navigate": {
-      "comment": "Main menu title",
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Переход"
           }
         }
       }
@@ -2616,28 +2572,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Обновление проекта…"
-          }
-        }
-      }
-    },
-    "View": {
-      "comment": "Main menu title",
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вид"
-          }
-        }
-      }
-    },
-    "Window": {
-      "comment": "Main menu title",
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Окно"
           }
         }
       }
