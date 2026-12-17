@@ -1,0 +1,2900 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%@ failed": {
+      "comment": "Alert title; %@ is the name of the failed operation (Push, Checkout, Rename…)",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось выполнить: %@"
+          }
+        }
+      }
+    },
+    "%@ is the current branch. Check out another branch first.": {
+      "comment": "Alert text; %@ is the branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ — текущая ветка. Сначала сделайте checkout другой ветки."
+          }
+        }
+      }
+    },
+    "%@ is up to date with %@": {
+      "comment": "Notice; branch, then upstream",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ветка %@ не отстаёт от %@"
+          }
+        }
+      }
+    },
+    "%lld files resolved": {
+      "comment": "Notice; plural",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld file resolved"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld files resolved"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Разрешён %lld файл"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Разрешено %lld файла"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Разрешено %lld файлов"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Разрешено %lld файлов"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "'HEAD' is not a valid branch name": {
+      "comment": "Branch name validation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«HEAD» — недопустимое имя ветки"
+          }
+        }
+      }
+    },
+    "1 file resolved": {
+      "comment": "Notice: exactly one file",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешён 1 файл"
+          }
+        }
+      }
+    },
+    "A %@ from %@ to %@ may already exist.": {
+      "comment": "Hint; PR or MR, source branch, target branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Возможно, %@ из %@ в %@ уже существует."
+          }
+        }
+      }
+    },
+    "A directory cannot be placed into itself": {
+      "comment": "Move/copy error",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папку нельзя поместить в саму себя"
+          }
+        }
+      }
+    },
+    "Abort": {
+      "comment": "Button and failure title for the operation in progress",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прервать"
+          }
+        }
+      }
+    },
+    "Abort Cherry-Pick": {
+      "comment": "Button and failure title for the operation in progress",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прервать cherry-pick"
+          }
+        }
+      }
+    },
+    "Abort Merge": {
+      "comment": "Button and failure title for the operation in progress",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прервать merge"
+          }
+        }
+      }
+    },
+    "Abort Rebase": {
+      "comment": "Button and failure title for the operation in progress",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прервать rebase"
+          }
+        }
+      }
+    },
+    "Abort Revert": {
+      "comment": "Button and failure title for the operation in progress",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прервать revert"
+          }
+        }
+      }
+    },
+    "Aborting…": {
+      "comment": "Activity",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прерывание…"
+          }
+        }
+      }
+    },
+    "Accept Theirs": {
+      "comment": "Operation name in a failure title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Принять их"
+          }
+        }
+      }
+    },
+    "Accept Yours": {
+      "comment": "Operation name in a failure title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Принять ваши"
+          }
+        }
+      }
+    },
+    "Accepting theirs…": {
+      "comment": "Activity",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Принимаются их изменения…"
+          }
+        }
+      }
+    },
+    "Accepting yours…": {
+      "comment": "Activity",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Принимаются ваши изменения…"
+          }
+        }
+      }
+    },
+    "Added by them": {
+      "comment": "Conflicted file description",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавлен у них"
+          }
+        }
+      }
+    },
+    "Added by you": {
+      "comment": "Conflicted file description",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавлен у вас"
+          }
+        }
+      }
+    },
+    "All": {
+      "comment": "Pull request list filter",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все"
+          }
+        }
+      }
+    },
+    "Another Git process is working with this repository (index.lock). Wait for it to finish and try again.": {
+      "comment": "Explanation of a failed git operation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "С этим репозиторием работает другой процесс Git (index.lock). Дождитесь его завершения и повторите попытку."
+          }
+        }
+      }
+    },
+    "Both added": {
+      "comment": "Conflicted file: both sides added it",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавлен с обеих сторон"
+          }
+        }
+      }
+    },
+    "Both deleted": {
+      "comment": "Conflicted file: both sides deleted it",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалён с обеих сторон"
+          }
+        }
+      }
+    },
+    "Both modified": {
+      "comment": "Conflicted file: both sides modified it",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменён с обеих сторон"
+          }
+        }
+      }
+    },
+    "Branch '%@' already exists": {
+      "comment": "Branch name validation; %@ is the existing branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ветка «%@» уже существует"
+          }
+        }
+      }
+    },
+    "Branch name cannot contain '%@'": {
+      "comment": "Branch name validation; %@ is the forbidden character",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя ветки не может содержать «%@»"
+          }
+        }
+      }
+    },
+    "Branch name cannot contain '..'": {
+      "comment": "Branch name validation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя ветки не может содержать «..»"
+          }
+        }
+      }
+    },
+    "Branch name cannot contain '@{'": {
+      "comment": "Branch name validation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя ветки не может содержать «@{»"
+          }
+        }
+      }
+    },
+    "Branch name cannot contain spaces": {
+      "comment": "Branch name validation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя ветки не может содержать пробелы"
+          }
+        }
+      }
+    },
+    "Branch name cannot end with '.' or '.lock'": {
+      "comment": "Branch name validation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя ветки не может заканчиваться на «.» или «.lock»"
+          }
+        }
+      }
+    },
+    "Branch name cannot start or end with '/' or contain '//'": {
+      "comment": "Branch name validation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя ветки не может начинаться или заканчиваться на «/» и содержать «//»"
+          }
+        }
+      }
+    },
+    "Branch name cannot start with '-'": {
+      "comment": "Branch name validation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя ветки не может начинаться с «-»"
+          }
+        }
+      }
+    },
+    "Branch name is empty": {
+      "comment": "Branch name validation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя ветки не указано"
+          }
+        }
+      }
+    },
+    "Browser not found": {
+      "comment": "Open in Browser error",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Браузер не найден"
+          }
+        }
+      }
+    },
+    "Canceled": {
+      "comment": "CI state",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отменено"
+          }
+        }
+      }
+    },
+    "Cannot commit selected lines: %@": {
+      "comment": "Commit error; %@ is the technical reason",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось выполнить commit выбранных строк: %@"
+          }
+        }
+      }
+    },
+    "Cannot create branch": {
+      "comment": "Alert title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось создать ветку"
+          }
+        }
+      }
+    },
+    "Cannot create the %@: %@": {
+      "comment": "Create error; PR or MR, then the technical reason",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось создать %@: %@"
+          }
+        }
+      }
+    },
+    "Cannot delete branch": {
+      "comment": "Alert title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось удалить ветку"
+          }
+        }
+      }
+    },
+    "Cannot fetch the commits: %@. %@": {
+      "comment": "Error; failure title, then its explanation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось получить commit: %@. %@"
+          }
+        }
+      }
+    },
+    "Cannot load %@: %@": {
+      "comment": "Error; what could not be loaded, then the technical reason",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось загрузить %@: %@"
+          }
+        }
+      }
+    },
+    "Cannot push: HEAD is detached": {
+      "comment": "Push error",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нельзя выполнить push: detached HEAD"
+          }
+        }
+      }
+    },
+    "Cannot push: no upstream, choose a remote (%@)": {
+      "comment": "Push error; %@ is a list of remote names",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нельзя выполнить push: upstream не задан, выберите remote (%@)"
+          }
+        }
+      }
+    },
+    "Cannot push: the repository has no remotes": {
+      "comment": "Push error",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нельзя выполнить push: у репозитория нет remote"
+          }
+        }
+      }
+    },
+    "Cannot read remotes: %@": {
+      "comment": "Error; %@ is the technical reason",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать список remote: %@"
+          }
+        }
+      }
+    },
+    "Cannot read the changes: %@": {
+      "comment": "Error; %@ is the technical reason",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать изменения: %@"
+          }
+        }
+      }
+    },
+    "Cannot read the repository": {
+      "comment": "Create PR/MR error",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать репозиторий"
+          }
+        }
+      }
+    },
+    "Cannot read the repository: %@": {
+      "comment": "Create PR/MR error; %@ is the git message",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать репозиторий: %@"
+          }
+        }
+      }
+    },
+    "Cannot rename branch": {
+      "comment": "Alert title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось переименовать ветку"
+          }
+        }
+      }
+    },
+    "Changes": {
+      "comment": "Commit panel group of tracked changes",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменения"
+          }
+        }
+      }
+    },
+    "Checked out %@": {
+      "comment": "Notice; %@ is the branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выполнен checkout %@"
+          }
+        }
+      }
+    },
+    "Checked out %@ tracking %@": {
+      "comment": "Notice; local branch, then the tracked remote branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выполнен checkout %@ с отслеживанием %@"
+          }
+        }
+      }
+    },
+    "Checking out %@…": {
+      "comment": "Activity; %@ is the branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checkout %@…"
+          }
+        }
+      }
+    },
+    "Checkout": {
+      "comment": "Operation name in a failure title: checkout",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checkout"
+          }
+        }
+      }
+    },
+    "Cherry-pick aborted": {
+      "comment": "Notice after the operation in progress ended",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cherry-pick прерван"
+          }
+        }
+      }
+    },
+    "Cherry-pick completed": {
+      "comment": "Notice after the operation in progress ended",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cherry-pick завершён"
+          }
+        }
+      }
+    },
+    "Cherry-picking %@": {
+      "comment": "Conflicts panel headline; %@ is the commit",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cherry-pick %@"
+          }
+        }
+      }
+    },
+    "Cherry-picking %@ onto %@": {
+      "comment": "Conflicts panel headline; commit, then the current branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cherry-pick %@ на %@"
+          }
+        }
+      }
+    },
+    "Cherry-picking a commit": {
+      "comment": "Conflicts panel headline",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cherry-pick commit"
+          }
+        }
+      }
+    },
+    "Cherry-picking a commit onto %@": {
+      "comment": "Conflicts panel headline; %@ is the current branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cherry-pick commit на %@"
+          }
+        }
+      }
+    },
+    "Choose a target branch": {
+      "comment": "Create PR/MR validation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите целевую ветку"
+          }
+        }
+      }
+    },
+    "Clone Repository…": {
+      "comment": "Project switcher action",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Клонировать репозиторий…"
+          }
+        }
+      }
+    },
+    "Commit and Push…": {
+      "comment": "Git menu item",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Commit и Push…"
+          }
+        }
+      }
+    },
+    "Commit…": {
+      "comment": "Git menu item",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Commit…"
+          }
+        }
+      }
+    },
+    "Conflicts with existing branch '%@'": {
+      "comment": "Branch name validation; %@ is the existing branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Конфликтует с существующей веткой «%@»"
+          }
+        }
+      }
+    },
+    "Continue": {
+      "comment": "Button and failure title for the operation in progress",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продолжить"
+          }
+        }
+      }
+    },
+    "Continue Cherry-Pick": {
+      "comment": "Button and failure title for the operation in progress",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продолжить cherry-pick"
+          }
+        }
+      }
+    },
+    "Continue Merge": {
+      "comment": "Button and failure title for the operation in progress",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продолжить merge"
+          }
+        }
+      }
+    },
+    "Continue Rebase": {
+      "comment": "Button and failure title for the operation in progress",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продолжить rebase"
+          }
+        }
+      }
+    },
+    "Continue Revert": {
+      "comment": "Button and failure title for the operation in progress",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продолжить revert"
+          }
+        }
+      }
+    },
+    "Continued with the next commit": {
+      "comment": "Notice",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продолжено со следующего commit"
+          }
+        }
+      }
+    },
+    "Continuing…": {
+      "comment": "Activity",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продолжение…"
+          }
+        }
+      }
+    },
+    "Copy %lld items to directory": {
+      "comment": "Copy dialog title, several items; plural",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Copy %lld item to directory"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Copy %lld items to directory"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Скопировать %lld объект в папку"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Скопировать %lld объекта в папку"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Скопировать %lld объектов в папку"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Скопировать %lld объектов в папку"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Copy “%@”": {
+      "comment": "Copy dialog title; %@ is the file name",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скопировать «%@»"
+          }
+        }
+      }
+    },
+    "Copy “%@” to directory": {
+      "comment": "Copy dialog title, one item; %@ is the file name",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скопировать «%@» в папку"
+          }
+        }
+      }
+    },
+    "Could not read the folder: %@": {
+      "comment": "Find in Files error; %@ is the system reason",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать папку: %@"
+          }
+        }
+      }
+    },
+    "Could not save %@": {
+      "comment": "Save failed; %@ is a file list",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось сохранить %@"
+          }
+        }
+      }
+    },
+    "Could not save %@; commit cancelled": {
+      "comment": "Save before commit failed; %@ is a file list",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось сохранить %@; commit отменён"
+          }
+        }
+      }
+    },
+    "Could not start the search: %@": {
+      "comment": "Find in Files error; %@ is the reason",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось запустить поиск: %@"
+          }
+        }
+      }
+    },
+    "Created %@": {
+      "comment": "Notice; %@ is the branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создано: %@"
+          }
+        }
+      }
+    },
+    "Created and checked out %@": {
+      "comment": "Notice; %@ is the branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создано и выполнен checkout: %@"
+          }
+        }
+      }
+    },
+    "Creating %@…": {
+      "comment": "Activity; %@ is the new branch or request",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создаётся %@…"
+          }
+        }
+      }
+    },
+    "Delete": {
+      "comment": "Operation name in a failure title: delete a branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удаление"
+          }
+        }
+      }
+    },
+    "Delete %lld items?": {
+      "comment": "Delete confirmation for several items; plural",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Delete %lld item?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Delete %lld items?"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Удалить %lld объект?"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Удалить %lld объекта?"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Удалить %lld объектов?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Удалить %lld объектов?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Delete “%@”?": {
+      "comment": "Delete confirmation for one item; %@ is its path",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить «%@»?"
+          }
+        }
+      }
+    },
+    "Deleted %@": {
+      "comment": "Notice; %@ is the branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалено: %@"
+          }
+        }
+      }
+    },
+    "Deleted by you, modified by them": {
+      "comment": "Conflicted file description",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалён у вас, изменён у них"
+          }
+        }
+      }
+    },
+    "Deleting %@…": {
+      "comment": "Activity; %@ is the branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удаление %@…"
+          }
+        }
+      }
+    },
+    "Directory “%@” does not exist": {
+      "comment": "Target directory error; %@ is the path",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папки «%@» не существует"
+          }
+        }
+      }
+    },
+    "Edit": {
+      "comment": "Main menu title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Правка"
+          }
+        }
+      }
+    },
+    "Enter a new name": {
+      "comment": "Branch rename validation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите новое имя"
+          }
+        }
+      }
+    },
+    "Enter a title": {
+      "comment": "Create PR/MR validation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите заголовок"
+          }
+        }
+      }
+    },
+    "Failed": {
+      "comment": "CI state",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ошибка"
+          }
+        }
+      }
+    },
+    "Fetch": {
+      "comment": "Operation name in a failure title: fetch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fetch"
+          }
+        }
+      }
+    },
+    "Fetched all remotes": {
+      "comment": "Notice",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выполнен fetch всех remote"
+          }
+        }
+      }
+    },
+    "Fetched all remotes; the current branch has no upstream": {
+      "comment": "Notice",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выполнен fetch всех remote; у текущей ветки нет upstream"
+          }
+        }
+      }
+    },
+    "Fetched all remotes; upstream %@ of %@ is gone": {
+      "comment": "Notice; upstream, then branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выполнен fetch всех remote; upstream %@ ветки %@ больше не существует"
+          }
+        }
+      }
+    },
+    "Fetching…": {
+      "comment": "Activity",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fetch…"
+          }
+        }
+      }
+    },
+    "File": {
+      "comment": "Main menu title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл"
+          }
+        }
+      }
+    },
+    "First change in the first file": {
+      "comment": "Diff navigation edge message",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Первое изменение в первом файле"
+          }
+        }
+      }
+    },
+    "Git reported an error.": {
+      "comment": "Explanation of a failed git operation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Git сообщил об ошибке."
+          }
+        }
+      }
+    },
+    "Git returned output that could not be read.": {
+      "comment": "Explanation of a failed git operation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Git вернул вывод, который не удалось прочитать."
+          }
+        }
+      }
+    },
+    "Git was not found. Install the Xcode Command Line Tools or Git and reopen the project.": {
+      "comment": "Explanation of a failed git operation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Git не найден. Установите Xcode Command Line Tools или Git и откройте проект заново."
+          }
+        }
+      }
+    },
+    "HEAD is detached: check out a branch to create a pull request from it.": {
+      "comment": "Create PR/MR error",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detached HEAD: чтобы создать Pull Request, сделайте checkout ветки."
+          }
+        }
+      }
+    },
+    "HEAD is detached: check out a branch to push.": {
+      "comment": "Push error",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detached HEAD: чтобы выполнить push, сделайте checkout ветки."
+          }
+        }
+      }
+    },
+    "Help": {
+      "comment": "Main menu title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Справка"
+          }
+        }
+      }
+    },
+    "Invalid file mask: %@": {
+      "comment": "Find in Files error; %@ is the glob",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неверная маска файлов: %@"
+          }
+        }
+      }
+    },
+    "Invalid regular expression: %@": {
+      "comment": "Find in Files error; %@ is the pattern",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неверное регулярное выражение: %@"
+          }
+        }
+      }
+    },
+    "It will be moved to the Trash.": {
+      "comment": "Delete confirmation details, one item",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Объект будет перемещён в Корзину."
+          }
+        }
+      }
+    },
+    "Keychain": {
+      "comment": "Token source: macOS Keychain",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Связка ключей"
+          }
+        }
+      }
+    },
+    "Last change in the last file": {
+      "comment": "Diff navigation edge message",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Последнее изменение в последнем файле"
+          }
+        }
+      }
+    },
+    "Local": {
+      "comment": "Branches popup section: local branches",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Локальные"
+          }
+        }
+      }
+    },
+    "Local (%lld)": {
+      "comment": "Name of the n-th terminal tab; %lld is the tab number",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Локальный (%lld)"
+          }
+        }
+      }
+    },
+    "Local terminal tab": {
+      "comment": "Name of the first terminal tab",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Локальный"
+          }
+        }
+      }
+    },
+    "Mark as resolved": {
+      "comment": "Operation name in a failure title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отметить разрешённым"
+          }
+        }
+      }
+    },
+    "Marking as resolved…": {
+      "comment": "Activity",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отмечается как разрешённое…"
+          }
+        }
+      }
+    },
+    "Merge": {
+      "comment": "Operation name in a failure title: merge",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge"
+          }
+        }
+      }
+    },
+    "Merge Conflicts": {
+      "comment": "Commit panel group of conflicted files",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Конфликты merge"
+          }
+        }
+      }
+    },
+    "Merge Request": {
+      "comment": "Hosting term",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge Request"
+          }
+        }
+      }
+    },
+    "Merge Requests": {
+      "comment": "Panel title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge Requests"
+          }
+        }
+      }
+    },
+    "Merge aborted": {
+      "comment": "Notice after the operation in progress ended",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge прерван"
+          }
+        }
+      }
+    },
+    "Merge completed": {
+      "comment": "Notice after the operation in progress ended",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge завершён"
+          }
+        }
+      }
+    },
+    "Merged %@ into %@": {
+      "comment": "Notice; merged branch, then the current branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выполнен merge %@ в %@"
+          }
+        }
+      }
+    },
+    "Merging %@": {
+      "comment": "Conflicts panel headline; %@ is the merged commit",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge %@"
+          }
+        }
+      }
+    },
+    "Merging %@ into %@": {
+      "comment": "Conflicts panel headline; merged commit, then the current branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge %@ в %@"
+          }
+        }
+      }
+    },
+    "Merging %@…": {
+      "comment": "Activity; %@ is the branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge %@…"
+          }
+        }
+      }
+    },
+    "Merging changes": {
+      "comment": "Conflicts panel headline",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge изменений"
+          }
+        }
+      }
+    },
+    "Merging changes into %@": {
+      "comment": "Conflicts panel headline; %@ is the current branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge изменений в %@"
+          }
+        }
+      }
+    },
+    "Mine": {
+      "comment": "Pull request list filter",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мои"
+          }
+        }
+      }
+    },
+    "Modified by you, deleted by them": {
+      "comment": "Conflicted file description",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменён у вас, удалён у них"
+          }
+        }
+      }
+    },
+    "Move %lld items to directory": {
+      "comment": "Move dialog title, several items; plural",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Move %lld item to directory"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Move %lld items to directory"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Переместить %lld объект в папку"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Переместить %lld объекта в папку"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Переместить %lld объектов в папку"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Переместить %lld объектов в папку"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Move “%@” to directory": {
+      "comment": "Move dialog title, one item; %@ is the file name",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переместить «%@» в папку"
+          }
+        }
+      }
+    },
+    "Multi-line search is not supported": {
+      "comment": "Find in Files error",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Многострочный поиск не поддерживается"
+          }
+        }
+      }
+    },
+    "Name cannot be empty": {
+      "comment": "File name validation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя не может быть пустым"
+          }
+        }
+      }
+    },
+    "Name cannot contain “/”": {
+      "comment": "File name validation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя не может содержать «/»"
+          }
+        }
+      }
+    },
+    "Name parts cannot start with '.' or end with '.lock'": {
+      "comment": "Branch name validation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Части имени не могут начинаться с «.» или заканчиваться на «.lock»"
+          }
+        }
+      }
+    },
+    "Navigate": {
+      "comment": "Main menu title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переход"
+          }
+        }
+      }
+    },
+    "New branch": {
+      "comment": "Operation name in a failure title: create a branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новая ветка"
+          }
+        }
+      }
+    },
+    "No checks": {
+      "comment": "CI state",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет проверок"
+          }
+        }
+      }
+    },
+    "No merge or rebase in progress": {
+      "comment": "Conflicts panel headline",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет незавершённого merge или rebase"
+          }
+        }
+      }
+    },
+    "Nothing selected to commit": {
+      "comment": "Commit error",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для commit ничего не выбрано"
+          }
+        }
+      }
+    },
+    "Only items inside the project can be moved: %@": {
+      "comment": "Paste error; %@ is the source path",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переместить можно только объекты внутри проекта: %@"
+          }
+        }
+      }
+    },
+    "Open Projects": {
+      "comment": "Project menu section title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открытые проекты"
+          }
+        }
+      }
+    },
+    "Open…": {
+      "comment": "Project switcher action",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть…"
+          }
+        }
+      }
+    },
+    "Passed": {
+      "comment": "CI state",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Успешно"
+          }
+        }
+      }
+    },
+    "Pending": {
+      "comment": "CI state",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ожидает"
+          }
+        }
+      }
+    },
+    "Press %@ again to go to %@": {
+      "comment": "Diff hint; first %@ is the key, second is the next file name",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нажмите %@ ещё раз, чтобы перейти к %@"
+          }
+        }
+      }
+    },
+    "Pull Request": {
+      "comment": "Hosting term",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pull Request"
+          }
+        }
+      }
+    },
+    "Pull Requests": {
+      "comment": "Panel title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pull Requests"
+          }
+        }
+      }
+    },
+    "Push": {
+      "comment": "Operation name in a failure title: push",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Push"
+          }
+        }
+      }
+    },
+    "Pushed %@ to %@": {
+      "comment": "Notice; branch, then the destination",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выполнен push %@ в %@"
+          }
+        }
+      }
+    },
+    "Pushed %lld commits to %@": {
+      "comment": "Notice; number of commits (plural), then the upstream",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Pushed %1$lld commit to %2$@"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Pushed %1$lld commits to %2$@"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Push в %2$@ выполнен (commit: %1$lld)"
+          }
+        }
+      }
+    },
+    "Pushed 1 commit to %@": {
+      "comment": "Notice; %@ is the upstream; exactly one commit",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Push в %@ выполнен (commit: 1)"
+          }
+        }
+      }
+    },
+    "Pushing %@ to %@…": {
+      "comment": "Activity; branch, then remote",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Push %@ в %@…"
+          }
+        }
+      }
+    },
+    "Pushing…": {
+      "comment": "Activity",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Push…"
+          }
+        }
+      }
+    },
+    "Rebase": {
+      "comment": "Operation name in a failure title: rebase",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rebase"
+          }
+        }
+      }
+    },
+    "Rebase aborted": {
+      "comment": "Notice after the operation in progress ended",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rebase прерван"
+          }
+        }
+      }
+    },
+    "Rebase completed": {
+      "comment": "Notice after the operation in progress ended",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rebase завершён"
+          }
+        }
+      }
+    },
+    "Rebased %@ onto %@": {
+      "comment": "Notice; current branch, then the new base",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выполнен rebase %@ на %@"
+          }
+        }
+      }
+    },
+    "Rebasing %@": {
+      "comment": "Conflicts panel headline; %@ is the rebased branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rebase %@"
+          }
+        }
+      }
+    },
+    "Rebasing %@ onto %@": {
+      "comment": "Conflicts panel headline; rebased branch, then the new base",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rebase %@ на %@"
+          }
+        }
+      }
+    },
+    "Rebasing onto %@…": {
+      "comment": "Activity; %@ is the branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rebase на %@…"
+          }
+        }
+      }
+    },
+    "Recent Projects": {
+      "comment": "Project menu section title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Недавние проекты"
+          }
+        }
+      }
+    },
+    "Remote": {
+      "comment": "Branches popup section: remote branches",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote"
+          }
+        }
+      }
+    },
+    "Remote %@ is not connected to GitHub or GitLab. Check Git → Remotes…": {
+      "comment": "Error; %@ is the remote name",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote %@ не подключён к GitHub или GitLab. Проверьте Git → Remotes…"
+          }
+        }
+      }
+    },
+    "Rename": {
+      "comment": "Operation name in a failure title: rename a branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переименование"
+          }
+        }
+      }
+    },
+    "Rename “%@”": {
+      "comment": "Rename dialog title; %@ is the file name",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переименовать «%@»"
+          }
+        }
+      }
+    },
+    "Renamed %@ to %@": {
+      "comment": "Notice; old and new branch names",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ переименована в %@"
+          }
+        }
+      }
+    },
+    "Renaming %@…": {
+      "comment": "Activity; %@ is the branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переименование %@…"
+          }
+        }
+      }
+    },
+    "Resolve merge conflicts before committing": {
+      "comment": "Reason why commit is blocked",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешите конфликты merge перед commit"
+          }
+        }
+      }
+    },
+    "Revert aborted": {
+      "comment": "Notice after the operation in progress ended",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revert прерван"
+          }
+        }
+      }
+    },
+    "Revert completed": {
+      "comment": "Notice after the operation in progress ended",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revert завершён"
+          }
+        }
+      }
+    },
+    "Reverting %@": {
+      "comment": "Conflicts panel headline; %@ is the commit",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revert %@"
+          }
+        }
+      }
+    },
+    "Reverting %@ on %@": {
+      "comment": "Conflicts panel headline; commit, then the current branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revert %@ в %@"
+          }
+        }
+      }
+    },
+    "Reverting a commit": {
+      "comment": "Conflicts panel headline",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revert commit"
+          }
+        }
+      }
+    },
+    "Reverting a commit on %@": {
+      "comment": "Conflicts panel headline; %@ is the current branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revert commit в %@"
+          }
+        }
+      }
+    },
+    "Review Requested": {
+      "comment": "Pull request list filter",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запрошено ревью"
+          }
+        }
+      }
+    },
+    "Running": {
+      "comment": "CI state",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выполняется"
+          }
+        }
+      }
+    },
+    "Selected lines cannot be committed while a merge, cherry-pick or revert is in progress": {
+      "comment": "Reason why commit is blocked",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока идёт merge, cherry-pick или revert, commit отдельных строк невозможен"
+          }
+        }
+      }
+    },
+    "Skip Commit": {
+      "comment": "Button and failure title for the operation in progress",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пропустить commit"
+          }
+        }
+      }
+    },
+    "Skipped": {
+      "comment": "CI state",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пропущено"
+          }
+        }
+      }
+    },
+    "Skipping commit…": {
+      "comment": "Activity",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Commit пропускается…"
+          }
+        }
+      }
+    },
+    "Stopped on conflicts in the next commit": {
+      "comment": "Notice",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остановлено на конфликтах в следующем commit"
+          }
+        }
+      }
+    },
+    "Terminal": {
+      "comment": "View menu item: terminal tool window",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Терминал"
+          }
+        }
+      }
+    },
+    "The API rate limit is exhausted; try again later%@": {
+      "comment": "Hosting error; %@ is optional server details in parentheses",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лимит запросов к API исчерпан; повторите попытку позже%@"
+          }
+        }
+      }
+    },
+    "The branch %@ is not on the server: push it first.": {
+      "comment": "Hint; %@ is the branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ветки %@ нет на сервере: сначала выполните push."
+          }
+        }
+      }
+    },
+    "The branch has commits that are not merged into its upstream or the current branch.": {
+      "comment": "Explanation of a failed git operation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В ветке есть commit, которые не влиты ни в её upstream, ни в текущую ветку."
+          }
+        }
+      }
+    },
+    "The changes no longer apply to the index. Refresh and try again.": {
+      "comment": "Explanation of a failed git operation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменения больше не применяются к индексу. Обновите и повторите попытку."
+          }
+        }
+      }
+    },
+    "The folder is no longer a Git repository.": {
+      "comment": "Explanation of a failed git operation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка больше не является Git-репозиторием."
+          }
+        }
+      }
+    },
+    "The operation stopped on conflicts. Resolve them in the changed files, then continue or abort the operation.": {
+      "comment": "Explanation of a failed git operation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Операция остановилась на конфликтах. Разрешите их в изменённых файлах, затем продолжите или прервите операцию."
+          }
+        }
+      }
+    },
+    "The path is outside the project": {
+      "comment": "File operation error",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Путь находится за пределами проекта"
+          }
+        }
+      }
+    },
+    "The project or branch was not found on the server%@": {
+      "comment": "Create error; %@ is optional server details in parentheses",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проект или ветка не найдены на сервере%@"
+          }
+        }
+      }
+    },
+    "The project root cannot be changed": {
+      "comment": "File operation error",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Корень проекта изменить нельзя"
+          }
+        }
+      }
+    },
+    "The project was not found on the server%@": {
+      "comment": "Hosting error; %@ is optional server details in parentheses",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проект не найден на сервере%@"
+          }
+        }
+      }
+    },
+    "The remote has commits that you do not have. Update the project (⌘T), then push again.": {
+      "comment": "Explanation of a failed git operation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В remote есть commit, которых у вас нет. Обновите проект (⌘T), затем повторите push."
+          }
+        }
+      }
+    },
+    "The remote is unreachable. Check the network connection and the remote address.": {
+      "comment": "Explanation of a failed git operation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote недоступен. Проверьте подключение к сети и адрес remote."
+          }
+        }
+      }
+    },
+    "The remote rejected your credentials or none were found. For an HTTPS remote on GitHub or GitLab, sign in with gh auth login (glab auth login) or add a personal access token in the Remotes window; for SSH, check the SSH agent.": {
+      "comment": "Explanation of a failed git operation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote отклонил учётные данные, или они не найдены. Для HTTPS remote на GitHub или GitLab войдите через gh auth login (glab auth login) или добавьте personal access token в окне Remotes; для SSH проверьте SSH-агент."
+          }
+        }
+      }
+    },
+    "The repository has no remotes. Add one with git remote add.": {
+      "comment": "Error: no remotes configured",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У репозитория нет remote. Добавьте его командой git remote add."
+          }
+        }
+      }
+    },
+    "The server certificate is not trusted. Pin it in Git → Remotes…": {
+      "comment": "Hosting error",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сертификат сервера не является доверенным. Закрепите его в Git → Remotes…"
+          }
+        }
+      }
+    },
+    "The server declined the push (protected branch or server hook). Updating the project will not help.": {
+      "comment": "Explanation of a failed git operation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер отклонил push (защищённая ветка или серверный hook). Обновление проекта не поможет."
+          }
+        }
+      }
+    },
+    "The server did not report the commits of this %@.": {
+      "comment": "Error; %@ is PR or MR",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер не сообщил commit этого %@."
+          }
+        }
+      }
+    },
+    "The server is unreachable%@": {
+      "comment": "Hosting error; %@ is optional server details in parentheses",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер недоступен%@"
+          }
+        }
+      }
+    },
+    "The server rejected the %@. %@%@": {
+      "comment": "Create error; PR or MR, a hint sentence, optional server details in parentheses",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер отклонил %@. %@%@"
+          }
+        }
+      }
+    },
+    "The target branch %@ is not on %@.": {
+      "comment": "Error; branch, then remote",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Целевой ветки %@ нет в %@."
+          }
+        }
+      }
+    },
+    "The target branch is the current branch": {
+      "comment": "Create PR/MR validation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Целевая ветка совпадает с текущей"
+          }
+        }
+      }
+    },
+    "The target branch name \"%@\" is not a valid branch name.": {
+      "comment": "Error; %@ is the branch name",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя целевой ветки «%@» недопустимо."
+          }
+        }
+      }
+    },
+    "The token is not allowed to create a %@ in this project%@": {
+      "comment": "Create error; PR or MR, then optional server details in parentheses",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У токена нет прав создавать %@ в этом проекте%@"
+          }
+        }
+      }
+    },
+    "The token is not allowed to read %@%@": {
+      "comment": "Error; what cannot be read, then optional server details in parentheses",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У токена нет прав читать %@%@"
+          }
+        }
+      }
+    },
+    "Theirs": {
+      "comment": "Conflict side: incoming changes",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Их"
+          }
+        }
+      }
+    },
+    "There is nothing to commit.": {
+      "comment": "Explanation of a failed git operation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для commit ничего нет."
+          }
+        }
+      }
+    },
+    "They will be moved to the Trash.": {
+      "comment": "Delete confirmation details, several items",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Объекты будут перемещены в Корзину."
+          }
+        }
+      }
+    },
+    "Unexpected response from the server%@": {
+      "comment": "Hosting error; %@ is optional server details in parentheses",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неожиданный ответ сервера%@"
+          }
+        }
+      }
+    },
+    "Unsaved changes in open files will be lost:": {
+      "comment": "Delete confirmation details, followed by a file list",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Несохранённые изменения в открытых файлах будут потеряны:"
+          }
+        }
+      }
+    },
+    "Unversioned Files": {
+      "comment": "Commit panel group of untracked files",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неотслеживаемые файлы"
+          }
+        }
+      }
+    },
+    "Update": {
+      "comment": "Operation name in a failure title: update the project",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновление"
+          }
+        }
+      }
+    },
+    "Updated %@ from %@: %lld commits": {
+      "comment": "Notice; branch, upstream, number of commits (plural)",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Updated %1$@ from %2$@: %3$lld commit"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Updated %1$@ from %2$@: %3$lld commits"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ветка %1$@ обновлена из %2$@ (commit: %3$lld)"
+          }
+        }
+      }
+    },
+    "Updated %@ from %@: 1 commit": {
+      "comment": "Notice; branch, then upstream; exactly one commit",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ветка %@ обновлена из %@ (commit: 1)"
+          }
+        }
+      }
+    },
+    "Updating project…": {
+      "comment": "Activity",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновление проекта…"
+          }
+        }
+      }
+    },
+    "View": {
+      "comment": "Main menu title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вид"
+          }
+        }
+      }
+    },
+    "Window": {
+      "comment": "Main menu title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Окно"
+          }
+        }
+      }
+    },
+    "Your local changes would be overwritten. Commit or roll back them and try again.": {
+      "comment": "Explanation of a failed git operation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваши локальные изменения были бы перезаписаны. Сделайте commit или откатите их и повторите попытку."
+          }
+        }
+      }
+    },
+    "Yours": {
+      "comment": "Conflict side: the user’s own changes",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваши"
+          }
+        }
+      }
+    },
+    "cannot read %@: %@": {
+      "comment": "Error; path, then the system reason",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "не удалось прочитать %@: %@"
+          }
+        }
+      }
+    },
+    "commit of a change set is not supported": {
+      "comment": "Error: the git adapter lacks this operation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "commit набора изменений не поддерживается"
+          }
+        }
+      }
+    },
+    "git %@ failed": {
+      "comment": "Commit error without git output; %@ is the git subcommand",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Команда git %@ завершилась с ошибкой"
+          }
+        }
+      }
+    },
+    "git does not see a repository in this folder": {
+      "comment": "Error after git init",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Git не видит репозитория в этой папке"
+          }
+        }
+      }
+    },
+    "no operation in progress": {
+      "comment": "Error: nothing to continue or abort",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "нет незавершённой операции"
+          }
+        }
+      }
+    },
+    "rename is not supported": {
+      "comment": "Error: the git adapter lacks this operation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "переименование не поддерживается"
+          }
+        }
+      }
+    },
+    "resolving conflicts is not supported": {
+      "comment": "Error: the git adapter lacks this operation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "разрешение конфликтов не поддерживается"
+          }
+        }
+      }
+    },
+    "the merge requests": {
+      "comment": "Object of “Cannot load …” and “not allowed to read …”",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "список Merge Request"
+          }
+        }
+      }
+    },
+    "the pull requests": {
+      "comment": "Object of “Cannot load …” and “not allowed to read …”",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "список Pull Request"
+          }
+        }
+      }
+    },
+    "“%@” already exists": {
+      "comment": "Name conflict dialog title; %@ is the file name",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» уже существует"
+          }
+        }
+      }
+    },
+    "“%@” already exists in the target directory": {
+      "comment": "File operation error; %@ is the name",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» уже существует в целевой папке"
+          }
+        }
+      }
+    },
+    "“%@” is a folder": {
+      "comment": "Editor error; %@ is the path",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» — папка"
+          }
+        }
+      }
+    },
+    "“%@” is not a regular file": {
+      "comment": "Editor error; %@ is the path",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» — не обычный файл"
+          }
+        }
+      }
+    },
+    "“%@” is not a valid name": {
+      "comment": "File name validation; %@ is the typed name",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» — недопустимое имя"
+          }
+        }
+      }
+    },
+    "“%@” is open in a tab. Close the tab first": {
+      "comment": "Move blocked by an open tab; %@ is the path",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл «%@» открыт во вкладке. Сначала закройте вкладку"
+          }
+        }
+      }
+    },
+    "“%@” is outside the working tree": {
+      "comment": "Editor error; %@ is the path",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» находится вне рабочего дерева"
+          }
+        }
+      }
+    },
+    "“%@” no longer exists": {
+      "comment": "File operation error; %@ is the path",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» больше не существует"
+          }
+        }
+      }
+    },
+    "“%@” points outside the working tree": {
+      "comment": "Editor error; %@ is the path",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» ведёт за пределы рабочего дерева"
+          }
+        }
+      }
+    },
+    "“%@” was deleted on disk and has unsaved changes. Save or close its tab first": {
+      "comment": "Move blocked by an open tab; %@ is the path",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл «%@» удалён с диска, и в нём есть несохранённые изменения. Сначала сохраните его или закройте его вкладку"
+          }
+        }
+      }
+    },
+    "“%@”: %@": {
+      "comment": "Editor error; path, then the system reason",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@»: %@"
+          }
+        }
+      }
+    },
+    "…and %lld more": {
+      "comment": "Tail of a shortened file list; %lld is the number of hidden names",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "…и ещё %lld"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

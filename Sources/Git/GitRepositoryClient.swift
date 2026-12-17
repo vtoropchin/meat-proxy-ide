@@ -87,7 +87,7 @@ public struct GitRepositoryClient: GitClient {
             do {
                 return [UInt8](try Data(contentsOf: url))
             } catch {
-                throw GitError(kind: .commandFailed, message: "cannot read \(path): \(error.localizedDescription)")
+                throw GitError(kind: .commandFailed, message: String(localized: "cannot read \(path.rawValue): \(error.localizedDescription)", table: "Core", comment: "Error; path, then the system reason"))
             }
         case .head: object = "HEAD:\(path.rawValue)"
         case .index: object = ":\(path.rawValue)"
@@ -254,7 +254,7 @@ public struct GitRepositoryClient: GitClient {
         case .cherryPick: command = "cherry-pick"
         case .revert: command = "revert"
         case .none:
-            throw GitError(kind: .commandFailed, message: "no operation in progress")
+            throw GitError(kind: .commandFailed, message: String(localized: "no operation in progress", table: "Core", comment: "Error: nothing to continue or abort"))
         }
         let flag: String
         switch action {

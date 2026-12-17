@@ -1,3 +1,5 @@
+import Foundation
+
 /// Направление шага по изменениям: F7 — вперёд, ⇧F7 — назад.
 public enum DiffStepDirection: Sendable, Equatable {
     case forward
@@ -59,11 +61,13 @@ public enum DiffFileStepping {
 
     /// Подсказка в строке счётчика: «Press F7 again to go to <файл>».
     public static func hint(for direction: DiffStepDirection, neighborName: String) -> String {
-        "Press \(direction == .forward ? "F7" : "⇧F7") again to go to \(neighborName)"
+        String(localized: "Press \(direction == .forward ? "F7" : "⇧F7") again to go to \(neighborName)", table: "Core", comment: "Diff hint; first %@ is the key, second is the next file name")
     }
 
     /// Сообщение на краю списка файлов.
     public static func edgeMessage(for direction: DiffStepDirection) -> String {
-        direction == .forward ? "Last change in the last file" : "First change in the first file"
+        direction == .forward
+            ? String(localized: "Last change in the last file", table: "Core", comment: "Diff navigation edge message")
+            : String(localized: "First change in the first file", table: "Core", comment: "Diff navigation edge message")
     }
 }

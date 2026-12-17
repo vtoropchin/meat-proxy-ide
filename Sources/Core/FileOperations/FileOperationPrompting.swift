@@ -1,3 +1,5 @@
+import Foundation
+
 /// Вопрос об имени: переименование или свободное имя при конфликте вставки и копирования.
 public struct NamePrompt: Equatable, Sendable {
     public var title: String
@@ -66,22 +68,24 @@ public struct DeletePrompt: Equatable, Sendable {
     }
 
     public var title: String {
-        names.count == 1 ? "Delete “\(names[0])”?" : "Delete \(names.count) items?"
+        names.count == 1
+            ? String(localized: "Delete “\(names[0])”?", table: "Core", comment: "Delete confirmation for one item; %@ is its path")
+            : String(localized: "Delete \(names.count) items?", table: "Core", comment: "Delete confirmation for several items; plural")
     }
 
     public var details: String {
         var lines: [String] = []
         if names.count > 1 { lines += Self.list(names) + [""] }
-        lines.append(names.count == 1 ? "It will be moved to the Trash." : "They will be moved to the Trash.")
+        lines.append(names.count == 1 ? String(localized: "It will be moved to the Trash.", table: "Core", comment: "Delete confirmation details, one item") : String(localized: "They will be moved to the Trash.", table: "Core", comment: "Delete confirmation details, several items"))
         if !unsaved.isEmpty {
-            lines += ["", "Unsaved changes in open files will be lost:"] + Self.list(unsaved)
+            lines += ["", String(localized: "Unsaved changes in open files will be lost:", table: "Core", comment: "Delete confirmation details, followed by a file list")] + Self.list(unsaved)
         }
         return lines.joined(separator: "\n")
     }
 
     private static func list(_ names: [String]) -> [String] {
         var lines = Array(names.prefix(listLimit))
-        if names.count > listLimit { lines.append("…and \(names.count - listLimit) more") }
+        if names.count > listLimit { lines.append(String(localized: "…and \(names.count - listLimit) more", table: "Core", comment: "Tail of a shortened file list; %lld is the number of hidden names")) }
         return lines
     }
 }

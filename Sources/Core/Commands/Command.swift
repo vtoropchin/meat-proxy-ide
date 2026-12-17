@@ -1,3 +1,5 @@
+import Foundation
+
 /// Устойчивый идентификатор команды (action в терминах JetBrains): ключ реестра и keymap.
 public struct CommandID: RawRepresentable, Hashable, Codable, Sendable, ExpressibleByStringLiteral,
     CustomStringConvertible, Comparable
@@ -79,13 +81,13 @@ public struct MenuID: RawRepresentable, Hashable, Codable, Sendable, CustomStrin
     public var description: String { rawValue }
 
     public static let app = MenuID("App")
-    public static let file = MenuID("File")
-    public static let edit = MenuID("Edit")
-    public static let view = MenuID("View")
-    public static let navigate = MenuID("Navigate")
+    public static let file = MenuID(String(localized: "File", table: "Core", comment: "Main menu title"))
+    public static let edit = MenuID(String(localized: "Edit", table: "Core", comment: "Main menu title"))
+    public static let view = MenuID(String(localized: "View", table: "Core", comment: "Main menu title"))
+    public static let navigate = MenuID(String(localized: "Navigate", table: "Core", comment: "Main menu title"))
     public static let git = MenuID("Git")
-    public static let window = MenuID("Window")
-    public static let help = MenuID("Help")
+    public static let window = MenuID(String(localized: "Window", table: "Core", comment: "Main menu title"))
+    public static let help = MenuID(String(localized: "Help", table: "Core", comment: "Main menu title"))
 
     public static let standardOrder: [MenuID] = [.app, .file, .edit, .view, .navigate, .git, .window, .help]
 

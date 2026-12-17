@@ -1,3 +1,5 @@
+import Foundation
+
 // Порты Core для работы с git. Реализация — модуль Git (адаптер git CLI), подключается в Main.
 // Порты разделены по потребителям (ISP): панель коммита, diff-вьюер, лог, ветки, хостинги
 // зависят только от нужного им среза. Полный набор — `GitClient`.
@@ -99,7 +101,7 @@ public protocol BranchOperating: Sendable {
 extension BranchOperating {
     /// Реализация по умолчанию — для тестовых фейков `GitClient`; адаптер Git её переопределяет.
     public func renameBranch(_ name: String, to newName: String) async throws {
-        throw GitError(kind: .commandFailed, arguments: ["branch", "-m", name, newName], message: "rename is not supported")
+        throw GitError(kind: .commandFailed, arguments: ["branch", "-m", name, newName], message: String(localized: "rename is not supported", table: "Core", comment: "Error: the git adapter lacks this operation"))
     }
 }
 
@@ -124,7 +126,7 @@ public protocol ConflictResolving: Sendable {
 extension ConflictResolving where Self: RepositoryStatusReading {
     /// Реализация по умолчанию — для тестовых фейков `GitClient`; адаптер Git её переопределяет.
     public func resolveConflict(_ path: RepoPath, _ resolution: ConflictFileResolution) async throws {
-        throw GitError(kind: .commandFailed, arguments: ["resolve", path.rawValue], message: "resolving conflicts is not supported")
+        throw GitError(kind: .commandFailed, arguments: ["resolve", path.rawValue], message: String(localized: "resolving conflicts is not supported", table: "Core", comment: "Error: the git adapter lacks this operation"))
     }
 
     public func inProgressOperationDetails() async throws -> InProgressOperationDetails {

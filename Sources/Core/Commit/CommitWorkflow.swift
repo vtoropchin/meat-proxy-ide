@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 
 /// Итог последней операции панели коммита — для строки состояния панели.
@@ -116,7 +117,9 @@ public final class CommitWorkflow {
 
     static func saveFailureMessage(_ failed: [RepoPath], cancelsCommit: Bool) -> String {
         let files = failed.map(\.rawValue).joined(separator: ", ")
-        return "Could not save \(files)" + (cancelsCommit ? "; commit cancelled" : "")
+        return cancelsCommit
+            ? String(localized: "Could not save \(files); commit cancelled", table: "Core", comment: "Save before commit failed; %@ is a file list")
+            : String(localized: "Could not save \(files)", table: "Core", comment: "Save failed; %@ is a file list")
     }
 
     // MARK: Выбор
@@ -187,9 +190,9 @@ public final class CommitWorkflow {
     ///   операции), поэтому выбор строк невозможен — только файлы целиком.
     public var blockedReason: String? {
         guard let status = repository.status else { return nil }
-        if !status.conflicted.isEmpty { return "Resolve merge conflicts before committing" }
+        if !status.conflicted.isEmpty { return String(localized: "Resolve merge conflicts before committing", table: "Core", comment: "Reason why commit is blocked") }
         if Self.commitsThroughIndex(repository.operation), !inclusion.partial.isEmpty {
-            return "Selected lines cannot be committed while a merge, cherry-pick or revert is in progress"
+            return String(localized: "Selected lines cannot be committed while a merge, cherry-pick or revert is in progress", table: "Core", comment: "Reason why commit is blocked")
         }
         return nil
     }
@@ -227,7 +230,7 @@ public final class CommitWorkflow {
             guard let status = repository.status else { return }
             let changes = try inclusion.changeSet(for: status)
             guard !changes.isEmpty || amend else {
-                outcome = .failed(message: "Nothing selected to commit")
+                outcome = .failed(message: String(localized: "Nothing selected to commit", table: "Core", comment: "Commit error"))
                 return
             }
             guard blockedReason == nil else {
@@ -313,12 +316,12 @@ public final class CommitWorkflow {
     static func describe(_ error: any Error) -> String {
         switch error {
         case let error as GitError:
-            let text = error.message.isEmpty ? "git \(error.arguments.first ?? "") failed" : error.message
+            let text = error.message.isEmpty ? String(localized: "git \(error.arguments.first ?? "") failed", table: "Core", comment: "Commit error without git output; %@ is the git subcommand") : error.message
             return text
         case let error as PushPlan.Failure:
             return error.description
         case let error as PatchBuilder.Failure:
-            return "Cannot commit selected lines: \(error)"
+            return String(localized: "Cannot commit selected lines: \(String(describing: error))", table: "Core", comment: "Commit error; %@ is the technical reason")
         default:
             return String(describing: error)
         }

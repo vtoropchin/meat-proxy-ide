@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 
 /// Попап веток и синхронизация с remote (как Git Branches в JetBrains): список веток,
@@ -45,7 +46,7 @@ public final class BranchesModel {
 
     /// Причина, по которой имя новой (или переименованной) ветки не подходит; `nil` — подходит.
     public func problem(withNewName name: String, renaming entry: BranchEntry? = nil) -> String? {
-        if let entry, entry.name == name { return "Enter a new name" }
+        if let entry, entry.name == name { return String(localized: "Enter a new name", table: "Core", comment: "Branch rename validation") }
         return BranchName.problem(with: name, existing: BranchList(refs: repository.refs).local.map(\.name))
     }
 
@@ -58,19 +59,19 @@ public final class BranchesModel {
     /// Локальная — переключиться; remote — переключиться на одноимённую локальную, а если её
     /// нет — создать её от remote-ветки (upstream задаётся автоматически).
     public func checkout(_ entry: BranchEntry) async {
-        await perform("Checkout", activity: "Checking out \(entry.name)…") { repository in
+        await perform(String(localized: "Checkout", table: "Core", comment: "Operation name in a failure title: checkout"), activity: String(localized: "Checking out \(entry.name)…", table: "Core", comment: "Activity; %@ is the branch")) { repository in
             switch entry.kind {
             case .local:
                 try await repository.checkout(.branch(entry.name))
-                return "Checked out \(entry.name)"
+                return String(localized: "Checked out \(entry.name)", table: "Core", comment: "Notice; %@ is the branch")
             case .remote:
                 let (_, local) = try await Self.split(entry, repository)
                 if BranchList(refs: repository.refs).localBranch(named: local) != nil {
                     try await repository.checkout(.branch(local))
-                    return "Checked out \(local)"
+                    return String(localized: "Checked out \(local)", table: "Core", comment: "Notice; %@ is the branch")
                 }
                 try await repository.checkout(.newBranch(local, startPoint: entry.name))
-                return "Checked out \(local) tracking \(entry.name)"
+                return String(localized: "Checked out \(local) tracking \(entry.name)", table: "Core", comment: "Notice; local branch, then the tracked remote branch")
             }
         }
     }
@@ -79,19 +80,19 @@ public final class BranchesModel {
     public func createBranch(_ name: String, from startPoint: BranchEntry? = nil, checkout: Bool = true) async {
         if let problem = problem(withNewName: name) {
             failure = GitFailureMessage(
-                title: "Cannot create branch", explanation: problem, details: "", kind: .commandFailed)
+                title: String(localized: "Cannot create branch", table: "Core", comment: "Alert title"), explanation: problem, details: "", kind: .commandFailed)
             return
         }
         // От remote-ветки — по коммиту: иначе git сделал бы её upstream новой ветки, и Push/Update
         // шли бы в чужую ветку (JetBrains тоже создаёт ветку без отслеживания).
         let start = startPoint.map { $0.isRemote ? $0.ref.commit.hex : $0.name }
-        await perform("New branch", activity: "Creating \(name)…") { repository in
+        await perform(String(localized: "New branch", table: "Core", comment: "Operation name in a failure title: create a branch"), activity: String(localized: "Creating \(name)…", table: "Core", comment: "Activity; %@ is the new branch or request")) { repository in
             if checkout {
                 try await repository.checkout(.newBranch(name, startPoint: start))
-                return "Created and checked out \(name)"
+                return String(localized: "Created and checked out \(name)", table: "Core", comment: "Notice; %@ is the branch")
             }
             try await repository.createBranch(name, startPoint: start)
-            return "Created \(name)"
+            return String(localized: "Created \(name)", table: "Core", comment: "Notice; %@ is the branch")
         }
     }
 
@@ -99,12 +100,12 @@ public final class BranchesModel {
         guard entry.kind == .local else { return }
         if let problem = problem(withNewName: newName, renaming: entry) {
             failure = GitFailureMessage(
-                title: "Cannot rename branch", explanation: problem, details: "", kind: .commandFailed)
+                title: String(localized: "Cannot rename branch", table: "Core", comment: "Alert title"), explanation: problem, details: "", kind: .commandFailed)
             return
         }
-        await perform("Rename", activity: "Renaming \(entry.name)…") { repository in
+        await perform(String(localized: "Rename", table: "Core", comment: "Operation name in a failure title: rename a branch"), activity: String(localized: "Renaming \(entry.name)…", table: "Core", comment: "Activity; %@ is the branch")) { repository in
             try await repository.renameBranch(entry.name, to: newName)
-            return "Renamed \(entry.name) to \(newName)"
+            return String(localized: "Renamed \(entry.name) to \(newName)", table: "Core", comment: "Notice; old and new branch names")
         }
     }
 
@@ -116,40 +117,40 @@ public final class BranchesModel {
         case .local:
             guard !entry.isCurrent else {
                 failure = GitFailureMessage(
-                    title: "Cannot delete branch",
-                    explanation: "\(entry.name) is the current branch. Check out another branch first.",
+                    title: String(localized: "Cannot delete branch", table: "Core", comment: "Alert title"),
+                    explanation: String(localized: "\(entry.name) is the current branch. Check out another branch first.", table: "Core", comment: "Alert text; %@ is the branch"),
                     details: "", kind: .commandFailed)
                 return
             }
-            let deleted = await perform("Delete", activity: "Deleting \(entry.name)…", report: { $0 != .branchNotFullyMerged }) {
+            let deleted = await perform(String(localized: "Delete", table: "Core", comment: "Operation name in a failure title: delete a branch"), activity: String(localized: "Deleting \(entry.name)…", table: "Core", comment: "Activity; %@ is the branch"), report: { $0 != .branchNotFullyMerged }) {
                 repository in
                 try await repository.deleteBranch(entry.name, force: force)
-                return "Deleted \(entry.name)"
+                return String(localized: "Deleted \(entry.name)", table: "Core", comment: "Notice; %@ is the branch")
             }
             if deleted == .branchNotFullyMerged { unmergedBranch = entry }
         case .remote:
-            await perform("Delete", activity: "Deleting \(entry.name)…") { repository in
+            await perform(String(localized: "Delete", table: "Core", comment: "Operation name in a failure title: delete a branch"), activity: String(localized: "Deleting \(entry.name)…", table: "Core", comment: "Activity; %@ is the branch")) { repository in
                 let (remote, local) = try await Self.split(entry, repository)
                 try await repository.push(PushOptions(remote: remote, refspec: ":refs/heads/\(local)"))
                 try await repository.fetch(FetchOptions(remote: remote))
-                return "Deleted \(entry.name)"
+                return String(localized: "Deleted \(entry.name)", table: "Core", comment: "Notice; %@ is the branch")
             }
         }
     }
 
     /// Слить ветку в текущую.
     public func mergeIntoCurrent(_ entry: BranchEntry) async {
-        await perform("Merge", activity: "Merging \(entry.name)…") { repository in
+        await perform(String(localized: "Merge", table: "Core", comment: "Operation name in a failure title: merge"), activity: String(localized: "Merging \(entry.name)…", table: "Core", comment: "Activity; %@ is the branch")) { repository in
             try await repository.merge(entry.name)
-            return "Merged \(entry.name) into \(repository.status?.branch.name ?? "HEAD")"
+            return String(localized: "Merged \(entry.name) into \(repository.status?.branch.name ?? "HEAD")", table: "Core", comment: "Notice; merged branch, then the current branch")
         }
     }
 
     /// Перебазировать текущую ветку на `entry`.
     public func rebaseCurrent(onto entry: BranchEntry) async {
-        await perform("Rebase", activity: "Rebasing onto \(entry.name)…") { repository in
+        await perform(String(localized: "Rebase", table: "Core", comment: "Operation name in a failure title: rebase"), activity: String(localized: "Rebasing onto \(entry.name)…", table: "Core", comment: "Activity; %@ is the branch")) { repository in
             try await repository.rebase(onto: entry.name)
-            return "Rebased \(repository.status?.branch.name ?? "HEAD") onto \(entry.name)"
+            return String(localized: "Rebased \(repository.status?.branch.name ?? "HEAD") onto \(entry.name)", table: "Core", comment: "Notice; current branch, then the new base")
         }
     }
 
@@ -157,55 +158,60 @@ public final class BranchesModel {
 
     /// Fetch всех remote.
     public func fetch() async {
-        await perform("Fetch", activity: "Fetching…") { repository in
+        await perform(String(localized: "Fetch", table: "Core", comment: "Operation name in a failure title: fetch"), activity: String(localized: "Fetching…", table: "Core", comment: "Activity")) { repository in
             try await repository.fetch()
-            return "Fetched all remotes"
+            return String(localized: "Fetched all remotes", table: "Core", comment: "Notice")
         }
     }
 
     /// Update Project (⌘T): fetch всех remote, затем merge upstream в текущую ветку.
     /// Без upstream или в detached HEAD — только fetch.
     public func updateProject() async {
-        await perform("Update", activity: "Updating project…") { repository in
+        await perform(String(localized: "Update", table: "Core", comment: "Operation name in a failure title: update the project"), activity: String(localized: "Updating project…", table: "Core", comment: "Activity")) { repository in
             try await repository.fetch()
             guard let branch = repository.status?.branch, let name = branch.name, let upstream = branch.upstream else {
-                return "Fetched all remotes; the current branch has no upstream"
+                return String(localized: "Fetched all remotes; the current branch has no upstream", table: "Core", comment: "Notice")
             }
             guard let behind = branch.behind else {
-                return "Fetched all remotes; upstream \(upstream) of \(name) is gone"
+                return String(localized: "Fetched all remotes; upstream \(upstream) of \(name) is gone", table: "Core", comment: "Notice; upstream, then branch")
             }
-            guard behind > 0 else { return "\(name) is up to date with \(upstream)" }
+            guard behind > 0 else { return String(localized: "\(name) is up to date with \(upstream)", table: "Core", comment: "Notice; branch, then upstream") }
             try await repository.pull(PullOptions(mode: .merge))
-            return "Updated \(name) from \(upstream): \(behind) commit\(behind == 1 ? "" : "s")"
+            return behind == 1
+                ? String(localized: "Updated \(name) from \(upstream): 1 commit", table: "Core", comment: "Notice; branch, then upstream; exactly one commit")
+                : String(localized: "Updated \(name) from \(upstream): \(behind) commits", table: "Core", comment: "Notice; branch, upstream, number of commits (plural)")
         }
     }
 
     /// Push (⇧⌘K) текущей ветки в upstream; без upstream — в `origin` (или единственный
     /// remote) с установкой upstream.
     public func push() async {
-        await perform("Push", activity: "Pushing…") { repository in
+        await perform(String(localized: "Push", table: "Core", comment: "Operation name in a failure title: push"), activity: String(localized: "Pushing…", table: "Core", comment: "Activity")) { repository in
             if repository.status == nil { await repository.refresh() }
             guard let branch = repository.status?.branch, let name = branch.name else {
-                throw GitError(kind: .commandFailed, message: "HEAD is detached: check out a branch to push.")
+                throw GitError(kind: .commandFailed, message: String(localized: "HEAD is detached: check out a branch to push.", table: "Core", comment: "Push error"))
             }
             let remotes = try await repository.reader.remotes()
             if let upstream = branch.upstream, let remote = Self.remote(of: upstream, among: remotes) {
                 let ahead = branch.ahead ?? 0
                 if upstream == "\(remote)/\(name)" {
                     try await repository.push()
-                    return ahead > 0
-                        ? "Pushed \(ahead) commit\(ahead == 1 ? "" : "s") to \(upstream)" : "Pushed \(name) to \(upstream)"
+                    switch ahead {
+                    case 1: return String(localized: "Pushed 1 commit to \(upstream)", table: "Core", comment: "Notice; %@ is the upstream; exactly one commit")
+                    case 2...: return String(localized: "Pushed \(ahead) commits to \(upstream)", table: "Core", comment: "Notice; number of commits (plural), then the upstream")
+                    default: return String(localized: "Pushed \(name) to \(upstream)", table: "Core", comment: "Notice; branch, then the destination")
+                    }
                 }
                 // Upstream с другим именем (ветку переименовали): push.default=simple отказал бы,
                 // а upstream=… отправил бы в чужую ветку — пушим одноимённую и переводим upstream на неё.
                 try await repository.push(PushOptions(remote: remote, refspec: name, setUpstream: true))
-                return "Pushed \(name) to \(remote)/\(name)"
+                return String(localized: "Pushed \(name) to \(remote + "/" + name)", table: "Core", comment: "Notice; branch, then the destination")
             }
             guard let remote = remotes.first(where: { $0.name == "origin" }) ?? remotes.first else {
-                throw GitError(kind: .commandFailed, message: "The repository has no remotes. Add one with git remote add.")
+                throw GitError(kind: .commandFailed, message: String(localized: "The repository has no remotes. Add one with git remote add.", table: "Core", comment: "Error: no remotes configured"))
             }
             try await repository.push(PushOptions(remote: remote.name, refspec: name, setUpstream: true))
-            return "Pushed \(name) to \(remote.name)/\(name)"
+            return String(localized: "Pushed \(name) to \(remote.name + "/" + name)", table: "Core", comment: "Notice; branch, then the destination")
         }
     }
 

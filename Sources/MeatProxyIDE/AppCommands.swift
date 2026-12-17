@@ -1,3 +1,4 @@
+import Foundation
 import Core
 import UI
 
@@ -109,10 +110,10 @@ extension AppCommands {
         let hasCommitPanel: @MainActor (MainWindowController) -> Bool = { $0.context.layout.zone(of: .commit) != nil }
         return [
             .projectWindow(
-                .commit, "Commit…", MenuPlacement(.git, group: 0, order: 100),
+                .commit, String(localized: "Commit…", table: "Core", comment: "Git menu item"), MenuPlacement(.git, group: 0, order: 100),
                 isEnabled: hasCommitPanel, perform: { $0.showCommitPanel(nil) }),
             Command(
-                id: .commitAndPush, title: "Commit and Push…", menu: MenuPlacement(.git, group: 0, order: 150),
+                id: .commitAndPush, title: String(localized: "Commit and Push…", table: "Core", comment: "Git menu item"), menu: MenuPlacement(.git, group: 0, order: 150),
                 shortcut: .stroke("k", [.command, .option]),
                 isEnabled: { $0.projectWindow.map(hasCommitPanel) ?? false },
                 perform: { $0.projectWindow?.commitAndPush(nil) }),

@@ -1,3 +1,5 @@
+import Foundation
+
 /// Вид хостинга git-репозиториев.
 public enum HostingKind: String, Equatable, Hashable, Sendable, CaseIterable, Codable {
     /// github.com или GitHub Enterprise Server.
@@ -75,7 +77,7 @@ public enum HostingTokenSource: String, Equatable, Hashable, Sendable {
         switch self {
         case .githubCLI: "gh"
         case .gitlabCLI: "glab"
-        case .keychain: "Keychain"
+        case .keychain: String(localized: "Keychain", table: "Core", comment: "Token source: macOS Keychain")
         }
     }
 }

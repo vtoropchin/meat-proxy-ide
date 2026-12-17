@@ -86,7 +86,7 @@ public struct DiskFileOperations: FileOperating {
     }
 
     private static func posix(_ code: Int32, _ path: String) -> FileOperationError {
-        FileOperationError(message: "“\(path)”: \(String(cString: strerror(code)))")
+        FileOperationError(message: String(localized: "“\(path)”: \(String(cString: strerror(code)))", table: "Core", comment: "File operation error; path, then the system reason"))
     }
 
     private func run(_ work: @escaping @Sendable () throws -> Void) async throws(FileOperationError) {

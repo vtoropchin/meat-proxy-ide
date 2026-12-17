@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 
 /// Ответ пользователя о несохранённых правках при закрытии вкладки или окна.
@@ -400,10 +401,10 @@ public final class EditorSession {
         for document in documents {
             if Self.path(document.path, isAtOrInside: source) {
                 if document.isDeletedOnDisk {
-                    return "“\(document.path)” was deleted on disk and has unsaved changes. Save or close its tab first"
+                    return String(localized: "“\(document.path.rawValue)” was deleted on disk and has unsaved changes. Save or close its tab first", table: "Core", comment: "Move blocked by an open tab; %@ is the path")
                 }
             } else if Self.path(document.path, isAtOrInside: destination) {
-                return "“\(document.path)” is open in a tab. Close the tab first"
+                return String(localized: "“\(document.path.rawValue)” is open in a tab. Close the tab first", table: "Core", comment: "Move blocked by an open tab; %@ is the path")
             }
         }
         return nil

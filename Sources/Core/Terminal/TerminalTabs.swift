@@ -1,3 +1,5 @@
+import Foundation
+
 /// Идентификатор вкладки терминала: уникален в пределах окна, не переиспользуется.
 public struct TerminalTabID: Hashable, Sendable {
     public let rawValue: Int
@@ -65,6 +67,8 @@ public struct TerminalTabs: Equatable, Sendable {
     }
 
     private static func title(number: Int) -> String {
-        number == 1 ? "Local" : "Local (\(number))"
+        number == 1
+            ? String(localized: "Local terminal tab", defaultValue: "Local", table: "Core", comment: "Name of the first terminal tab")
+            : String(localized: "Local (\(number))", table: "Core", comment: "Name of the n-th terminal tab; %lld is the tab number")
     }
 }

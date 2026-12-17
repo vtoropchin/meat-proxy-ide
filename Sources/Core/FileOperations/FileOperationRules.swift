@@ -1,10 +1,12 @@
+import Foundation
+
 /// Правила файловых операций дерева проекта: имена, выделение, пути относительно корня.
 public enum FileOperationRules {
     /// Почему `name` не годится в имя файла или каталога; `nil` — годится.
     public static func nameError(_ name: String) -> String? {
-        if name.isEmpty { return "Name cannot be empty" }
-        if name == "." || name == ".." { return "“\(name)” is not a valid name" }
-        if name.contains("/") || name.contains("\0") { return "Name cannot contain “/”" }
+        if name.isEmpty { return String(localized: "Name cannot be empty", table: "Core", comment: "File name validation") }
+        if name == "." || name == ".." { return String(localized: "“\(name)” is not a valid name", table: "Core", comment: "File name validation; %@ is the typed name") }
+        if name.contains("/") || name.contains("\0") { return String(localized: "Name cannot contain “/”", table: "Core", comment: "File name validation") }
         return nil
     }
 

@@ -1,3 +1,5 @@
+import Foundation
+
 /// Сторона конфликта глазами пользователя, как в JetBrains: «Yours» — его изменения,
 /// «Theirs» — вливаемые или те, на которые переносят.
 public enum ConflictSide: Equatable, Sendable, CaseIterable {
@@ -17,8 +19,8 @@ public enum ConflictSide: Equatable, Sendable, CaseIterable {
 
     public var title: String {
         switch self {
-        case .yours: "Yours"
-        case .theirs: "Theirs"
+        case .yours: String(localized: "Yours", table: "Core", comment: "Conflict side: the user’s own changes")
+        case .theirs: String(localized: "Theirs", table: "Core", comment: "Conflict side: incoming changes")
         }
     }
 }
@@ -69,6 +71,22 @@ public enum ConflictRules {
 
     /// Описание конфликта глазами пользователя: «Both modified», «Deleted by them».
     public static func description(of kind: ConflictKind, during operation: InProgressOperation) -> String {
+        let yours = kind.change(on: .yours, during: operation)
+        let theirs = kind.change(on: .theirs, during: operation)
+        switch (yours, theirs) {
+        case (.modified, .modified): return String(localized: "Both modified", table: "Core", comment: "Conflicted file: both sides modified it")
+        case (.added, .added): return String(localized: "Both added", table: "Core", comment: "Conflicted file: both sides added it")
+        case (.deleted, .deleted): return String(localized: "Both deleted", table: "Core", comment: "Conflicted file: both sides deleted it")
+        case (.deleted, .modified): return String(localized: "Deleted by you, modified by them", table: "Core", comment: "Conflicted file description")
+        case (.modified, .deleted): return String(localized: "Modified by you, deleted by them", table: "Core", comment: "Conflicted file description")
+        case (.absent, .added): return String(localized: "Added by them", table: "Core", comment: "Conflicted file description")
+        case (.added, .absent): return String(localized: "Added by you", table: "Core", comment: "Conflicted file description")
+        default: return englishDescription(of: kind, during: operation)
+        }
+    }
+
+    /// То же по-английски, независимо от языка интерфейса: для промпта агенту.
+    static func englishDescription(of kind: ConflictKind, during operation: InProgressOperation) -> String {
         let yours = kind.change(on: .yours, during: operation)
         let theirs = kind.change(on: .theirs, during: operation)
         if yours == theirs {

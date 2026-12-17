@@ -1,3 +1,5 @@
+import Foundation
+
 /// Вариант использования «рабочее пространство»: какие проекты открыты, по окну на каждый,
 /// что показывает Welcome, что восстанавливается при запуске.
 ///
@@ -105,7 +107,7 @@ public final class Workspace {
                     return
                 }
                 guard try await locator.repositoryRoot(containing: project.path) == project else {
-                    presenter?.showError(.initFailed(path: project.path, message: "git does not see a repository in this folder"))
+                    presenter?.showError(.initFailed(path: project.path, message: String(localized: "git does not see a repository in this folder", table: "Core", comment: "Error after git init")))
                     return
                 }
             }

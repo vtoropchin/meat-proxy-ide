@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 
 /// Вариант использования «Создать PR/MR из текущей ветки» (как Create Pull Request в JetBrains).
@@ -72,14 +73,14 @@ public final class CreatePullRequestModel {
     }
 
     /// «Pull Request» или «Merge Request» по хостингу remote.
-    public var kindName: String { connection?.target.kind.pullRequestName ?? "Pull Request" }
+    public var kindName: String { connection?.target.kind.pullRequestName ?? String(localized: "Pull Request", table: "Core", comment: "Hosting term") }
 
     /// Причина, по которой создать нельзя; `nil` — можно.
     public var problem: String? {
         guard phase == .ready else { return nil }
-        if targetBranch.isEmpty { return "Choose a target branch" }
-        if targetBranch == sourceBranch { return "The target branch is the current branch" }
-        if title.trimmingWhitespace().isEmpty { return "Enter a title" }
+        if targetBranch.isEmpty { return String(localized: "Choose a target branch", table: "Core", comment: "Create PR/MR validation") }
+        if targetBranch == sourceBranch { return String(localized: "The target branch is the current branch", table: "Core", comment: "Create PR/MR validation") }
+        if title.trimmingWhitespace().isEmpty { return String(localized: "Enter a title", table: "Core", comment: "Create PR/MR validation") }
         return nil
     }
 
@@ -92,12 +93,12 @@ public final class CreatePullRequestModel {
         failure = nil
         await repository.refresh()
         guard let branch = repository.status?.branch else {
-            phase = .unavailable(repository.refreshError.map { "Cannot read the repository: \($0.message)" }
-                ?? "Cannot read the repository")
+            phase = .unavailable(repository.refreshError.map { String(localized: "Cannot read the repository: \($0.message)", table: "Core", comment: "Create PR/MR error; %@ is the git message") }
+                ?? String(localized: "Cannot read the repository", table: "Core", comment: "Create PR/MR error"))
             return
         }
         guard let name = branch.name else {
-            phase = .unavailable("HEAD is detached: check out a branch to create a pull request from it.")
+            phase = .unavailable(String(localized: "HEAD is detached: check out a branch to create a pull request from it.", table: "Core", comment: "Create PR/MR error"))
             return
         }
         sourceBranch = name
@@ -105,17 +106,17 @@ public final class CreatePullRequestModel {
         do {
             remotes = try await repository.reader.remotes()
         } catch {
-            phase = .unavailable("Cannot read remotes: \(error)")
+            phase = .unavailable(String(localized: "Cannot read remotes: \(String(describing: error))", table: "Core", comment: "Error; %@ is the technical reason"))
             return
         }
         guard let remote = PullRequestListModel.pullRequestRemote(upstream: branch.upstream, among: remotes) else {
-            phase = .unavailable("The repository has no remotes. Add one with git remote add.")
+            phase = .unavailable(String(localized: "The repository has no remotes. Add one with git remote add.", table: "Core", comment: "Error: no remotes configured"))
             return
         }
         self.remote = remote
         guard let connection = await connect(remote) else {
             phase = .unavailable(
-                "Remote \(remote.name) is not connected to GitHub or GitLab. Check Git → Remotes…")
+                String(localized: "Remote \(remote.name) is not connected to GitHub or GitLab. Check Git → Remotes…", table: "Core", comment: "Error; %@ is the remote name"))
             return
         }
         self.connection = connection
@@ -153,7 +154,7 @@ public final class CreatePullRequestModel {
         failure = nil
         let abbreviation = connection.target.kind.pullRequestAbbreviation
         if pushBeforeCreate, pushRequirement != .none {
-            phase = .working("Pushing \(sourceBranch) to \(remote.name)…")
+            phase = .working(String(localized: "Pushing \(sourceBranch) to \(remote.name)…", table: "Core", comment: "Activity; branch, then remote"))
             do {
                 let publish = pushRequirement == .publish
                 try await repository.push(
@@ -161,13 +162,13 @@ public final class CreatePullRequestModel {
                 pushRequirement = .none
                 pushBeforeCreate = false
             } catch {
-                let message = GitFailureMessage(operation: "Push", error: error)
+                let message = GitFailureMessage(operation: String(localized: "Push", table: "Core", comment: "Operation name in a failure title: push"), error: error)
                 failure = "\(message.title). \(message.explanation)"
                 phase = .ready
                 return
             }
         }
-        phase = .working("Creating \(abbreviation)…")
+        phase = .working(String(localized: "Creating \(abbreviation)…", table: "Core", comment: "Activity; %@ is the new branch or request"))
         let draft = PullRequestDraft(
             sourceBranch: sourceBranch, targetBranch: targetBranch,
             title: title.trimmingWhitespace(), body: body, isDraft: isDraft)
@@ -218,27 +219,27 @@ public final class CreatePullRequestModel {
     nonisolated static func describe(
         _ error: any Error, abbreviation: String, draft: PullRequestDraft, pushRequirement: PushRequirement
     ) -> String {
-        guard let error = error as? HostingError else { return "Cannot create the \(abbreviation): \(error)" }
+        guard let error = error as? HostingError else { return String(localized: "Cannot create the \(abbreviation): \(String(describing: error))", table: "Core", comment: "Create error; PR or MR, then the technical reason") }
         let details = error.message.isEmpty ? "" : " (\(error.message))"
         switch error.kind {
         case .rejected:
             let hint =
                 pushRequirement == .publish
-                ? "The branch \(draft.sourceBranch) is not on the server: push it first."
-                : "A \(abbreviation) from \(draft.sourceBranch) to \(draft.targetBranch) may already exist."
-            return "The server rejected the \(abbreviation). \(hint)\(details)"
+                ? String(localized: "The branch \(draft.sourceBranch) is not on the server: push it first.", table: "Core", comment: "Hint; %@ is the branch")
+                : String(localized: "A \(abbreviation) from \(draft.sourceBranch) to \(draft.targetBranch) may already exist.", table: "Core", comment: "Hint; PR or MR, source branch, target branch")
+            return String(localized: "The server rejected the \(abbreviation). \(hint)\(details)", table: "Core", comment: "Create error; PR or MR, a hint sentence, optional server details in parentheses")
         case .unauthorized:
-            return "The token is not allowed to create a \(abbreviation) in this project\(details)"
+            return String(localized: "The token is not allowed to create a \(abbreviation) in this project\(details)", table: "Core", comment: "Create error; PR or MR, then optional server details in parentheses")
         case .notFound:
-            return "The project or branch was not found on the server\(details)"
+            return String(localized: "The project or branch was not found on the server\(details)", table: "Core", comment: "Create error; %@ is optional server details in parentheses")
         case .rateLimited:
-            return "The API rate limit is exhausted; try again later\(details)"
+            return String(localized: "The API rate limit is exhausted; try again later\(details)", table: "Core", comment: "Hosting error; %@ is optional server details in parentheses")
         case .networkUnavailable:
-            return "The server is unreachable\(details)"
+            return String(localized: "The server is unreachable\(details)", table: "Core", comment: "Hosting error; %@ is optional server details in parentheses")
         case .untrustedCertificate:
-            return "The server certificate is not trusted. Pin it in Git → Remotes…"
+            return String(localized: "The server certificate is not trusted. Pin it in Git → Remotes…", table: "Core", comment: "Hosting error")
         case .unexpectedResponse:
-            return "Unexpected response from the server\(details)"
+            return String(localized: "Unexpected response from the server\(details)", table: "Core", comment: "Hosting error; %@ is optional server details in parentheses")
         }
     }
 

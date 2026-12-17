@@ -376,7 +376,7 @@ enum SearchStream {
     private static func mapped(_ error: any Error) -> any Error {
         if error is TextSearchError { return error }
         if case ProcessRunner.Failure.launchFailed(let message) = error {
-            return TextSearchError(message: "Не удалось запустить поиск: \(message)")
+            return TextSearchError(message: String(localized: "Could not start the search: \(message)", table: "Core", comment: "Find in Files error; %@ is the reason"))
         }
         return TextSearchError(message: String(describing: error))
     }

@@ -1,3 +1,5 @@
+import Foundation
+
 /// Группа дерева изменений панели коммита.
 public enum ChangeGroup: String, CaseIterable, Sendable {
     /// Изменения отслеживаемых файлов относительно HEAD.
@@ -9,9 +11,9 @@ public enum ChangeGroup: String, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .changes: "Changes"
-        case .unversioned: "Unversioned Files"
-        case .conflicts: "Merge Conflicts"
+        case .changes: String(localized: "Changes", table: "Core", comment: "Commit panel group of tracked changes")
+        case .unversioned: String(localized: "Unversioned Files", table: "Core", comment: "Commit panel group of untracked files")
+        case .conflicts: String(localized: "Merge Conflicts", table: "Core", comment: "Commit panel group of conflicted files")
         }
     }
 

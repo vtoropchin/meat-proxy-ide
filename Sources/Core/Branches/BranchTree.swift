@@ -1,3 +1,5 @@
+import Foundation
+
 /// Строка списка попапа веток: папка (`feat/`) или ветка; `depth` — уровень вложенности.
 public struct BranchTreeRow: Equatable, Sendable, Identifiable {
     public enum Content: Equatable, Sendable {
@@ -68,8 +70,8 @@ public struct BranchTreeSection: Equatable, Sendable {
             remoteTree.insert(entry, components: ([remote] + entry.localName.split(separator: "/").map(String.init))[...])
         }
         return [
-            BranchTreeSection(title: "Local", rows: local),
-            BranchTreeSection(title: "Remote", rows: remoteTree.rows(scope: "remote", isExpanded: isExpanded)),
+            BranchTreeSection(title: String(localized: "Local", table: "Core", comment: "Branches popup section: local branches"), rows: local),
+            BranchTreeSection(title: String(localized: "Remote", table: "Core", comment: "Branches popup section: remote branches"), rows: remoteTree.rows(scope: "remote", isExpanded: isExpanded)),
         ].filter { !$0.rows.isEmpty }
     }
 

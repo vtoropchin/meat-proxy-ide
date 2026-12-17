@@ -1,3 +1,5 @@
+import Foundation
+
 /// Попап проектов в заголовке окна: строки действий и проектов, поиск и одна выбранная строка,
 /// которую двигают и ↑/↓, и курсор мыши. При открытии выбран текущий проект.
 public struct ProjectSwitcher: Equatable, Sendable {
@@ -6,8 +8,8 @@ public struct ProjectSwitcher: Equatable, Sendable {
 
         public var title: String {
             switch self {
-            case .open: "Open…"
-            case .clone: "Clone Repository…"
+            case .open: String(localized: "Open…", table: "Core", comment: "Project switcher action")
+            case .clone: String(localized: "Clone Repository…", table: "Core", comment: "Project switcher action")
             }
         }
     }

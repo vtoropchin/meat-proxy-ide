@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 
 /// Панель конфликтов незавершённой операции (MVP, без 3-way редактора): список конфликтных
@@ -60,19 +61,18 @@ public final class ConflictsModel {
 
     /// «Continue Rebase», «Abort Merge».
     public func title(for action: OperationControl) -> String {
-        let verb: String =
-            switch action {
-            case .continue: "Continue"
-            case .abort: "Abort"
-            case .skip: "Skip Commit"
-            }
-        guard action != .skip else { return verb }
-        switch operation {
-        case .none: return verb
-        case .merge: return "\(verb) Merge"
-        case .rebase: return "\(verb) Rebase"
-        case .cherryPick: return "\(verb) Cherry-Pick"
-        case .revert: return "\(verb) Revert"
+        switch (action, operation) {
+        case (.skip, _): String(localized: "Skip Commit", table: "Core", comment: "Button and failure title for the operation in progress")
+        case (.continue, .none): String(localized: "Continue", table: "Core", comment: "Button and failure title for the operation in progress")
+        case (.continue, .merge): String(localized: "Continue Merge", table: "Core", comment: "Button and failure title for the operation in progress")
+        case (.continue, .rebase): String(localized: "Continue Rebase", table: "Core", comment: "Button and failure title for the operation in progress")
+        case (.continue, .cherryPick): String(localized: "Continue Cherry-Pick", table: "Core", comment: "Button and failure title for the operation in progress")
+        case (.continue, .revert): String(localized: "Continue Revert", table: "Core", comment: "Button and failure title for the operation in progress")
+        case (.abort, .none): String(localized: "Abort", table: "Core", comment: "Button and failure title for the operation in progress")
+        case (.abort, .merge): String(localized: "Abort Merge", table: "Core", comment: "Button and failure title for the operation in progress")
+        case (.abort, .rebase): String(localized: "Abort Rebase", table: "Core", comment: "Button and failure title for the operation in progress")
+        case (.abort, .cherryPick): String(localized: "Abort Cherry-Pick", table: "Core", comment: "Button and failure title for the operation in progress")
+        case (.abort, .revert): String(localized: "Abort Revert", table: "Core", comment: "Button and failure title for the operation in progress")
         }
     }
 
@@ -104,7 +104,7 @@ public final class ConflictsModel {
         guard !targets.isEmpty else { return }
         let operation = operation
         let resolutions = targets.map { ($0.path, ConflictRules.resolution(for: $0.kind, accepting: side, during: operation)) }
-        await perform("Accept \(side.title)", activity: "Accepting \(side.title.lowercased())…") { repository in
+        await perform(Self.acceptTitle(side), activity: Self.acceptActivity(side)) { repository in
             try await repository.resolveConflicts(resolutions)
             return Self.resolvedNotice(targets.count)
         }
@@ -114,7 +114,7 @@ public final class ConflictsModel {
     public func markResolved(paths: [RepoPath]? = nil) async {
         let targets = targetFiles(paths)
         guard !targets.isEmpty else { return }
-        await perform("Mark as resolved", activity: "Marking as resolved…") { repository in
+        await perform(String(localized: "Mark as resolved", table: "Core", comment: "Operation name in a failure title"), activity: String(localized: "Marking as resolved…", table: "Core", comment: "Activity")) { repository in
             try await repository.resolveConflicts(targets.map { ($0.path, .markResolved) })
             return Self.resolvedNotice(targets.count)
         }
@@ -126,14 +126,14 @@ public final class ConflictsModel {
         let title = title(for: action)
         let progress =
             switch action {
-            case .continue: "Continuing…"
-            case .abort: "Aborting…"
-            case .skip: "Skipping commit…"
+            case .continue: String(localized: "Continuing…", table: "Core", comment: "Activity")
+            case .abort: String(localized: "Aborting…", table: "Core", comment: "Activity")
+            case .skip: String(localized: "Skipping commit…", table: "Core", comment: "Activity")
             }
-        await perform(title, activity: progress, stoppedOnConflicts: "Stopped on conflicts in the next commit") {
+        await perform(title, activity: progress, stoppedOnConflicts: String(localized: "Stopped on conflicts in the next commit", table: "Core", comment: "Notice")) {
             repository in
             try await repository.control(operation, action)
-            return repository.operation == .none ? Self.finishedNotice(operation, action) : "Continued with the next commit"
+            return repository.operation == .none ? Self.finishedNotice(operation, action) : String(localized: "Continued with the next commit", table: "Core", comment: "Notice")
         }
     }
 
@@ -158,13 +158,34 @@ public final class ConflictsModel {
         return files.filter { wanted.contains($0.path) }
     }
 
+    private static func acceptTitle(_ side: ConflictSide) -> String {
+        switch side {
+        case .yours: String(localized: "Accept Yours", table: "Core", comment: "Operation name in a failure title")
+        case .theirs: String(localized: "Accept Theirs", table: "Core", comment: "Operation name in a failure title")
+        }
+    }
+
+    private static func acceptActivity(_ side: ConflictSide) -> String {
+        switch side {
+        case .yours: String(localized: "Accepting yours…", table: "Core", comment: "Activity")
+        case .theirs: String(localized: "Accepting theirs…", table: "Core", comment: "Activity")
+        }
+    }
+
     private static func resolvedNotice(_ count: Int) -> String {
-        count == 1 ? "1 file resolved" : "\(count) files resolved"
+        count == 1
+            ? String(localized: "1 file resolved", table: "Core", comment: "Notice: exactly one file")
+            : String(localized: "\(count) files resolved", table: "Core", comment: "Notice; plural")
     }
 
     private static func finishedNotice(_ operation: InProgressOperation, _ action: OperationControl) -> String {
-        let name = ConflictAgentPrompt.operationName(operation).capitalizedFirstLetter
-        return action == .abort ? "\(name) aborted" : "\(name) completed"
+        let aborted = action == .abort
+        switch operation {
+        case .none, .merge: return aborted ? String(localized: "Merge aborted", table: "Core", comment: "Notice after the operation in progress ended") : String(localized: "Merge completed", table: "Core", comment: "Notice after the operation in progress ended")
+        case .rebase: return aborted ? String(localized: "Rebase aborted", table: "Core", comment: "Notice after the operation in progress ended") : String(localized: "Rebase completed", table: "Core", comment: "Notice after the operation in progress ended")
+        case .cherryPick: return aborted ? String(localized: "Cherry-pick aborted", table: "Core", comment: "Notice after the operation in progress ended") : String(localized: "Cherry-pick completed", table: "Core", comment: "Notice after the operation in progress ended")
+        case .revert: return aborted ? String(localized: "Revert aborted", table: "Core", comment: "Notice after the operation in progress ended") : String(localized: "Revert completed", table: "Core", comment: "Notice after the operation in progress ended")
+        }
     }
 
     /// `stoppedOnConflicts` — конфликт следующего шага не ошибка: панель снова покажет файлы.

@@ -1,3 +1,5 @@
+import Foundation
+
 // Список PR/MR и статус CI: модели, правила и порт Core. Реализация порта — модуль Hosting.
 
 /// PR/MR в списке: общая модель `PullRequest` и то, что нужно списку (автор, ревьюеры,
@@ -44,9 +46,9 @@ public enum PullRequestFilter: String, Equatable, Sendable, CaseIterable, Identi
 
     public var title: String {
         switch self {
-        case .mine: "Mine"
-        case .all: "All"
-        case .reviewRequested: "Review Requested"
+        case .mine: String(localized: "Mine", table: "Core", comment: "Pull request list filter")
+        case .all: String(localized: "All", table: "Core", comment: "Pull request list filter")
+        case .reviewRequested: String(localized: "Review Requested", table: "Core", comment: "Pull request list filter")
         }
     }
 
@@ -83,13 +85,13 @@ public enum CIState: String, Equatable, Sendable, CaseIterable {
 
     public var title: String {
         switch self {
-        case .none: "No checks"
-        case .pending: "Pending"
-        case .running: "Running"
-        case .success: "Passed"
-        case .failure: "Failed"
-        case .canceled: "Canceled"
-        case .skipped: "Skipped"
+        case .none: String(localized: "No checks", table: "Core", comment: "CI state")
+        case .pending: String(localized: "Pending", table: "Core", comment: "CI state")
+        case .running: String(localized: "Running", table: "Core", comment: "CI state")
+        case .success: String(localized: "Passed", table: "Core", comment: "CI state")
+        case .failure: String(localized: "Failed", table: "Core", comment: "CI state")
+        case .canceled: String(localized: "Canceled", table: "Core", comment: "CI state")
+        case .skipped: String(localized: "Skipped", table: "Core", comment: "CI state")
         }
     }
 

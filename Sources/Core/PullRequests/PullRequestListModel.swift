@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 
 /// Вариант использования «Список PR/MR» (панель Pull Requests, как в JetBrains).
@@ -106,7 +107,12 @@ public final class PullRequestListModel {
     }
 
     /// «Pull Requests» или «Merge Requests».
-    public var kindName: String { (connection?.target.kind.pullRequestName ?? "Pull Request") + "s" }
+    public var kindName: String {
+        switch connection?.target.kind {
+        case .gitlab: String(localized: "Merge Requests", table: "Core", comment: "Panel title")
+        case .github, nil: String(localized: "Pull Requests", table: "Core", comment: "Panel title")
+        }
+    }
 
     /// PR/MR под текущим фильтром.
     public var visibleItems: [PullRequestListItem] {
@@ -148,14 +154,14 @@ public final class PullRequestListModel {
         do {
             remotes = try await repository.reader.remotes()
         } catch {
-            return unavailable("Cannot read remotes: \(error)", generation)
+            return unavailable(String(localized: "Cannot read remotes: \(String(describing: error))", table: "Core", comment: "Error; %@ is the technical reason"), generation)
         }
         guard let remote = Self.pullRequestRemote(upstream: branch?.upstream, among: remotes) else {
-            return unavailable("The repository has no remotes. Add one with git remote add.", generation)
+            return unavailable(String(localized: "The repository has no remotes. Add one with git remote add.", table: "Core", comment: "Error: no remotes configured"), generation)
         }
         guard let connection = await connect(remote) else {
             return unavailable(
-                "Remote \(remote.name) is not connected to GitHub or GitLab. Check Git → Remotes…", generation)
+                String(localized: "Remote \(remote.name) is not connected to GitHub or GitLab. Check Git → Remotes…", table: "Core", comment: "Error; %@ is the remote name"), generation)
         }
         guard generation == loadGeneration else { return }
         if self.connection?.target != connection.target { resetForNewProject() }
@@ -170,7 +176,9 @@ public final class PullRequestListModel {
             return
         } catch {
             guard generation == loadGeneration else { return }
-            failure = Self.describe(error, what: "the \(connection.target.kind.pullRequestName.lowercased())s")
+            failure = Self.describe(error, what: connection.target.kind == .gitlab
+                ? String(localized: "the merge requests", table: "Core", comment: "Object of “Cannot load …” and “not allowed to read …”")
+                : String(localized: "the pull requests", table: "Core", comment: "Object of “Cannot load …” and “not allowed to read …”"))
             if phase != .ready { phase = .unavailable(failure ?? "") }
             return
         }
@@ -281,15 +289,15 @@ public final class PullRequestListModel {
     }
 
     nonisolated static func describe(_ error: any Error, what: String) -> String {
-        guard let error = error as? HostingError else { return "Cannot load \(what): \(error)" }
+        guard let error = error as? HostingError else { return String(localized: "Cannot load \(what): \(String(describing: error))", table: "Core", comment: "Error; what could not be loaded, then the technical reason") }
         let details = error.message.isEmpty ? "" : " (\(error.message))"
         switch error.kind {
-        case .unauthorized: return "The token is not allowed to read \(what)\(details)"
-        case .notFound: return "The project was not found on the server\(details)"
-        case .rateLimited: return "The API rate limit is exhausted; try again later\(details)"
-        case .networkUnavailable: return "The server is unreachable\(details)"
-        case .untrustedCertificate: return "The server certificate is not trusted. Pin it in Git → Remotes…"
-        case .rejected, .unexpectedResponse: return "Unexpected response from the server\(details)"
+        case .unauthorized: return String(localized: "The token is not allowed to read \(what)\(details)", table: "Core", comment: "Error; what cannot be read, then optional server details in parentheses")
+        case .notFound: return String(localized: "The project was not found on the server\(details)", table: "Core", comment: "Hosting error; %@ is optional server details in parentheses")
+        case .rateLimited: return String(localized: "The API rate limit is exhausted; try again later\(details)", table: "Core", comment: "Hosting error; %@ is optional server details in parentheses")
+        case .networkUnavailable: return String(localized: "The server is unreachable\(details)", table: "Core", comment: "Hosting error; %@ is optional server details in parentheses")
+        case .untrustedCertificate: return String(localized: "The server certificate is not trusted. Pin it in Git → Remotes…", table: "Core", comment: "Hosting error")
+        case .rejected, .unexpectedResponse: return String(localized: "Unexpected response from the server\(details)", table: "Core", comment: "Hosting error; %@ is optional server details in parentheses")
         }
     }
 
@@ -381,7 +389,7 @@ public final class PullRequestListModel {
         -> Result<((base: ObjectID, head: ObjectID), [ChangedFile]), FilesFailure>
     {
         guard let head = item.headSHA.flatMap(ObjectID.fullHex) else {
-            return .failure(FilesFailure(text: "The server did not report the commits of this \(kind.pullRequestAbbreviation)."))
+            return .failure(FilesFailure(text: String(localized: "The server did not report the commits of this \(kind.pullRequestAbbreviation).", table: "Core", comment: "Error; %@ is PR or MR")))
         }
         let target = item.pullRequest.targetBranch
         // Без базы от хостинга локальная remote-ветка цели может отстать (лишние файлы в
@@ -392,7 +400,7 @@ public final class PullRequestListModel {
         }
         // Имя цели приходит с сервера и попадает в refspec: `:` или `*` создали бы ссылки.
         guard BranchName.problem(with: target) == nil else {
-            return .failure(FilesFailure(text: "The target branch name \"\(target)\" is not a valid branch name."))
+            return .failure(FilesFailure(text: String(localized: "The target branch name \"\(target)\" is not a valid branch name.", table: "Core", comment: "Error; %@ is the branch name")))
         }
         do {
             try await repository.fetch(
@@ -400,16 +408,16 @@ public final class PullRequestListModel {
                     remote: remote.name, prune: false,
                     refspecs: [kind.pullRequestHeadRef(item.pullRequest.number), "refs/heads/\(target)"]))
         } catch {
-            let message = GitFailureMessage(operation: "Fetch", error: error)
-            return .failure(FilesFailure(text: "Cannot fetch the commits: \(message.title). \(message.explanation)"))
+            let message = GitFailureMessage(operation: String(localized: "Fetch", table: "Core", comment: "Operation name in a failure title: fetch"), error: error)
+            return .failure(FilesFailure(text: String(localized: "Cannot fetch the commits: \(message.title). \(message.explanation)", table: "Core", comment: "Error; failure title, then its explanation")))
         }
         guard let base = baseCommit(item, remote: remote) else {
-            return .failure(FilesFailure(text: "The target branch \(target) is not on \(remote.name)."))
+            return .failure(FilesFailure(text: String(localized: "The target branch \(target) is not on \(remote.name).", table: "Core", comment: "Error; branch, then remote")))
         }
         do {
             return .success(((base, head), try await changedFiles(base: base, head: head)))
         } catch {
-            return .failure(FilesFailure(text: "Cannot read the changes: \(error)"))
+            return .failure(FilesFailure(text: String(localized: "Cannot read the changes: \(String(describing: error))", table: "Core", comment: "Error; %@ is the technical reason")))
         }
     }
 

@@ -1,3 +1,5 @@
+import Foundation
+
 /// Pull request (GitHub) или merge request (GitLab) — общая модель Core.
 /// Используют создание PR/MR и список PR/MR.
 public struct PullRequest: Equatable, Hashable, Sendable, Identifiable {
@@ -58,8 +60,8 @@ extension HostingKind {
     /// «Pull Request» или «Merge Request».
     public var pullRequestName: String {
         switch self {
-        case .github: "Pull Request"
-        case .gitlab: "Merge Request"
+        case .github: String(localized: "Pull Request", table: "Core", comment: "Hosting term")
+        case .gitlab: String(localized: "Merge Request", table: "Core", comment: "Hosting term")
         }
     }
 
