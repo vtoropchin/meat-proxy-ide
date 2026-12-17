@@ -11,7 +11,7 @@ public struct BranchFolderChange: Equatable, Sendable {
 
 /// Выбранная строка попапа веток (как в списках JetBrains): одна подсветка, которую двигают
 /// и стрелки, и курсор мыши. При открытии выбрана текущая ветка; ↑/↓ идут по видимым строкам
-/// (папкам и веткам) всех секций, с концов списка — на другой конец.
+/// (папкам и веткам) всех секций без перехода по кругу, ←/→ — по `TreeArrowNavigation`.
 public struct BranchSelection: Equatable, Sendable {
     /// `BranchTreeRow.id` выбранной строки; `nil` — список пуст.
     public private(set) var selectedID: String?
@@ -26,7 +26,7 @@ public struct BranchSelection: Equatable, Sendable {
         selectedID = id
     }
 
-    /// Сдвинуть выбор на `offset` строк по кругу; без выбора — к первой (вниз) или последней (вверх).
+    /// Сдвинуть выбор на `offset` строк, не дальше краёв списка; без выбора — к первой (вниз) или последней (вверх).
     public mutating func move(by offset: Int, in rows: [BranchTreeRow]) {
         guard !rows.isEmpty else {
             selectedID = nil
@@ -36,22 +36,25 @@ public struct BranchSelection: Equatable, Sendable {
             selectedID = (offset < 0 ? rows.last : rows.first)?.id
             return
         }
-        let count = rows.count
-        selectedID = rows[((index + offset) % count + count) % count].id
+        selectedID = rows[min(max(index + offset, 0), rows.count - 1)].id
     }
 
-    /// →: свёрнутая папка просит развернуться; у остальных строк ничего.
-    public func arrowRight(in rows: [BranchTreeRow]) -> BranchFolderChange? {
-        guard let row = selected(in: rows), row.isFolder, !row.isExpanded else { return nil }
-        return BranchFolderChange(id: row.id, expanded: true)
-    }
-
-    /// ←: развёрнутая папка просит свернуться; с ветки и свёрнутой папки выбор переходит
-    /// к родительской папке, если она есть.
-    public mutating func arrowLeft(in rows: [BranchTreeRow]) -> BranchFolderChange? {
-        guard let row = selected(in: rows) else { return nil }
-        if row.isExpanded { return BranchFolderChange(id: row.id, expanded: false) }
-        if let parent = row.parentID { selectedID = parent }
+    /// ← / → по общему правилу деревьев (`TreeArrowNavigation`): переход выделения делает сам,
+    /// раскрытие и сворачивание папки возвращает вызывающему.
+    public mutating func arrow(_ direction: TreeArrowDirection, in rows: [BranchTreeRow]) -> BranchFolderChange? {
+        guard let index = rows.firstIndex(where: { $0.id == selectedID }) else { return nil }
+        let row = rows[index]
+        let next = index + 1 < rows.count ? rows[index + 1] : nil
+        switch TreeArrowNavigation.action(
+            for: direction, isDirectory: row.isFolder, isExpanded: row.isExpanded,
+            hasChildren: next?.parentID == row.id, hasParent: row.parentID != nil)
+        {
+        case .expand: return BranchFolderChange(id: row.id, expanded: true)
+        case .collapse: return BranchFolderChange(id: row.id, expanded: false)
+        case .selectFirstChild, .selectNext: selectedID = next?.id ?? selectedID
+        case .selectParent: selectedID = row.parentID
+        case .nothing: break
+        }
         return nil
     }
 

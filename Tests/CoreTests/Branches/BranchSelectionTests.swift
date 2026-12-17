@@ -43,16 +43,24 @@ private let origin = "folder:remote:origin"
         #expect(selected(BranchSelection(in: folders), folders) == "a")
     }
 
-    @Test func arrowsMoveOverFoldersAndBranchesAcrossSectionsAndWrap() {
+    @Test func arrowsMoveOverFoldersAndBranchesAcrossSections() {
         let visible = rows()
         var selection = BranchSelection(in: visible)
         selection.move(by: 1, in: visible)
         #expect(selected(selection, visible) == "feat")
         selection.move(by: 3, in: visible)
         #expect(selected(selection, visible) == "origin")
-        selection.move(by: 1, in: visible)
-        #expect(selected(selection, visible) == "main")
         selection.move(by: -1, in: visible)
+        #expect(selected(selection, visible) == "zeta")
+    }
+
+    @Test func arrowsStopAtEdges() {
+        let visible = rows()
+        var selection = BranchSelection(in: visible)
+        selection.move(by: -1, in: visible)
+        #expect(selected(selection, visible) == "main")
+        selection.select(id: origin)
+        selection.move(by: 1, in: visible)
         #expect(selected(selection, visible) == "origin")
     }
 
@@ -72,20 +80,54 @@ private let origin = "folder:remote:origin"
         #expect(selection.selectedID == nil)
     }
 
-    @Test func rightExpandsCollapsedFolderOnly() {
+    @Test func rightExpandsCollapsedFolderAndKeepsSelection() {
         let closed = rows()
         var selection = BranchSelection(in: closed)
-        #expect(selection.arrowRight(in: closed) == nil)  // ветка
         selection.select(id: feat)
-        #expect(selection.arrowRight(in: closed) == BranchFolderChange(id: feat, expanded: true))
-        #expect(selection.arrowRight(in: rows(expansion: [feat: true])) == nil)
+        #expect(selection.arrow(.right, in: closed) == BranchFolderChange(id: feat, expanded: true))
+        #expect(selection.selectedID == feat)
+    }
+
+    @Test func rightOnExpandedFolderSelectsFirstChild() {
+        let open = rows(expansion: [feat: true])
+        var selection = BranchSelection(in: open)
+        selection.select(id: feat)
+        #expect(selection.arrow(.right, in: open) == nil)
+        #expect(selection.selectedID == "refs/heads/feat/one")
+    }
+
+    @Test func rightOnExpandedFolderSelectsNestedFolderFirst() {
+        let nested = [ref("refs/heads/a/b/c"), ref("refs/heads/a/d")]
+        let open = BranchTreeSection.sections(
+            refs: nested, filter: "", expansion: ["folder:local:a": true]).flatMap(\.rows)
+        var selection = BranchSelection(in: open)
+        selection.select(id: "folder:local:a")
+        #expect(selection.arrow(.right, in: open) == nil)
+        #expect(selection.selectedID == "folder:local:a/b")
+    }
+
+    /// Как у файла в дереве проекта (`TreeArrowNavigation`): → на ветке — следующая видимая строка.
+    @Test func rightOnBranchGoesToNextVisibleRow() {
+        let open = rows(expansion: [feat: true])
+        var selection = BranchSelection(in: open)
+        selection.select(id: "refs/heads/feat/one")
+        #expect(selection.arrow(.right, in: open) == nil)
+        #expect(selection.selectedID == "refs/heads/feat/two")
+    }
+
+    @Test func rightOnLastBranchDoesNothing() {
+        let open = rows(expansion: [origin: true])
+        var selection = BranchSelection(in: open)
+        selection.select(id: "refs/remotes/origin/main")
+        #expect(selection.arrow(.right, in: open) == nil)
+        #expect(selection.selectedID == "refs/remotes/origin/main")
     }
 
     @Test func leftCollapsesExpandedFolder() {
         let open = rows(expansion: [feat: true])
         var selection = BranchSelection(in: open)
         selection.select(id: feat)
-        #expect(selection.arrowLeft(in: open) == BranchFolderChange(id: feat, expanded: false))
+        #expect(selection.arrow(.left, in: open) == BranchFolderChange(id: feat, expanded: false))
         #expect(selection.selectedID == feat)
     }
 
@@ -93,18 +135,35 @@ private let origin = "folder:remote:origin"
         let open = rows(expansion: [feat: true])
         var selection = BranchSelection(in: open)
         selection.select(id: "refs/heads/feat/two")
-        #expect(selection.arrowLeft(in: open) == nil)
+        #expect(selection.arrow(.left, in: open) == nil)
         #expect(selection.selectedID == feat)
     }
 
-    @Test func leftOnTopLevelRowDoesNothing() {
+    @Test func leftOnCollapsedNestedFolderGoesToParentFolder() {
+        let nested = [ref("refs/heads/a/b/c")]
+        let open = BranchTreeSection.sections(
+            refs: nested, filter: "", expansion: ["folder:local:a": true]).flatMap(\.rows)
+        var selection = BranchSelection(in: open)
+        selection.select(id: "folder:local:a/b")
+        #expect(selection.arrow(.left, in: open) == nil)
+        #expect(selection.selectedID == "folder:local:a")
+    }
+
+    @Test(arguments: ["refs/heads/main", origin, feat, "refs/heads/alpha"])
+    func leftOnTopLevelRowDoesNothing(id: String) {
         let visible = rows()
         var selection = BranchSelection(in: visible)
-        #expect(selection.arrowLeft(in: visible) == nil)
-        #expect(selected(selection, visible) == "main")
-        selection.select(id: origin)
-        #expect(selection.arrowLeft(in: visible) == nil)
-        #expect(selection.selectedID == origin)
+        selection.select(id: id)
+        #expect(selection.arrow(.left, in: visible) == nil)
+        #expect(selection.selectedID == id)
+    }
+
+    @Test func arrowWithoutVisibleSelectionDoesNothing() {
+        let visible = rows()
+        var selection = BranchSelection(in: visible)
+        selection.select(id: "refs/heads/feat/one")  // папка свёрнута: строки нет
+        #expect(selection.arrow(.right, in: visible) == nil)
+        #expect(selection.selectedID == "refs/heads/feat/one")
     }
 
     @Test func reconcileKeepsVisibleSelectionOtherwisePrefersCurrent() {

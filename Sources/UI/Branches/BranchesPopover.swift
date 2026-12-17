@@ -50,7 +50,7 @@ enum BranchesPopoverAction {
 /// Попап веток (как Git Branches в JetBrains): поиск, Update/Push/Fetch/New Branch,
 /// локальные и remote-ветки деревом папок по `/` в имени; у каждой ветки — меню действий.
 /// Одна выбранная строка (`BranchSelection`): при открытии — текущая ветка, её двигают курсор
-/// мыши и ↑/↓ в поле поиска, →/← разворачивают и сворачивают папки (пока поиск пуст); Enter или
+/// мыши и ↑/↓ в поле поиска, →/← ходят по дереву как в дереве файлов (пока поиск пуст); Enter или
 /// щелчок открывают меню действий ветки, у папки — переключают раскрытие.
 struct BranchesPopover: View {
     @Bindable var model: BranchesModel
@@ -94,10 +94,7 @@ struct BranchesPopover: View {
                 .textFieldStyle(.roundedBorder)
                 .noFocusRing()
                 .focused($searchFocused)
-                .onKeyPress(.upArrow) { move(by: -1) }
-                .onKeyPress(.downArrow) { move(by: 1) }
-                .onKeyPress(.leftArrow) { horizontal { $0.arrowLeft(in: $1) } }
-                .onKeyPress(.rightArrow) { horizontal { $0.arrowRight(in: $1) } }
+                .onKeyPress(keys: [.upArrow, .downArrow, .leftArrow, .rightArrow]) { arrow($0) }
                 .onSubmit {
                     if let row = selection?.selected(in: rows) { activate(row) }
                 }
@@ -147,23 +144,16 @@ struct BranchesPopover: View {
 
     private var rows: [BranchTreeRow] { model.sections.flatMap(\.rows) }
 
-    private func move(by offset: Int) -> KeyPress.Result {
-        let rows = rows
-        var next = selection ?? BranchSelection(in: rows)
-        next.move(by: offset, in: rows)
-        selection = next
-        return .handled
-    }
-
-    /// →/← по дереву. При непустом поиске стрелки остаются у поля ввода (и папки развёрнуты).
-    private func horizontal(
-        _ step: (inout BranchSelection, [BranchTreeRow]) -> BranchFolderChange?
-    ) -> KeyPress.Result {
-        guard !model.isFiltering, var next = selection else { return .ignored }
-        let change = step(&next, rows)
-        selection = next
-        if let change { model.setFolder(change.id, expanded: change.expanded) }
-        return .handled
+    private func arrow(_ press: KeyPress) -> KeyPress.Result {
+        switch BranchSearchArrow.handle(
+            press.key, modifiers: press.modifiers, searchIsEmpty: model.filter.isEmpty, rows: rows,
+            selection: &selection)
+        {
+        case .ignored: return .ignored
+        case .handled(let change):
+            if let change { model.setFolder(change.id, expanded: change.expanded) }
+            return .handled
+        }
     }
 
     /// Enter или щелчок: ветка открывает меню действий, папка переключает раскрытие.
@@ -248,6 +238,34 @@ struct BranchesPopover: View {
         .buttonStyle(.icon(.fitting(horizontal: 6, vertical: 3)))
         .help(help)
         .accessibilityLabel(title)
+    }
+}
+
+/// Стрелки в поле поиска попапа веток. Отдельно от вью: проверяется без показа попапа.
+enum BranchSearchArrow: Equatable {
+    /// Клавиша остаётся полю ввода.
+    case ignored
+    /// Клавиша обработана; смену раскрытия папки выполняет вызывающий.
+    case handled(BranchFolderChange?)
+
+    /// ↑/↓ — по видимым строкам, ←/→ — по дереву и только при пустом поле (иначе двигают каретку);
+    /// с ⌥/⇧/⌘/⌃ — поведение поля.
+    static func handle(
+        _ key: SwiftUI.KeyEquivalent, modifiers: EventModifiers, searchIsEmpty: Bool, rows: [BranchTreeRow],
+        selection: inout BranchSelection?
+    ) -> BranchSearchArrow {
+        guard modifiers.subtracting([.numericPad, .capsLock]).isEmpty else { return .ignored }
+        var next = selection ?? BranchSelection(in: rows)
+        var change: BranchFolderChange?
+        switch key {
+        case .upArrow: next.move(by: -1, in: rows)
+        case .downArrow: next.move(by: 1, in: rows)
+        case .leftArrow where searchIsEmpty: change = next.arrow(.left, in: rows)
+        case .rightArrow where searchIsEmpty: change = next.arrow(.right, in: rows)
+        default: return .ignored
+        }
+        selection = next
+        return .handled(change)
     }
 }
 
