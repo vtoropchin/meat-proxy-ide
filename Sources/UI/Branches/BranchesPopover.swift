@@ -159,7 +159,7 @@ struct BranchesPopover: View {
     private func horizontal(
         _ step: (inout BranchSelection, [BranchTreeRow]) -> BranchFolderChange?
     ) -> KeyPress.Result {
-        guard model.filter.isEmpty, var next = selection else { return .ignored }
+        guard !model.isFiltering, var next = selection else { return .ignored }
         let change = step(&next, rows)
         selection = next
         if let change { model.setFolder(change.id, expanded: change.expanded) }

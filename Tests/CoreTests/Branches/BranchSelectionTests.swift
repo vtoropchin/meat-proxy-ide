@@ -120,6 +120,17 @@ private let origin = "folder:remote:origin"
         #expect(selection.selectedID == "refs/remotes/origin/main")
     }
 
+    /// Папки показаны раньше веток, но запасной выбор идёт по полному имени: Enter после `dev` — ветка `dev`.
+    @Test func fallbackPrefersFullNameOrderOverDisplayOrder() {
+        let refs = [
+            ref("refs/heads/feat/dev-tools"), ref("refs/heads/dev"), ref("refs/heads/main", head: true),
+            ref("refs/remotes/origin/a-dev"),
+        ]
+        let found = BranchTreeSection.sections(refs: refs, filter: "dev", expansion: [:]).flatMap(\.rows)
+        #expect(found.first { $0.entry != nil }?.title == "dev-tools")
+        #expect(BranchSelection(in: found).selectedID == "refs/heads/dev")
+    }
+
     @Test func reconcileMovesFromFolderToBranchWhileFiltering() {
         var selection = BranchSelection(in: rows())
         selection.select(id: feat)

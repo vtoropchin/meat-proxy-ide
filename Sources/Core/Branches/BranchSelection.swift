@@ -16,7 +16,7 @@ public struct BranchSelection: Equatable, Sendable {
     /// `BranchTreeRow.id` выбранной строки; `nil` — список пуст.
     public private(set) var selectedID: String?
 
-    /// Выбор при открытии: текущая ветка, иначе первая ветка, иначе первая строка.
+    /// Выбор при открытии: текущая ветка, иначе первая по имени видимая ветка, иначе первая строка.
     public init(in rows: [BranchTreeRow]) {
         selectedID = Self.preferred(in: rows)
     }
@@ -69,7 +69,12 @@ public struct BranchSelection: Equatable, Sendable {
     }
 
     private static func preferred(in rows: [BranchTreeRow]) -> String? {
-        let branches = rows.filter { $0.entry != nil }
-        return (branches.first { $0.entry?.isCurrent == true } ?? branches.first ?? rows.first)?.id
+        // Не первая по показу (папки идут раньше веток), а первая по имени: текущая, локальные, remote.
+        func precedes(_ lhs: BranchEntry, _ rhs: BranchEntry) -> Bool {
+            if lhs.isCurrent != rhs.isCurrent { return lhs.isCurrent }
+            if lhs.isRemote != rhs.isRemote { return !lhs.isRemote }
+            return lhs.name.branchOrderLess(rhs.name)
+        }
+        return rows.compactMap(\.entry).min(by: precedes)?.id ?? rows.first?.id
     }
 }
