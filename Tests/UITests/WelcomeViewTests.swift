@@ -8,9 +8,10 @@ import Testing
 @MainActor
 @Suite(.serialized) struct WelcomeViewTests {
     @Test func appIconIsDrawnInTopLeftCorner() throws {
-        let icon = NSImage(size: NSSize(width: 64, height: 64), flipped: false) { rect in
+        // Как у `Support/AppIcon.svg`: тело 824 из 1024 с прозрачным полем 100 со всех сторон.
+        let icon = NSImage(size: NSSize(width: 1024, height: 1024), flipped: false) { _ in
             NSColor(srgbRed: 1, green: 0, blue: 1, alpha: 1).setFill()
-            rect.fill()
+            NSRect(x: 100, y: 100, width: 824, height: 824).fill()
             return true
         }
         let size = NSSize(width: 640, height: 400)
@@ -34,8 +35,9 @@ import Testing
         }
 
         try #require(!bounds.isNull)
-        #expect(abs(bounds.width - 48) < 3)
-        #expect(abs(bounds.height - 48) < 3)
+        // Видимая плитка: 56 pt × 824/1024 ≈ 45 pt, прозрачное поле обрезано — левый край на краю колонки.
+        #expect(abs(bounds.width - 45) < 3)
+        #expect(abs(bounds.height - 45) < 3)
         #expect(abs(bounds.minX - 20) < 3)
         // Правее иконки остаётся место для имени и версии внутри боковой колонки.
         #expect(bounds.maxX < 100)
