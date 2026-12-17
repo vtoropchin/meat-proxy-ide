@@ -1,3 +1,5 @@
+import Foundation
+
 /// Что войдёт в коммит панели: выбранные файлы целиком и выбранные строки файлов.
 ///
 /// Коммит набора не трогает индекс пользователя: адаптер собирает дерево коммита во
@@ -50,6 +52,6 @@ extension CommitWriting {
     /// Клиент без поддержки коммита набора (фейки в тестах других функций) сообщает ошибку.
     /// Адаптер git реализует метод сам.
     public func commit(_ changes: CommitChangeSet, message: String, options: CommitOptions) async throws -> ObjectID {
-        throw GitError(kind: .commandFailed, arguments: ["commit"], message: "commit of a change set is not supported")
+        throw GitError(kind: .commandFailed, arguments: ["commit"], message: String(localized: "commit of a change set is not supported", table: "Core", comment: "Error: the git adapter lacks this operation"))
     }
 }

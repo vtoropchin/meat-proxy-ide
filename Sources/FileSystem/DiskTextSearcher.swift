@@ -36,7 +36,7 @@ public struct DiskTextSearcher: TextSearching {
                     } catch is CancellationError {
                         return continuation.finish()
                     } catch {
-                        throw TextSearchError(message: "Не удалось прочитать папку: \(error.localizedDescription)")
+                        throw TextSearchError(message: String(localized: "Could not read the folder: \(error.localizedDescription)", table: "Core", comment: "Find in Files error; %@ is the system reason"))
                     }
                     for path in paths where mask.includes(path.rawValue) {
                         try Task.checkCancellation()
@@ -60,7 +60,7 @@ public struct DiskTextSearcher: TextSearching {
         do {
             return try NSRegularExpression(pattern: pattern, options: query.isCaseSensitive ? [] : [.caseInsensitive])
         } catch {
-            throw TextSearchError(message: "Неверное регулярное выражение: \(query.pattern)")
+            throw TextSearchError(message: String(localized: "Invalid regular expression: \(query.pattern)", table: "Core", comment: "Find in Files error; %@ is the pattern"))
         }
     }
 
@@ -110,7 +110,7 @@ struct CompiledFileMask {
             let body = Self.translate(String(pattern.glob.drop { $0 == "/" }.reversed().drop { $0 == "/" }.reversed()))
             let anchored = pattern.isPathPattern ? "^" + body + "(?:/.*)?$" : "(?:^|/)" + body + "(?:/.*)?$"
             guard let regex = try? NSRegularExpression(pattern: anchored) else {
-                throw TextSearchError(message: "Неверная маска файлов: \(pattern.glob)")
+                throw TextSearchError(message: String(localized: "Invalid file mask: \(pattern.glob)", table: "Core", comment: "Find in Files error; %@ is the glob"))
             }
             if pattern.isExcluded { excluded.append(regex) } else { included.append(regex) }
         }

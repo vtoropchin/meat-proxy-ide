@@ -1,3 +1,4 @@
+import Foundation
 import AppKit
 import Core
 import UniformTypeIdentifiers
@@ -42,7 +43,7 @@ final class WorkspaceWebBrowsers: WebBrowserOpening {
             application = workspace.urlForApplication(toOpen: Self.probe)
         }
         guard let application else {
-            throw WebBrowserError(message: "Браузер не найден")
+            throw WebBrowserError(message: String(localized: "Browser not found", table: "Core", comment: "Open in Browser error"))
         }
         do {
             _ = try await workspace.open(

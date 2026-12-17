@@ -1,3 +1,5 @@
+import Foundation
+
 /// Куда отправлять коммит после Commit and Push.
 ///
 /// - у ветки есть upstream — обычный push (настройки git пользователя);
@@ -12,9 +14,9 @@ public enum PushPlan {
 
         public var description: String {
             switch self {
-            case .detachedHead: "Cannot push: HEAD is detached"
-            case .noRemote: "Cannot push: the repository has no remotes"
-            case .ambiguousRemote(let names): "Cannot push: no upstream, choose a remote (\(names.joined(separator: ", ")))"
+            case .detachedHead: String(localized: "Cannot push: HEAD is detached", table: "Core", comment: "Push error")
+            case .noRemote: String(localized: "Cannot push: the repository has no remotes", table: "Core", comment: "Push error")
+            case .ambiguousRemote(let names): String(localized: "Cannot push: no upstream, choose a remote (\(names.joined(separator: ", ")))", table: "Core", comment: "Push error; %@ is a list of remote names")
             }
         }
     }

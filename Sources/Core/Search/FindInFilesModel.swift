@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 
 /// Модель панели Find in Files (⌘⇧F): запрос, потоковые результаты по файлам, отмена.
@@ -84,7 +85,7 @@ public final class FindInFilesModel {
         resultQuery = query
         // Поиск построчный: перевод строки в запросе не найдётся никогда.
         guard !query.pattern.contains(where: \.isNewline) else {
-            state = .failed("Multi-line search is not supported")
+            state = .failed(String(localized: "Multi-line search is not supported", table: "Core", comment: "Find in Files error"))
             return
         }
         state = .searching

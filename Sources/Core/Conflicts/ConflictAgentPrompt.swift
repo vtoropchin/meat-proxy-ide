@@ -1,3 +1,5 @@
+import Foundation
+
 /// Конфликтный файл в панели конфликтов.
 public struct ConflictFile: Equatable, Sendable, Identifiable {
     public var path: RepoPath
@@ -23,7 +25,7 @@ public enum ConflictAgentPrompt {
         var lines: [String] = []
         lines.append("Resolve the Git \(operationName(details.operation)) conflicts in the repository at \(repositoryPath).")
         lines.append("")
-        lines.append(ConflictsSummary.headline(details: details, currentBranch: currentBranch) + ".")
+        lines.append(ConflictsSummary.englishHeadline(details: details, currentBranch: currentBranch) + ".")
         if details.operation == .rebase, let applying = details.applying {
             lines.append("Stopped while applying \(describe(applying)).")
         }
@@ -35,7 +37,7 @@ public enum ConflictAgentPrompt {
         lines.append("")
         lines.append("Conflicted files:")
         for file in files {
-            lines.append("- \(file.path.rawValue) (\(file.description.lowercased()))")
+            lines.append("- \(file.path.rawValue) (\(ConflictRules.englishDescription(of: file.kind, during: details.operation).lowercased()))")
         }
         lines.append("")
         lines.append(
@@ -71,6 +73,55 @@ public enum ConflictAgentPrompt {
 public enum ConflictsSummary {
     /// «Rebasing feature onto 1a2b3c4d "main change"», «Merging 1a2b3c4d "…" into main».
     public static func headline(details: InProgressOperationDetails, currentBranch: String?) -> String {
+        let target = details.target.map(ConflictAgentPrompt.describe)
+        let applying = details.applying.map(ConflictAgentPrompt.describe)
+        switch details.operation {
+        case .none:
+            return String(localized: "No merge or rebase in progress", table: "Core", comment: "Conflicts panel headline")
+        case .merge:
+            switch (target, currentBranch) {
+            case let (target?, branch?):
+                return String(localized: "Merging \(target) into \(branch)", table: "Core", comment: "Conflicts panel headline; merged commit, then the current branch")
+            case let (target?, nil):
+                return String(localized: "Merging \(target)", table: "Core", comment: "Conflicts panel headline; %@ is the merged commit")
+            case let (nil, branch?):
+                return String(localized: "Merging changes into \(branch)", table: "Core", comment: "Conflicts panel headline; %@ is the current branch")
+            case (nil, nil):
+                return String(localized: "Merging changes", table: "Core", comment: "Conflicts panel headline")
+            }
+        case .rebase:
+            let branch = details.rebasingBranch ?? "detached HEAD"
+            guard let target else {
+                return String(localized: "Rebasing \(branch)", table: "Core", comment: "Conflicts panel headline; %@ is the rebased branch")
+            }
+            return String(localized: "Rebasing \(branch) onto \(target)", table: "Core", comment: "Conflicts panel headline; rebased branch, then the new base")
+        case .cherryPick:
+            switch (applying, currentBranch) {
+            case let (commit?, branch?):
+                return String(localized: "Cherry-picking \(commit) onto \(branch)", table: "Core", comment: "Conflicts panel headline; commit, then the current branch")
+            case let (commit?, nil):
+                return String(localized: "Cherry-picking \(commit)", table: "Core", comment: "Conflicts panel headline; %@ is the commit")
+            case let (nil, branch?):
+                return String(localized: "Cherry-picking a commit onto \(branch)", table: "Core", comment: "Conflicts panel headline; %@ is the current branch")
+            case (nil, nil):
+                return String(localized: "Cherry-picking a commit", table: "Core", comment: "Conflicts panel headline")
+            }
+        case .revert:
+            switch (applying, currentBranch) {
+            case let (commit?, branch?):
+                return String(localized: "Reverting \(commit) on \(branch)", table: "Core", comment: "Conflicts panel headline; commit, then the current branch")
+            case let (commit?, nil):
+                return String(localized: "Reverting \(commit)", table: "Core", comment: "Conflicts panel headline; %@ is the commit")
+            case let (nil, branch?):
+                return String(localized: "Reverting a commit on \(branch)", table: "Core", comment: "Conflicts panel headline; %@ is the current branch")
+            case (nil, nil):
+                return String(localized: "Reverting a commit", table: "Core", comment: "Conflicts panel headline")
+            }
+        }
+    }
+
+    /// Тот же заголовок по-английски, независимо от языка интерфейса: для промпта агенту.
+    static func englishHeadline(details: InProgressOperationDetails, currentBranch: String?) -> String {
         let target = details.target.map(ConflictAgentPrompt.describe)
         switch details.operation {
         case .none:

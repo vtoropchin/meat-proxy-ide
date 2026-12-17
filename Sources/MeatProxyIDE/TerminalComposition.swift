@@ -19,7 +19,7 @@ enum TerminalComposition {
     /// на `WindowManager.toggleTerminal` (показать, отдать фокус или скрыть).
     static var toggleCommand: Command {
         Command(
-            id: .terminalToolWindow, title: "Terminal", menu: MenuPlacement(.view, group: 0, order: 500),
+            id: .terminalToolWindow, title: String(localized: "Terminal", table: "Core", comment: "View menu item: terminal tool window"), menu: MenuPlacement(.view, group: 0, order: 500),
             isEnabled: { $0.projectWindow?.context.layout.zone(of: .terminal) != nil },
             perform: { $0.windows?.toggleTerminal(nil) })
     }

@@ -1,3 +1,5 @@
+import Foundation
+
 /// Проекты попапа кнопки проекта в заголовке окна: секции открытых и недавних.
 /// Чистая модель; действия, поиск и выбор — `ProjectSwitcher`, рисование — в UI.
 public enum ProjectMenu {
@@ -20,8 +22,8 @@ public enum ProjectMenu {
 
         public var title: String {
             switch kind {
-            case .open: "Open Projects"
-            case .recent: "Recent Projects"
+            case .open: String(localized: "Open Projects", table: "Core", comment: "Project menu section title")
+            case .recent: String(localized: "Recent Projects", table: "Core", comment: "Project menu section title")
             }
         }
     }

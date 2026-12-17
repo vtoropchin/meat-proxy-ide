@@ -1,3 +1,5 @@
+import Foundation
+
 /// Файловые операции дерева проекта: Rename, Move, Copy, Paste, Delete.
 ///
 /// Вариант использования: спрашивает пользователя через `FileOperationPrompting`, проверяет
@@ -28,7 +30,7 @@ public final class ProjectFileOperations {
         await exclusively {
             guard await checkMutable(path) else { return [] }
             let directory = FileOperationRules.parent(of: path)
-            var prompt = NamePrompt(title: "Rename “\(path.fileName)”", initial: path.fileName)
+            var prompt = NamePrompt(title: String(localized: "Rename “\(path.fileName)”", table: "Core", comment: "Rename dialog title; %@ is the file name"), initial: path.fileName)
             while let name = await prompts.askName(prompt) {
                 if name == path.fileName { return [] }
                 let destination = FileOperationRules.child(of: directory, named: name)
@@ -52,7 +54,7 @@ public final class ProjectFileOperations {
             let paths = FileOperationRules.normalized(paths)
             guard let first = paths.first, await checkMutable(paths) else { return [] }
             var prompt = DirectoryPrompt(
-                title: "Move \(Self.subject(paths)) to directory", initial: FileOperationRules.parent(of: first).rawValue)
+                title: Self.moveTitle(paths), initial: FileOperationRules.parent(of: first).rawValue)
             while let typed = await prompts.askDirectory(prompt) {
                 prompt.initial = typed
                 switch await movePlan(paths, toTyped: typed) {
@@ -72,7 +74,7 @@ public final class ProjectFileOperations {
             guard let first = paths.first, await checkMutable(paths) else { return [] }
             let parent = FileOperationRules.parent(of: first)
             if paths.count == 1 { return await copySingle(first) }
-            var prompt = DirectoryPrompt(title: "Copy \(Self.subject(paths)) to directory", initial: parent.rawValue)
+            var prompt = DirectoryPrompt(title: Self.copyTitle(paths), initial: parent.rawValue)
             while let typed = await prompts.askDirectory(prompt) {
                 prompt.initial = typed
                 switch await targetDirectory(typed: typed) {
@@ -138,7 +140,7 @@ public final class ProjectFileOperations {
         }
         let isDirectory = kind == .directory
         var prompt = CopyPrompt(
-            title: "Copy “\(path.fileName)”",
+            title: String(localized: "Copy “\(path.fileName)”", table: "Core", comment: "Copy dialog title; %@ is the file name"),
             name: await freeName(for: path.fileName, isDirectory: isDirectory, in: parent), directory: parent.rawValue)
         while let request = await prompts.askCopy(prompt) {
             prompt.name = request.name
@@ -187,7 +189,7 @@ public final class ProjectFileOperations {
             let relative = root.relativePath(ofFile: source)
             if cut {
                 guard let relative, await isMutable(relative) else {
-                    failures.append("Only items inside the project can be moved: \(source)")
+                    failures.append(String(localized: "Only items inside the project can be moved: \(source)", table: "Core", comment: "Paste error; %@ is the source path"))
                     continue
                 }
                 if FileOperationRules.parent(of: relative) == directory { continue }
@@ -200,7 +202,7 @@ public final class ProjectFileOperations {
             var destination = FileOperationRules.child(of: directory, named: name)
             if await files.kind(atPath: absolute(destination)) != nil {
                 var prompt = NamePrompt(
-                    title: "“\(name)” already exists",
+                    title: String(localized: "“\(name)” already exists", table: "Core", comment: "Name conflict dialog title; %@ is the file name"),
                     initial: await freeName(for: name, isDirectory: kind == .directory, in: directory))
                 while true {
                     guard let answer = await prompts.askName(prompt) else { break sources }
@@ -309,7 +311,7 @@ public final class ProjectFileOperations {
     /// Почему в каталог `directory` нельзя писать; `nil` — можно.
     private func directoryError(_ directory: RepoPath) async -> String? {
         guard let canonical = await files.canonicalPath(ofDirectory: absolute(directory)) else {
-            return "Directory “\(directory)” does not exist"
+            return String(localized: "Directory “\(directory.rawValue)” does not exist", table: "Core", comment: "Target directory error; %@ is the path")
         }
         guard let canonicalRoot = await files.canonicalPath(ofDirectory: root.path),
             canonical == canonicalRoot || FileOperationRules.isInside(canonical, canonicalRoot)
@@ -325,7 +327,7 @@ public final class ProjectFileOperations {
             let canonicalTarget = await files.canonicalPath(ofDirectory: absolute(directory)),
             canonicalTarget == canonicalSource || FileOperationRules.isInside(canonicalTarget, canonicalSource)
         else { return nil }
-        return "A directory cannot be placed into itself"
+        return String(localized: "A directory cannot be placed into itself", table: "Core", comment: "Move/copy error")
     }
 
     /// Элемент можно переименовать, переместить или удалить: не корень и лежит в проекте, если
@@ -343,7 +345,7 @@ public final class ProjectFileOperations {
 
     private func checkMutable(_ paths: [RepoPath]) async -> Bool {
         for path in paths where !(await isMutable(path)) {
-            await prompts.showError(path.rawValue.isEmpty ? "The project root cannot be changed" : Self.outsideMessage)
+            await prompts.showError(path.rawValue.isEmpty ? String(localized: "The project root cannot be changed", table: "Core", comment: "File operation error") : Self.outsideMessage)
             return false
         }
         return true
@@ -382,17 +384,25 @@ public final class ProjectFileOperations {
         return await body()
     }
 
-    private static let outsideMessage = "The path is outside the project"
+    private static let outsideMessage = String(localized: "The path is outside the project", table: "Core", comment: "File operation error")
 
     private static func existsMessage(_ name: String) -> String {
-        "“\(name)” already exists in the target directory"
+        String(localized: "“\(name)” already exists in the target directory", table: "Core", comment: "File operation error; %@ is the name")
     }
 
     private static func missingMessage(_ path: String) -> String {
-        "“\(path)” no longer exists"
+        String(localized: "“\(path)” no longer exists", table: "Core", comment: "File operation error; %@ is the path")
     }
 
-    private static func subject(_ paths: [RepoPath]) -> String {
-        paths.count == 1 ? "“\(paths[0].fileName)”" : "\(paths.count) items"
+    private static func moveTitle(_ paths: [RepoPath]) -> String {
+        paths.count == 1
+            ? String(localized: "Move “\(paths[0].fileName)” to directory", table: "Core", comment: "Move dialog title, one item; %@ is the file name")
+            : String(localized: "Move \(paths.count) items to directory", table: "Core", comment: "Move dialog title, several items; plural")
+    }
+
+    private static func copyTitle(_ paths: [RepoPath]) -> String {
+        paths.count == 1
+            ? String(localized: "Copy “\(paths[0].fileName)” to directory", table: "Core", comment: "Copy dialog title, one item; %@ is the file name")
+            : String(localized: "Copy \(paths.count) items to directory", table: "Core", comment: "Copy dialog title, several items; plural")
     }
 }
