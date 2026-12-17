@@ -184,7 +184,10 @@ struct ProjectTitleButton: View {
         guard let view = anchor.view else { return }
         let menu = ProjectMenuBuilder.menu(current: project, actions: actions(), homeDirectory: NSHomeDirectory())
         let below = view.isFlipped ? view.bounds.maxY + 4 : view.bounds.minY - 4
-        menu.popUp(positioning: nil, at: NSPoint(x: view.bounds.minX, y: below), in: view)
+        // После возврата из действия кнопки: `popUp` — вложенный цикл событий, кнопка осталась бы нажатой.
+        DispatchQueue.main.async {
+            menu.popUp(positioning: nil, at: NSPoint(x: view.bounds.minX, y: below), in: view)
+        }
     }
 }
 
