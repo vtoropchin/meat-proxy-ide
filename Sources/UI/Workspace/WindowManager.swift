@@ -30,7 +30,7 @@ public final class WindowManager: NSObject, WorkspacePresenter {
         self.projectEnvironment = projectEnvironment
         super.init()
         welcomeModel.onOpen = { [weak self] in self?.chooseAndOpen() }
-        welcomeModel.onOpenRecent = { [weak self] project in self?.run { await $0.open(path: project.path) } }
+        welcomeModel.onOpenRecent = { [weak self] project in self?.openRecent(project) }
         welcomeModel.onRemoveRecent = { [weak self] project in self?.workspace?.removeFromRecent(project) }
         welcomeModel.onClone = { [weak self] request in self?.clone(request) }
         welcomeModel.onDrop = { [weak self] urls in self?.openFolders(urls) ?? false }
@@ -69,9 +69,28 @@ public final class WindowManager: NSObject, WorkspacePresenter {
                 self?.projectWindows[project] = nil
             }
         }
+        controller.projectMenuActions = projectMenuActions()
         projectWindows[project] = controller
         controller.showWindow(nil)
         onProjectWindowShown?(controller)
+    }
+
+    /// Меню проекта в заголовке окна: те же пути, что у меню File и Welcome.
+    func projectMenuActions() -> ProjectMenuActions {
+        ProjectMenuActions(
+            projects: { [weak self] in
+                guard let workspace = self?.workspace else { return ([], []) }
+                return (workspace.openProjects, workspace.recent.items)
+            },
+            chooseAndOpen: { [weak self] in self?.chooseAndOpen() },
+            clone: { [weak self] in self?.cloneRepository(nil) },
+            focus: { [weak self] project in self?.focusProjectWindow(for: project) },
+            openRecent: { [weak self] project in self?.openRecent(project) })
+    }
+
+    /// Открыть проект из списка недавних (Welcome и меню проекта в заголовке окна).
+    private func openRecent(_ project: ProjectLocation) {
+        run { await $0.open(path: project.path) }
     }
 
     /// Git ▸ Initialize Git Repository для окна папки без git.

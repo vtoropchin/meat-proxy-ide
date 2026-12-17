@@ -372,6 +372,20 @@ make clean      # удалить .build и build
 - Тесты fetch/pull/push — только с локальным bare-remote во временной папке
   (`Tests/GitTests/BranchesIntegrationTests.swift`).
 
+## Заголовок окна проекта: кнопки проекта и ветки
+
+Модель — `Core/Workspace` (`ProjectMenu`: секции меню, `ProjectAvatar`: инициалы и номер цвета по FNV-1a пути),
+вью — `UI/MainWindow/TitlebarButtons.swift` (`TitlebarButtonsController`, leading-аксессуар заголовка окна),
+палитра аватаров — `UI/Theme/ProjectAvatarPalette.swift`.
+
+- Стандартный текст заголовка скрыт (`titleVisibility = .hidden`), `window.title` остаётся для меню Window и
+  Mission Control. `representedURL` не задавать: меню пути заменяет меню проекта (левый и правый щелчок).
+- Открытые и недавние проекты и действия меню окну передаёт `WindowManager` (`ProjectMenuActions`).
+- Кнопка ветки (только окно с git) и кнопка ветки статус-бара — общие метка `BranchButtonLabel` (иконка
+  Octicon `gitCommit`) и попап `branchesPopover`. Алерты ошибок веток вешает только кнопка статус-бара:
+  на второй кнопке они дали бы два диалога на одну ошибку.
+- Ширину аксессуара при смене имени ветки подгоняет контроллер: AppKit за содержимым не следит.
+
 ## PR/MR: создание (модель Core, лист UI)
 
 Модель и порты — `Sources/Core/PullRequests`, клиенты API — `Sources/Hosting/PullRequests`,

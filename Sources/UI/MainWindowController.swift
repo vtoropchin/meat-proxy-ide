@@ -52,6 +52,8 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     public let context: ProjectContext
     /// Окно закрыто пользователем или приложением; ставит `WindowManager`.
     var onClose: () -> Void = {}
+    /// Действия меню проекта в заголовке; ставит `WindowManager`.
+    var projectMenuActions = ProjectMenuActions()
     /// Указания монитора открытых файлов редактору (перечитать, удалён); до закрытия окна.
     private var editorDiskSync: Task<Void, Never>?
 
@@ -87,9 +89,10 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         window.isReleasedWhenClosed = false
         // Восстановление окон ведёт Workspace, не системная state restoration.
         window.isRestorable = false
+        // Заголовок виден в меню Window и Mission Control; в окне его место занимают кнопки
+        // проекта и ветки. `representedURL` не задаётся: меню пути заменяет меню проекта.
         window.title = project.name
-        window.subtitle = project.path
-        window.representedURL = URL(fileURLWithPath: project.path, isDirectory: true)
+        window.titleVisibility = .hidden
         window.tabbingMode = .disallowed
         window.backgroundColor = .theme(.windowBackground)
         window.contentViewController = MainLayoutViewController(context: context, registry: registry)
@@ -98,6 +101,8 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         // Размер и место окна запоминаются для каждого проекта отдельно.
         window.setFrameAutosaveName("project:\(project.path)")
         super.init(window: window)
+        window.addTitlebarAccessoryViewController(
+            TitlebarButtonsController(context: context) { [weak self] in self?.projectMenuActions ?? ProjectMenuActions() })
         window.delegate = self
         context.bringWindowToFront = { [weak window] in
             NSApp.activate()
