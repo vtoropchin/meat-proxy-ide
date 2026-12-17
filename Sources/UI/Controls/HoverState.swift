@@ -2,7 +2,8 @@ import CoreGraphics
 
 /// Состояние кликабельного элемента для подсветки фона: единое правило hover, нажатия,
 /// недоступности и выделения. Чистая логика без вью и окна: общая для `IconButtonStyle`
-/// (кнопки), `HoverRow` / `hoverListRow` (строки) и `HoverIconButton` (AppKit), проверяется тестами.
+/// (кнопки), `SidebarRowButtonStyle` (кнопки-строки сайдбара), `HoverRow` / `hoverListRow` (строки)
+/// и `HoverIconButton` (AppKit), проверяется тестами.
 enum HoverState: Equatable, CaseIterable {
     case idle
     case hover

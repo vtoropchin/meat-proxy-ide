@@ -1,8 +1,9 @@
 import SwiftUI
 
-// Подсветка кликабельных строк под курсором. Единственное место SwiftUI-`onHover` для строк:
-// правило цвета — `HoverState.rowToken`, выделение важнее курсора, анимации нет.
-// Кнопки — `IconButtonStyle`. Правило — `docs/panels.md`.
+// Подсветка кликабельных строк под курсором: правило цвета — `HoverState.rowToken`,
+// выделение важнее курсора, анимации нет. SwiftUI-`onHover` живёт только в `UI/Controls`:
+// здесь (строки), в `IconButtonStyle` (кнопки) и `SidebarRowButtonStyle` (кнопки-строки сайдбара).
+// Правило — `docs/panels.md`.
 
 extension EnvironmentValues {
     /// Шов для тестов: считать курсор находящимся над элементом (офскрин мыши нет).
