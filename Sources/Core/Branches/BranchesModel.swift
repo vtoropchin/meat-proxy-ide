@@ -14,6 +14,9 @@ public final class BranchesModel {
 
     /// Строка поиска попапа.
     public var filter = ""
+    /// Раскрытие папок веток, выбранное пользователем (`BranchTreeRow.id` → развёрнута).
+    /// Живёт с моделью окна, между запусками не хранится.
+    public private(set) var folderExpansion: [String: Bool] = [:]
     /// Название идущей операции («Pushing…»); `nil` — операций нет.
     public private(set) var activity: String?
     /// Сообщение об успехе последней операции.
@@ -29,6 +32,13 @@ public final class BranchesModel {
 
     /// Ветки с учётом фильтра.
     public var list: BranchList { BranchList(refs: repository.refs, filter: filter) }
+    /// Ветки попапа деревом папок: секции с видимыми строками.
+    public var sections: [BranchTreeSection] {
+        BranchTreeSection.sections(refs: repository.refs, filter: filter, expansion: folderExpansion)
+    }
+    /// Идёт поиск: папки развёрнуты принудительно.
+    public var isFiltering: Bool { !BranchList.needle(filter).isEmpty }
+    public func setFolder(_ id: String, expanded: Bool) { folderExpansion[id] = expanded }
     /// Текущая ветка; `nil` — detached HEAD или состояние ещё не прочитано.
     public var currentBranch: String? { repository.status?.branch.name }
     public var isBusy: Bool { activity != nil }

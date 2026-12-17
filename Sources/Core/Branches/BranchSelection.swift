@@ -1,53 +1,80 @@
-/// Выбранная строка попапа веток (как в списках JetBrains): одна подсветка, которую двигают
-/// и стрелки, и курсор мыши. При открытии выбрана текущая ветка; стрелки идут по локальным,
-/// затем remote-веткам, с концов списка — на другой конец.
-public struct BranchSelection: Equatable, Sendable {
-    /// `BranchEntry.id` выбранной ветки; `nil` — список пуст.
-    public private(set) var selectedID: String?
+/// Смена раскрытия папки веток, которую просит стрелка.
+public struct BranchFolderChange: Equatable, Sendable {
+    public let id: String
+    public let expanded: Bool
 
-    /// Выбор при открытии: текущая ветка, иначе первая.
-    public init(in list: BranchList) {
-        selectedID = Self.preferred(in: list)
-    }
-
-    /// Выбрать ветку (курсор мыши над строкой).
-    public mutating func select(_ entry: BranchEntry) {
-        selectedID = entry.id
-    }
-
-    /// Сдвинуть выбор на `offset` строк по кругу; без выбора — к первой (вниз) или последней (вверх).
-    public mutating func move(by offset: Int, in list: BranchList) {
-        let entries = list.entries
-        guard !entries.isEmpty else {
-            selectedID = nil
-            return
-        }
-        guard let index = entries.firstIndex(where: { $0.id == selectedID }) else {
-            selectedID = (offset < 0 ? entries.last : entries.first)?.id
-            return
-        }
-        let count = entries.count
-        selectedID = entries[((index + offset) % count + count) % count].id
-    }
-
-    /// После смены списка (фильтр, обновление ссылок): выбор остаётся, если ветка видна,
-    /// иначе — текущая ветка, если видна, иначе первая.
-    public mutating func reconcile(with list: BranchList) {
-        if list.entries.contains(where: { $0.id == selectedID }) { return }
-        selectedID = Self.preferred(in: list)
-    }
-
-    /// Выбранная ветка в `list`.
-    public func selected(in list: BranchList) -> BranchEntry? {
-        list.entries.first { $0.id == selectedID }
-    }
-
-    private static func preferred(in list: BranchList) -> String? {
-        (list.local.first(where: \.isCurrent) ?? list.entries.first)?.id
+    public init(id: String, expanded: Bool) {
+        self.id = id
+        self.expanded = expanded
     }
 }
 
-extension BranchList {
-    /// Ветки в порядке показа: локальные, затем remote.
-    public var entries: [BranchEntry] { local + remote }
+/// Выбранная строка попапа веток (как в списках JetBrains): одна подсветка, которую двигают
+/// и стрелки, и курсор мыши. При открытии выбрана текущая ветка; ↑/↓ идут по видимым строкам
+/// (папкам и веткам) всех секций, с концов списка — на другой конец.
+public struct BranchSelection: Equatable, Sendable {
+    /// `BranchTreeRow.id` выбранной строки; `nil` — список пуст.
+    public private(set) var selectedID: String?
+
+    /// Выбор при открытии: текущая ветка, иначе первая по имени видимая ветка, иначе первая строка.
+    public init(in rows: [BranchTreeRow]) {
+        selectedID = Self.preferred(in: rows)
+    }
+
+    /// Выбрать строку (курсор мыши над ней).
+    public mutating func select(id: String) {
+        selectedID = id
+    }
+
+    /// Сдвинуть выбор на `offset` строк по кругу; без выбора — к первой (вниз) или последней (вверх).
+    public mutating func move(by offset: Int, in rows: [BranchTreeRow]) {
+        guard !rows.isEmpty else {
+            selectedID = nil
+            return
+        }
+        guard let index = rows.firstIndex(where: { $0.id == selectedID }) else {
+            selectedID = (offset < 0 ? rows.last : rows.first)?.id
+            return
+        }
+        let count = rows.count
+        selectedID = rows[((index + offset) % count + count) % count].id
+    }
+
+    /// →: свёрнутая папка просит развернуться; у остальных строк ничего.
+    public func arrowRight(in rows: [BranchTreeRow]) -> BranchFolderChange? {
+        guard let row = selected(in: rows), row.isFolder, !row.isExpanded else { return nil }
+        return BranchFolderChange(id: row.id, expanded: true)
+    }
+
+    /// ←: развёрнутая папка просит свернуться; с ветки и свёрнутой папки выбор переходит
+    /// к родительской папке, если она есть.
+    public mutating func arrowLeft(in rows: [BranchTreeRow]) -> BranchFolderChange? {
+        guard let row = selected(in: rows) else { return nil }
+        if row.isExpanded { return BranchFolderChange(id: row.id, expanded: false) }
+        if let parent = row.parentID { selectedID = parent }
+        return nil
+    }
+
+    /// После смены списка (фильтр, раскрытие, обновление ссылок): выбор остаётся, если строка видна,
+    /// иначе — как при открытии. `preferringBranch` — идёт поиск: с папки выбор уходит на ветку,
+    /// чтобы Enter открыл меню найденной ветки.
+    public mutating func reconcile(with rows: [BranchTreeRow], preferringBranch: Bool = false) {
+        if let row = selected(in: rows), !(preferringBranch && row.isFolder) { return }
+        selectedID = Self.preferred(in: rows)
+    }
+
+    /// Выбранная строка в `rows`.
+    public func selected(in rows: [BranchTreeRow]) -> BranchTreeRow? {
+        rows.first { $0.id == selectedID }
+    }
+
+    private static func preferred(in rows: [BranchTreeRow]) -> String? {
+        // Не первая по показу (папки идут раньше веток), а первая по имени: текущая, локальные, remote.
+        func precedes(_ lhs: BranchEntry, _ rhs: BranchEntry) -> Bool {
+            if lhs.isCurrent != rhs.isCurrent { return lhs.isCurrent }
+            if lhs.isRemote != rhs.isRemote { return !lhs.isRemote }
+            return lhs.name.branchOrderLess(rhs.name)
+        }
+        return rows.compactMap(\.entry).min(by: precedes)?.id ?? rows.first?.id
+    }
 }

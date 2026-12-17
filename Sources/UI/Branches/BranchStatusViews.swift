@@ -7,12 +7,22 @@ struct BranchButtonLabel: View {
 
     let text: BranchStatusText
     var iconSize: CGFloat = 11
+    /// Шрифт, по метрикам которого имя ставится по центру оптически; `nil` — обычная раскладка.
+    var opticalFont: NSFont?
 
     var body: some View {
         HStack(spacing: 4) {
             PanelIconView(icon: Self.icon, size: iconSize).accessibilityHidden(true)
-            Text(text.branch).lineLimit(1).truncationMode(.middle)
+            if let opticalFont {
+                OpticallyCentered(font: opticalFont) { name }
+            } else {
+                name
+            }
         }
+    }
+
+    private var name: some View {
+        Text(text.branch).lineLimit(1).truncationMode(.middle)
     }
 }
 
@@ -97,7 +107,9 @@ struct BranchTitleButton: View {
             isPresented.toggle()
         } label: {
             HStack(spacing: 5) {
-                BranchButtonLabel(text: BranchStatusText(status: repository.status), iconSize: 13)
+                BranchButtonLabel(
+                    text: BranchStatusText(status: repository.status), iconSize: 13,
+                    opticalFont: .systemFont(ofSize: 13))
                     .frame(maxWidth: 220)
                     .fixedSize()
                 TitleChevron()

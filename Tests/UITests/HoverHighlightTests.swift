@@ -90,11 +90,11 @@ import Testing
     /// В попапе веток наведение выбирает строку: отдельного фона под курсором нет, иначе после ↓
     /// видны две подсветки.
     @Test func branchRowHasNoHighlightOfItsOwnUnderPointer() throws {
-        let entry = BranchEntry(
-            ref: Ref(fullName: "refs/heads/topic", kind: .localBranch, target: ObjectID("a")), kind: .local)
-        let row = BranchRow(entry: entry, isSelected: false)
+        let refs = [Ref(fullName: "refs/heads/topic", kind: .localBranch, target: ObjectID("a"))]
+        let treeRow = try #require(BranchTreeSection.sections(refs: refs, filter: "", expansion: [:]).first?.rows.first)
+        let row = BranchRow(row: treeRow, isSelected: false)
         #expect(try pixels(of: row, hovered: false) == pixels(of: row, hovered: true))
-        #expect(try pixels(of: row, hovered: false) != pixels(of: BranchRow(entry: entry, isSelected: true), hovered: false))
+        #expect(try pixels(of: row, hovered: false) != pixels(of: BranchRow(row: treeRow, isSelected: true), hovered: false))
     }
 
     @Test func selectedRowKeepsItsFillWhenDisabled() throws {

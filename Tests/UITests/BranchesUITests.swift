@@ -82,6 +82,12 @@ import Testing
         #expect(ran == ["origin/topic"])
     }
 
+    @Test func treeRowsUseGitCommitAndFolderIcons() {
+        #expect(BranchRow.branchIcon == .octicon(.gitCommit))
+        #expect(BranchRow.folderSymbol == "folder")
+        #expect(NSImage(systemSymbolName: BranchRow.folderSymbol, accessibilityDescription: nil) != nil)
+    }
+
     @Test func syncButtonsKeepPopoverOpen() {
         let entry = BranchEntry(
             ref: Ref(fullName: "refs/heads/topic", kind: .localBranch, target: ObjectID("a")), kind: .local)

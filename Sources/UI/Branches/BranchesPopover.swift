@@ -48,9 +48,10 @@ enum BranchesPopoverAction {
 }
 
 /// Попап веток (как Git Branches в JetBrains): поиск, Update/Push/Fetch/New Branch,
-/// локальные и remote-ветки; у каждой ветки — меню действий. Одна выбранная строка
-/// (`BranchSelection`): при открытии — текущая ветка, её двигают курсор мыши и ↑/↓ в поле
-/// поиска; Enter или щелчок открывают меню действий выбранной ветки.
+/// локальные и remote-ветки деревом папок по `/` в имени; у каждой ветки — меню действий.
+/// Одна выбранная строка (`BranchSelection`): при открытии — текущая ветка, её двигают курсор
+/// мыши и ↑/↓ в поле поиска, →/← разворачивают и сворачивают папки (пока поиск пуст); Enter или
+/// щелчок открывают меню действий ветки, у папки — переключают раскрытие.
 struct BranchesPopover: View {
     @Bindable var model: BranchesModel
     /// Выполнить действие; попап закрывается, если `closesPopover`.
@@ -86,7 +87,8 @@ struct BranchesPopover: View {
     }
 
     private var list: some View {
-        let branches = model.list
+        let sections = model.sections
+        let rows = sections.flatMap(\.rows)
         return VStack(alignment: .leading, spacing: 6) {
             TextField("Search branches", text: $model.filter)
                 .textFieldStyle(.roundedBorder)
@@ -94,8 +96,10 @@ struct BranchesPopover: View {
                 .focused($searchFocused)
                 .onKeyPress(.upArrow) { move(by: -1) }
                 .onKeyPress(.downArrow) { move(by: 1) }
+                .onKeyPress(.leftArrow) { horizontal { $0.arrowLeft(in: $1) } }
+                .onKeyPress(.rightArrow) { horizontal { $0.arrowRight(in: $1) } }
                 .onSubmit {
-                    if let entry = selection?.selected(in: model.list) { showMenu(for: entry) }
+                    if let row = selection?.selected(in: rows) { activate(row) }
                 }
             HStack(spacing: 4) {
                 actionButton("Update", "arrow.down.to.line", help: "Update (⌘T)") { perform(.update) }
@@ -114,13 +118,12 @@ struct BranchesPopover: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
-                        if branches.isEmpty {
+                        if sections.isEmpty {
                             Text(model.filter.isEmpty ? "No branches" : "No matching branches")
                                 .foregroundStyle(Color.theme(.textSecondary))
                                 .padding(6)
                         }
-                        section("Local", branches.local)
-                        section("Remote", branches.remote)
+                        ForEach(sections, id: \.title) { section($0) }
                     }
                 }
                 .frame(height: 360)  // высота списка постоянна: попап не прыгает при фильтре
@@ -131,50 +134,77 @@ struct BranchesPopover: View {
         }
         .padding(10)
         .onAppear {
-            selection = BranchSelection(in: branches)
+            selection = BranchSelection(in: rows)
             searchFocused = true
         }
-        .onChange(of: branches) { _, list in
-            selection?.reconcile(with: list)
+        .onChange(of: rows) { _, rows in
+            selection?.reconcile(with: rows)
+        }
+        .onChange(of: model.filter) {
+            selection?.reconcile(with: model.sections.flatMap(\.rows), preferringBranch: model.isFiltering)
         }
     }
 
+    private var rows: [BranchTreeRow] { model.sections.flatMap(\.rows) }
+
     private func move(by offset: Int) -> KeyPress.Result {
-        let list = model.list
-        var next = selection ?? BranchSelection(in: list)
-        next.move(by: offset, in: list)
+        let rows = rows
+        var next = selection ?? BranchSelection(in: rows)
+        next.move(by: offset, in: rows)
         selection = next
         return .handled
     }
 
-    @ViewBuilder
-    private func section(_ title: String, _ entries: [BranchEntry]) -> some View {
-        if !entries.isEmpty {
-            Text(title)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Color.theme(.textSecondary))
-                .padding(.horizontal, 6)
-                .padding(.top, 6)
-                .padding(.bottom, 2)
-            ForEach(entries) { entry in
-                // Курсор и стрелки двигают одну подсветку: наведение выбирает строку.
-                BranchRow(
-                    entry: entry, isSelected: selection?.selectedID == entry.id,
-                    onHoverChange: { inside in
-                        if inside { selection?.select(entry) }
-                    })
-                    .background(BranchRowAnchor(id: entry.id, anchors: anchors))
-                    .id(entry.id)
-                    .onTapGesture {
-                        selection?.select(entry)
-                        showMenu(for: entry)
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityAddTraits(selection?.selectedID == entry.id ? .isSelected : [])
-                    .accessibilityAction { showMenu(for: entry) }
-            }
+    /// →/← по дереву. При непустом поиске стрелки остаются у поля ввода (и папки развёрнуты).
+    private func horizontal(
+        _ step: (inout BranchSelection, [BranchTreeRow]) -> BranchFolderChange?
+    ) -> KeyPress.Result {
+        guard !model.isFiltering, var next = selection else { return .ignored }
+        let change = step(&next, rows)
+        selection = next
+        if let change { model.setFolder(change.id, expanded: change.expanded) }
+        return .handled
+    }
+
+    /// Enter или щелчок: ветка открывает меню действий, папка переключает раскрытие.
+    private func activate(_ row: BranchTreeRow) {
+        if let entry = row.entry {
+            showMenu(for: entry)
+        } else if !model.isFiltering {
+            model.setFolder(row.id, expanded: !row.isExpanded)
         }
+    }
+
+    @ViewBuilder
+    private func section(_ section: BranchTreeSection) -> some View {
+        Text(section.title)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(Color.theme(.textSecondary))
+            .padding(.horizontal, 6)
+            .padding(.top, 6)
+            .padding(.bottom, 2)
+        ForEach(section.rows) { row in
+            rowView(row)
+        }
+    }
+
+    private func rowView(_ row: BranchTreeRow) -> some View {
+        let isSelected = selection?.selectedID == row.id
+        // Курсор и стрелки двигают одну подсветку: наведение выбирает строку.
+        return BranchRow(row: row, isSelected: isSelected) { inside in
+            if inside { selection?.select(id: row.id) }
+        }
+        .background(BranchRowAnchor(id: row.id, anchors: anchors))
+        .id(row.id)
+        .onTapGesture {
+            selection?.select(id: row.id)
+            activate(row)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityValue(row.isFolder ? (row.isExpanded ? "expanded" : "collapsed") : "")
+        .accessibilityAction { activate(row) }
     }
 
     /// Меню действий под строкой ветки; пункты — `BranchMenuItem.items`.
@@ -221,38 +251,71 @@ struct BranchesPopover: View {
     }
 }
 
-/// Строка ветки: значок (у текущей — галочка), имя, ahead/behind.
+/// Строка дерева веток: у папки — шеврон раскрытия и значок папки, у ветки — значок
+/// `gitCommit` (у текущей — галочка), имя и ahead/behind.
 struct BranchRow: View {
-    let entry: BranchEntry
+    static let folderSymbol = "folder"
+    static let branchIcon = BranchButtonLabel.icon
+    /// Отступ одного уровня вложенности.
+    static let indent: CGFloat = 14
+
+    let row: BranchTreeRow
     /// Выбранная строка (курсор мыши или стрелки) подсвечивается.
     var isSelected = false
     var onHoverChange: (Bool) -> Void = { _ in }
 
     var body: some View {
-        HoverRow(isSelected: isSelected, cornerRadius: 4, highlightsHover: false, onHoverChange: onHoverChange) { _ in row }
+        HoverRow(isSelected: isSelected, cornerRadius: 4, highlightsHover: false, onHoverChange: onHoverChange) { _ in content }
     }
 
-    private var row: some View {
+    private var content: some View {
         HStack(spacing: 6) {
-            Image(systemName: entry.isCurrent ? "checkmark" : entry.isRemote ? "cloud" : "arrow.triangle.branch")
+            Group {
+                if row.isFolder {
+                    Image(systemName: row.isExpanded ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 9, weight: .semibold))
+                } else {
+                    Color.clear
+                }
+            }
+            .frame(width: 10, height: 10)
+            .foregroundStyle(Color.theme(.textSecondary))
+            icon
                 .frame(width: 14)
-                .foregroundStyle(Color.theme(entry.isCurrent ? .accent : .textSecondary))
-            Text(entry.name)
-                .fontWeight(entry.isCurrent ? .semibold : .regular)
+                .foregroundStyle(Color.theme(row.entry?.isCurrent == true ? .accent : .textSecondary))
+            Text(row.title)
+                .fontWeight(row.entry?.isCurrent == true ? .semibold : .regular)
                 .lineLimit(1)
                 .truncationMode(.middle)
             Spacer(minLength: 8)
-            if let sync = entry.syncText {
-                Text(sync).foregroundStyle(Color.theme(.textSecondary))
-            }
-            if entry.ref.upstreamGone {
-                Text("gone").foregroundStyle(Color.theme(.statusWarning)).help("The upstream branch was deleted")
+            if let entry = row.entry {
+                if let sync = entry.syncText {
+                    Text(sync).foregroundStyle(Color.theme(.textSecondary))
+                }
+                if entry.ref.upstreamGone {
+                    Text("gone").foregroundStyle(Color.theme(.statusWarning)).help("The upstream branch was deleted")
+                }
             }
         }
         .font(.system(size: 12))
         .foregroundStyle(Color.theme(.textPrimary))
-        .padding(.horizontal, 6)
+        .padding(.leading, 6 + CGFloat(row.depth) * Self.indent)
+        .padding(.trailing, 6)
         .padding(.vertical, 3)
+        .help(row.entry?.name ?? row.title)
+    }
+
+    @ViewBuilder
+    private var icon: some View {
+        if let entry = row.entry {
+            if entry.isCurrent {
+                Image(systemName: "checkmark")
+            } else {
+                PanelIconView(icon: Self.branchIcon, size: 11)
+            }
+        } else {
+            Image(systemName: Self.folderSymbol)
+        }
     }
 }
 
