@@ -96,9 +96,7 @@ struct BranchesPopover: View {
                 .noFocusRing()
                 .focused($searchFocused)
                 .onKeyPress(keys: [.upArrow, .downArrow, .leftArrow, .rightArrow]) { arrow($0) }
-                .onSubmit {
-                    if let row = selection?.selected(in: rows) { activate(row) }
-                }
+                .onSubmit(submit)
             HStack(spacing: 4) {
                 actionButton("Update", "arrow.down.to.line", help: "Update (⌘T)") { perform(.update) }
                 actionButton("Push", "arrow.up.to.line", help: "Push (⇧⌘K)") { perform(.push) }
@@ -136,6 +134,12 @@ struct BranchesPopover: View {
     }
 
     private var rows: [BranchTreeRow] { model.sections.flatMap(\.rows) }
+
+    /// Enter в поле поиска. Строки читаются заново: поле может держать замыкание, собранное до
+    /// раскрытия папки, и в старом списке строки только что раскрытой папки нет.
+    private func submit() {
+        if let row = selection?.selected(in: rows) { activate(row) }
+    }
 
     private func arrow(_ press: KeyPress) -> KeyPress.Result {
         hoveredID = nil
