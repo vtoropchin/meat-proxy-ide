@@ -14,16 +14,16 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
     private let toolbar = NSStackView()
     private let messageView = CommitMessageTextView()
     private let messageScroll = NSScrollView()
-    private let amendCheckbox = NSButton(checkboxWithTitle: "Amend", target: nil, action: nil)
+    private let amendCheckbox = NSButton(checkboxWithTitle: String(localized: "Amend", table: "UIGit", comment: "Checkbox: amend the last commit"), target: nil, action: nil)
     private let historyButton = HoverIconButton(
-        symbol: "clock.arrow.circlepath", title: "Commit Message History")
-    private let commitButton = NSButton(title: "Commit", target: nil, action: nil)
-    private let commitAndPushButton = NSButton(title: "Commit and Push…", target: nil, action: nil)
+        symbol: "clock.arrow.circlepath", title: String(localized: "Commit Message History", table: "UIGit", comment: "Button tooltip and menu title"))
+    private let commitButton = NSButton(title: String(localized: "Commit", table: "UIGit", comment: "Commit button"), target: nil, action: nil)
+    private let commitAndPushButton = NSButton(title: String(localized: "Commit and Push…", table: "UIGit", comment: "Commit and push button"), target: nil, action: nil)
     private let progress = NSProgressIndicator()
     private let statusLabel = NSTextField(wrappingLabelWithString: "")
     private let summaryLabel = NSTextField(labelWithString: "")
     /// Пустое состояние дерева: изменённых файлов нет.
-    let emptyLabel = NSTextField(labelWithString: "No changes")
+    let emptyLabel = NSTextField(labelWithString: String(localized: "No changes", table: "UIGit", comment: "Empty state of the Commit panel"))
     /// Окно диффа создаётся при первом показе.
     private(set) var diffWindowController: CommitDiffWindowController?
     private let sourceJump: DiffSourceJumpAction?
@@ -132,10 +132,10 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
     private func renderOutcome() {
         let (text, token): (String, ThemeToken) = switch workflow.outcome {
         case nil: ("", .textSecondary)
-        case .committed(let id)?: ("Committed \(id.short())", .statusSuccess)
-        case .committedAndPushed(let id)?: ("Committed and pushed \(id.short())", .statusSuccess)
-        case .pushFailed(let id, let message)?: ("Committed \(id.short()), push failed: \(message)", .statusError)
-        case .rolledBack(let count)?: (count == 1 ? "Rolled back 1 file" : "Rolled back \(count) files", .statusInfo)
+        case .committed(let id)?: (String(localized: "Committed \(id.short())", table: "UIGit", comment: "Status line, argument is a short commit hash"), .statusSuccess)
+        case .committedAndPushed(let id)?: (String(localized: "Committed and pushed \(id.short())", table: "UIGit", comment: "Status line, argument is a short commit hash"), .statusSuccess)
+        case .pushFailed(let id, let message)?: (String(localized: "Committed \(id.short()), push failed: \(message)", table: "UIGit", comment: "Status line: short commit hash, git error"), .statusError)
+        case .rolledBack(let count)?: (count == 1 ? String(localized: "Rolled back 1 file", table: "UIGit", comment: "Status line after rollback of one file") : String(localized: "Rolled back \(count) files", table: "UIGit", comment: "Status line after rollback"), .statusInfo)
         case .failed(let message)?: (message, .statusError)
         }
         statusLabel.stringValue = text
@@ -144,15 +144,15 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
     }
 
     private static func summary(_ count: Int, amend: Bool, operation: InProgressOperation) -> String {
-        let files = count == 1 ? "1 file" : "\(count) files"
+        let files = count == 1 ? String(localized: "1 file", table: "UIGit", comment: "Number of files, exactly one") : String(localized: "\(count) files", table: "UIGit", comment: "Number of files")
         switch operation {
         // Коммит идёт через индекс: результат операции войдёт и без флажков.
-        case .merge: return "\(files) + merge result"
-        case .cherryPick: return "\(files) + cherry-pick result"
-        case .revert: return "\(files) + revert result"
+        case .merge: return String(localized: "\(files) + merge result", table: "UIGit", comment: "Selection summary during merge; argument is the number of files")
+        case .cherryPick: return String(localized: "\(files) + cherry-pick result", table: "UIGit", comment: "Selection summary during cherry-pick; argument is the number of files")
+        case .revert: return String(localized: "\(files) + revert result", table: "UIGit", comment: "Selection summary during revert; argument is the number of files")
         case .none, .rebase: break
         }
-        return amend ? "\(files) selected, amending last commit" : "\(files) selected"
+        return amend ? String(localized: "\(files) selected, amending last commit", table: "UIGit", comment: "Selection summary; argument is the number of files") : String(localized: "\(files) selected", table: "UIGit", comment: "Selection summary; argument is the number of files")
     }
 
     // MARK: Действия
@@ -167,7 +167,7 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
     }
 
     @objc private func showHistory(_ sender: NSButton) {
-        let menu = NSMenu(title: "Commit Message History")
+        let menu = NSMenu(title: String(localized: "Commit Message History", table: "UIGit", comment: "Button tooltip and menu title"))
         for message in workflow.history.messages {
             let firstLine = message.split(separator: "\n", omittingEmptySubsequences: false).first.map(String.init) ?? message
             let item = NSMenuItem(title: String(firstLine.prefix(80)), action: #selector(useHistoryMessage(_:)), keyEquivalent: "")
@@ -255,11 +255,11 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
         toolbar.spacing = 2
         toolbar.edgeInsets = NSEdgeInsets(top: 2, left: 6, bottom: 2, right: 6)
         for (symbol, help, action) in [
-            ("arrow.clockwise", "Refresh", #selector(refreshChanges(_:))),
-            ("arrow.uturn.backward", ButtonTooltip.text("Rollback…", command: .rollback), #selector(rollbackSelected(_:))),
-            ("plusminus", ButtonTooltip.text("Show Diff", command: .showDiff), #selector(showDiff(_:))),
-            ("chevron.down.2", "Expand All", #selector(expandAll(_:))),
-            ("chevron.up.2", "Collapse All", #selector(collapseAll(_:))),
+            ("arrow.clockwise", String(localized: "Refresh", table: "UIGit", comment: "Toolbar tooltip"), #selector(refreshChanges(_:))),
+            ("arrow.uturn.backward", ButtonTooltip.text(String(localized: "Rollback…", table: "UIGit", comment: "Toolbar tooltip"), command: .rollback), #selector(rollbackSelected(_:))),
+            ("plusminus", ButtonTooltip.text(String(localized: "Show Diff", table: "UIGit", comment: "Toolbar tooltip"), command: .showDiff), #selector(showDiff(_:))),
+            ("chevron.down.2", String(localized: "Expand All", table: "UIGit", comment: "Toolbar tooltip"), #selector(expandAll(_:))),
+            ("chevron.up.2", String(localized: "Collapse All", table: "UIGit", comment: "Toolbar tooltip"), #selector(collapseAll(_:))),
         ] as [(String, String, Selector)] {
             toolbar.addArrangedSubview(Self.iconButton(symbol, help: help, target: self, action: action))
         }
@@ -299,7 +299,7 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
         messageView.isVerticallyResizable = true
         messageView.autoresizingMask = [.width]
         messageView.textContainer?.widthTracksTextView = true
-        messageView.setAccessibilityLabel("Commit message")
+        messageView.setAccessibilityLabel(String(localized: "Commit message", table: "UIGit", comment: "Accessibility label of the message field"))
         messageView.onCommit = { [weak self] in self?.performCommit(push: false) }
         messageScroll.documentView = messageView
         messageScroll.hasVerticalScroller = true
@@ -309,12 +309,12 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
         messageScroll.layer?.borderWidth = 1
         messageScroll.layer?.cornerRadius = 4
         applyLayerColors()
-        messageView.placeholderString = "Commit Message"
+        messageView.placeholderString = String(localized: "Commit Message", table: "UIGit", comment: "Placeholder of the message field")
         messageView.placeholderColor = .theme(.textDisabled)
 
         amendCheckbox.target = self
         amendCheckbox.action = #selector(amendClicked(_:))
-        amendCheckbox.toolTip = "Amend the last commit"
+        amendCheckbox.toolTip = String(localized: "Amend the last commit", table: "UIGit", comment: "Checkbox tooltip")
         historyButton.target = self
         historyButton.action = #selector(showHistory(_:))
         summaryLabel.font = .systemFont(ofSize: 11)
@@ -327,10 +327,10 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
         commitButton.action = #selector(commitClicked(_:))
         commitButton.keyEquivalent = "\r"
         commitButton.keyEquivalentModifierMask = .command
-        commitButton.toolTip = "Commit (⌘↩)"
+        commitButton.toolTip = String(localized: "Commit (⌘↩)", table: "UIGit", comment: "Button tooltip")
         commitAndPushButton.target = self
         commitAndPushButton.action = #selector(commitAndPushClicked(_:))
-        commitAndPushButton.toolTip = "Commit and Push (⌥⌘K)"
+        commitAndPushButton.toolTip = String(localized: "Commit and Push (⌥⌘K)", table: "UIGit", comment: "Button tooltip")
         progress.style = .spinning
         progress.controlSize = .small
         progress.isDisplayedWhenStopped = false
@@ -382,13 +382,13 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
     }
 
     private func contextMenu() -> NSMenu {
-        let menu = NSMenu(title: "Changes")
+        let menu = NSMenu(title: String(localized: "Changes", table: "UIGit", comment: "Context menu title"))
         for (title, action, key) in [
-            ("Show Diff", #selector(showDiff(_:)), "d"),
-            ("Include in Commit", #selector(includeSelected(_:)), ""),
-            ("Exclude from Commit", #selector(excludeSelected(_:)), ""),
-            ("Rollback…", #selector(rollbackSelected(_:)), ""),
-            ("Refresh", #selector(refreshChanges(_:)), ""),
+            (String(localized: "Show Diff", table: "UIGit", comment: "Context menu item"), #selector(showDiff(_:)), "d"),
+            (String(localized: "Include in Commit", table: "UIGit", comment: "Context menu item"), #selector(includeSelected(_:)), ""),
+            (String(localized: "Exclude from Commit", table: "UIGit", comment: "Context menu item"), #selector(excludeSelected(_:)), ""),
+            (String(localized: "Rollback…", table: "UIGit", comment: "Context menu item"), #selector(rollbackSelected(_:)), ""),
+            (String(localized: "Refresh", table: "UIGit", comment: "Context menu item"), #selector(refreshChanges(_:)), ""),
         ] as [(String, Selector, String)] {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
             item.target = self

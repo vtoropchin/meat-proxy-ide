@@ -13,7 +13,7 @@ extension Command {
         makeModel: @escaping @MainActor (Repository) -> CreatePullRequestModel
     ) -> Command {
         .projectWindow(
-            .createPullRequest, "Create Pull Request…", MenuPlacement(.git, group: 8, order: 100),
+            .createPullRequest, String(localized: "Create Pull Request…", table: "UIGit", comment: "Git menu item"), MenuPlacement(.git, group: 8, order: 100),
             isEnabled: { $0.context.repository != nil },
             perform: { window in
                 guard let repository = window.context.repository else { return }
@@ -54,7 +54,7 @@ struct CreatePullRequestView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Create \(model.kindName)").font(.headline).foregroundStyle(Color.theme(.textPrimary))
+            Text("Create \(model.kindName)", tableName: "UIGit", comment: "Sheet title or button; argument is Pull Request or Merge Request").font(.headline).foregroundStyle(Color.theme(.textPrimary))
             content
         }
         .padding(16)
@@ -84,21 +84,21 @@ struct CreatePullRequestView: View {
                 HStack(spacing: 6) {
                     Text(model.sourceBranch).bold()
                     Image(systemName: "arrow.right")
-                    Picker("Target branch", selection: targetBinding) {
+                    Picker(String(localized: "Target branch", table: "UIGit", comment: "Picker label"), selection: targetBinding) {
                         ForEach(targetChoices, id: \.self) { Text($0).tag($0) }
                     }
                     .labelsHidden()
                     .frame(maxWidth: 220)
-                    if let remote = model.remote { Text("on \(remote.name)").foregroundStyle(Color.theme(.textSecondary)) }
+                    if let remote = model.remote { Text("on \(remote.name)", tableName: "UIGit", comment: "Target branch location; argument is the remote name").foregroundStyle(Color.theme(.textSecondary)) }
                 }
                 .foregroundStyle(Color.theme(.textPrimary))
-                TextField("Title", text: $model.title).textFieldStyle(.roundedBorder).noFocusRing()
+                TextField(String(localized: "Title", table: "UIGit", comment: "Pull request title field"), text: $model.title).textFieldStyle(.roundedBorder).noFocusRing()
                 TextEditor(text: $model.body)
                     .noFocusRing()
                     .font(.body)
                     .frame(minHeight: 140)
                     .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.theme(.separator)))
-                Toggle("Create as draft", isOn: $model.isDraft)
+                Toggle(String(localized: "Create as draft", table: "UIGit", comment: "Toggle"), isOn: $model.isDraft)
                 if model.pushRequirement != .none {
                     Toggle(pushLabel, isOn: $model.pushBeforeCreate)
                 }
@@ -115,13 +115,16 @@ struct CreatePullRequestView: View {
                 HStack { ProgressView().controlSize(.small); Text(activity) }
                     .foregroundStyle(Color.theme(.textSecondary))
             }
-            buttons(primary: model.canCreate ? "Create \(model.kindName)" : nil)
+            buttons(primary: model.canCreate ? String(localized: "Create \(model.kindName)", table: "UIGit", comment: "Sheet title or button; argument is Pull Request or Merge Request") : nil)
         }
     }
 
     private func created(_ pr: PullRequest) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("\(abbreviation) #\(pr.number) created\(pr.isDraft ? " as draft" : "")")
+            Text(
+                pr.isDraft
+                    ? String(localized: "\(abbreviation) #\(String(pr.number)) created as draft", table: "UIGit", comment: "Sheet result: PR or MR, its number")
+                    : String(localized: "\(abbreviation) #\(String(pr.number)) created", table: "UIGit", comment: "Sheet result: PR or MR, its number"))
                 .foregroundStyle(Color.theme(.statusSuccess))
             Text(pr.title).bold().foregroundStyle(Color.theme(.textPrimary))
             if let url = URL(string: pr.webURL) {
@@ -131,9 +134,9 @@ struct CreatePullRequestView: View {
             HStack {
                 Spacer()
                 if let url = URL(string: pr.webURL) {
-                    Button("Open in Browser") { NSWorkspace.shared.open(url) }
+                    Button(String(localized: "Open in Browser", table: "UIGit", comment: "Button")) { NSWorkspace.shared.open(url) }
                 }
-                Button("Done", action: close).keyboardShortcut(.defaultAction)
+                Button(String(localized: "Done", table: "UIGit", comment: "Button"), action: close).keyboardShortcut(.defaultAction)
             }
         }
     }
@@ -141,9 +144,9 @@ struct CreatePullRequestView: View {
     private func buttons(primary: String?) -> some View {
         HStack {
             Spacer()
-            Button("Cancel", action: close).keyboardShortcut(.cancelAction)
+            Button(String(localized: "Cancel", table: "UIGit", comment: "Button"), action: close).keyboardShortcut(.cancelAction)
                 .disabled(model.phase != .ready && !isTerminal)
-            Button(primary ?? "Create \(model.kindName)") { Task { await model.create() } }
+            Button(primary ?? String(localized: "Create \(model.kindName)", table: "UIGit", comment: "Sheet title or button; argument is Pull Request or Merge Request")) { Task { await model.create() } }
                 .keyboardShortcut(.defaultAction)
                 .disabled(primary == nil)
         }
@@ -171,14 +174,18 @@ struct CreatePullRequestView: View {
     private var pushLabel: String {
         switch model.pushRequirement {
         case .none: ""
-        case .publish: "Push \(model.sourceBranch) to \(model.remote?.name ?? "remote") first"
-        case .ahead(let count): "Push \(count) local commit\(count == 1 ? "" : "s") first"
+        case .publish: String(localized: "Push \(model.sourceBranch) to \(model.remote?.name ?? "remote") first", table: "UIGit", comment: "Sheet hint: branch, remote")
+        case .ahead(let count): count == 1
+            ? String(localized: "Push 1 local commit first", table: "UIGit", comment: "Sheet hint, exactly one commit")
+            : String(localized: "Push \(count) local commits first", table: "UIGit", comment: "Sheet hint, number of commits")
         }
     }
 
     private var commitSummary: String {
         let count = model.commits.count
-        guard count > 0 else { return "No commits ahead of \(model.targetBranch) are known locally" }
-        return "\(count) commit\(count == 1 ? "" : "s") ahead of \(model.remote?.name ?? "")/\(model.targetBranch)"
+        guard count > 0 else { return String(localized: "No commits ahead of \(model.targetBranch) are known locally", table: "UIGit", comment: "Sheet hint; argument is the target branch") }
+        return count == 1
+            ? String(localized: "1 commit ahead of \(model.remote?.name ?? "")/\(model.targetBranch)", table: "UIGit", comment: "Sheet hint, exactly one commit: remote, target branch")
+            : String(localized: "\(count) commits ahead of \(model.remote?.name ?? "")/\(model.targetBranch)", table: "UIGit", comment: "Sheet hint: number of commits, remote, target branch")
     }
 }

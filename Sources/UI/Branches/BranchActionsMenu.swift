@@ -17,20 +17,20 @@ struct BranchMenuItem {
     static func items(for entry: BranchEntry, current: String?) -> [BranchMenuItem?] {
         var items: [BranchMenuItem?] = []
         if !entry.isCurrent {
-            items.append(BranchMenuItem(title: "Checkout", command: .perform(.checkout(entry))))
+            items.append(BranchMenuItem(title: String(localized: "Checkout", table: "UIGit", comment: "Branch menu item"), command: .perform(.checkout(entry))))
         }
-        items.append(BranchMenuItem(title: "New Branch from '\(entry.name)'…", command: .show(.newBranch(startPoint: entry))))
+        items.append(BranchMenuItem(title: String(localized: "New Branch from '\(entry.name)'…", table: "UIGit", comment: "Branch menu item; argument is the branch name"), command: .show(.newBranch(startPoint: entry))))
         if !entry.isCurrent, let current {
             items.append(nil)
-            items.append(BranchMenuItem(title: "Merge '\(entry.name)' into '\(current)'", command: .perform(.merge(entry))))
-            items.append(BranchMenuItem(title: "Rebase '\(current)' onto '\(entry.name)'", command: .perform(.rebase(entry))))
+            items.append(BranchMenuItem(title: String(localized: "Merge '\(entry.name)' into '\(current)'", table: "UIGit", comment: "Branch menu item: merge the first branch into the current one"), command: .perform(.merge(entry))))
+            items.append(BranchMenuItem(title: String(localized: "Rebase '\(current)' onto '\(entry.name)'", table: "UIGit", comment: "Branch menu item: rebase the current branch onto the second one"), command: .perform(.rebase(entry))))
         }
         items.append(nil)
         if entry.kind == .local {
-            items.append(BranchMenuItem(title: "Rename…", command: .show(.rename(entry))))
+            items.append(BranchMenuItem(title: String(localized: "Rename…", table: "UIGit", comment: "Branch menu item"), command: .show(.rename(entry))))
         }
         if !entry.isCurrent {
-            items.append(BranchMenuItem(title: "Delete…", command: .show(.confirmDelete(entry))))
+            items.append(BranchMenuItem(title: String(localized: "Delete…", table: "UIGit", comment: "Branch menu item"), command: .show(.confirmDelete(entry))))
         }
         if case .some(.none) = items.last { items.removeLast() }
         return items

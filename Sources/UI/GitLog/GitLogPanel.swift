@@ -6,7 +6,7 @@ extension PanelDescriptor {
     /// Панель Git log (снизу): заменяет заглушку `.gitLog`.
     public static var gitLogPanel: PanelDescriptor {
         PanelDescriptor(
-            id: .gitLog, title: "Git", zone: .bottom, order: 200, icon: .octicon(.gitBranch)
+            id: .gitLog, title: String(localized: "Git", table: "UIGit", comment: "Tool window title"), zone: .bottom, order: 200, icon: .octicon(.gitBranch)
         ) { context in
             guard let repository = context.repository else { return NSView() }
             return GitLogViewController(repository: repository, context: context).view
@@ -125,13 +125,13 @@ public final class GitLogViewController: NSObject {
         branchPopUp.action = #selector(branchChanged(_:))
         rebuildBranchMenu()
 
-        textField.placeholderString = "Text or hash"
+        textField.placeholderString = String(localized: "Text or hash", table: "UIGit", comment: "Log filter placeholder")
         textField.controlSize = .small
         textField.font = .systemFont(ofSize: 11)
         textField.sendsSearchStringImmediately = false
         textField.target = self
         textField.action = #selector(filterChanged(_:))
-        authorField.placeholderString = "Author"
+        authorField.placeholderString = String(localized: "Author", table: "UIGit", comment: "Log filter placeholder")
         authorField.controlSize = .small
         authorField.font = .systemFont(ofSize: 11)
         authorField.target = self
@@ -210,13 +210,13 @@ public final class GitLogViewController: NSObject {
             column.width = width
             return column
         }
-        let subject = column(Column.subject, "Subject", width: 300)
+        let subject = column(Column.subject, String(localized: "Subject", table: "UIGit", comment: "Log table column"), width: 300)
         subject.minWidth = 120
         subject.resizingMask = [.autoresizingMask, .userResizingMask]
         tableView.addTableColumn(subject)
-        tableView.addTableColumn(column(Column.author, "Author", width: 130))
-        tableView.addTableColumn(column(Column.date, "Date", width: 120))
-        tableView.addTableColumn(column(Column.hash, "Hash", width: 72))
+        tableView.addTableColumn(column(Column.author, String(localized: "Author", table: "UIGit", comment: "Log table column"), width: 130))
+        tableView.addTableColumn(column(Column.date, String(localized: "Date", table: "UIGit", comment: "Log table column"), width: 120))
+        tableView.addTableColumn(column(Column.hash, String(localized: "Hash", table: "UIGit", comment: "Log table column"), width: 72))
         tableView.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
         tableView.rowHeight = Self.rowHeight
         // Без зазора между строками: линии графа соседних строк смыкаются.
@@ -271,13 +271,13 @@ public final class GitLogViewController: NSObject {
     }
 
     private func statusText() -> String {
-        if let error = model.actionError { return error.message.isEmpty ? "Action failed" : error.message }
-        if let error = model.loadError { return error.message.isEmpty ? "Cannot read history" : error.message }
-        if model.isLoading { return "Loading…" }
-        if model.isPerformingAction { return "Working…" }
+        if let error = model.actionError { return error.message.isEmpty ? String(localized: "Action failed", table: "UIGit", comment: "Log status line") : error.message }
+        if let error = model.loadError { return error.message.isEmpty ? String(localized: "Cannot read history", table: "UIGit", comment: "Log status line") : error.message }
+        if model.isLoading { return String(localized: "Loading…", table: "UIGit", comment: "Log status line") }
+        if model.isPerformingAction { return String(localized: "Working…", table: "UIGit", comment: "Log status line while an action runs") }
         let count = model.visible.count
-        var text = "\(count) commit" + (count == 1 ? "" : "s")
-        if model.isTruncated { text += " (first \(GitLogModel.commitLimit))" }
+        var text = count == 1 ? String(localized: "1 commit", table: "UIGit", comment: "Log status line, exactly one commit") : String(localized: "\(count) commits", table: "UIGit", comment: "Log status line, number of commits")
+        if model.isTruncated { text += " " + String(localized: "(first \(String(GitLogModel.commitLimit)))", table: "UIGit", comment: "Log status line suffix: history is truncated to the first N commits") }
         return text
     }
 
@@ -294,9 +294,9 @@ public final class GitLogViewController: NSObject {
 
     private func rebuildBranchMenu() {
         let menu = NSMenu()
-        let all = NSMenuItem(title: "All branches", action: nil, keyEquivalent: "")
+        let all = NSMenuItem(title: String(localized: "All branches", table: "UIGit", comment: "Log branch filter"), action: nil, keyEquivalent: "")
         menu.addItem(all)
-        let head = NSMenuItem(title: "HEAD (Current Branch)", action: nil, keyEquivalent: "")
+        let head = NSMenuItem(title: String(localized: "HEAD (Current Branch)", table: "UIGit", comment: "Log branch filter"), action: nil, keyEquivalent: "")
         head.representedObject = LogBranchFilter.head
         menu.addItem(head)
         var selected = model.filter.branch == .head ? head : all
@@ -353,11 +353,11 @@ public final class GitLogViewController: NSObject {
     private func makeMenu() -> NSMenu {
         let menu = NSMenu()
         menu.delegate = self
-        menu.addItem(withTitle: "Copy Revision Number", action: #selector(copyHash(_:)), keyEquivalent: "").target = self
+        menu.addItem(withTitle: String(localized: "Copy Revision Number", table: "UIGit", comment: "Log context menu item"), action: #selector(copyHash(_:)), keyEquivalent: "").target = self
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Checkout Revision", action: #selector(checkoutRevision(_:)), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "Cherry-Pick", action: #selector(cherryPick(_:)), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "Revert Commit", action: #selector(revertCommit(_:)), keyEquivalent: "").target = self
+        menu.addItem(withTitle: String(localized: "Checkout Revision", table: "UIGit", comment: "Log context menu item"), action: #selector(checkoutRevision(_:)), keyEquivalent: "").target = self
+        menu.addItem(withTitle: String(localized: "Cherry-Pick", table: "UIGit", comment: "Log context menu item"), action: #selector(cherryPick(_:)), keyEquivalent: "").target = self
+        menu.addItem(withTitle: String(localized: "Revert Commit", table: "UIGit", comment: "Log context menu item"), action: #selector(revertCommit(_:)), keyEquivalent: "").target = self
         return menu
     }
 

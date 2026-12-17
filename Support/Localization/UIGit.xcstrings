@@ -1,0 +1,2478 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ #%@ created" : {
+      "comment" : "Sheet result: PR or MR, its number",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ #%@ создан"
+          }
+        }
+      }
+    },
+    "%@ #%@ created as draft" : {
+      "comment" : "Sheet result: PR or MR, its number",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ #%@ создан как черновик"
+          }
+        }
+      }
+    },
+    "%@ + cherry-pick result" : {
+      "comment" : "Selection summary during cherry-pick; argument is the number of files",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ + результат cherry-pick"
+          }
+        }
+      }
+    },
+    "%@ + merge result" : {
+      "comment" : "Selection summary during merge; argument is the number of files",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ + результат merge"
+          }
+        }
+      }
+    },
+    "%@ + revert result" : {
+      "comment" : "Selection summary during revert; argument is the number of files",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ + результат revert"
+          }
+        }
+      }
+    },
+    "%@ selected" : {
+      "comment" : "Selection summary; argument is the number of files",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбрано: %@"
+          }
+        }
+      }
+    },
+    "%@ selected, amending last commit" : {
+      "comment" : "Selection summary; argument is the number of files",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбрано: %@, amend последнего commit"
+          }
+        }
+      }
+    },
+    "%lld checks" : {
+      "comment" : "CI summary",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld check"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld checks"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld проверка"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld проверки"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld проверок"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld проверки"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld commits" : {
+      "comment" : "Log status line, number of commits",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld commit"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld commits"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld commit"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld commit"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld commit"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld commit"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld commits ahead of %@/%@" : {
+      "comment" : "Sheet hint: number of commits, remote, target branch",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commit сверх %2$@/%3$@: %1$lld"
+          }
+        }
+      }
+    },
+    "%lld conflicted files" : {
+      "comment" : "Conflicts panel summary",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld conflicted file"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld conflicted files"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld файл с конфликтами"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld файла с конфликтами"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld файлов с конфликтами"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld файла с конфликтами"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld differences" : {
+      "comment" : "Diff counter",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld difference"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld differences"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld различие"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld различия"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld различий"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld различия"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld files" : {
+      "comment" : "Number of files",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld file"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld files"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld файл"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld файла"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld файлов"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld файла"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld of %lld canceled" : {
+      "comment" : "CI summary: canceled checks, total",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отменено: %lld из %lld"
+          }
+        }
+      }
+    },
+    "%lld of %lld differences" : {
+      "comment" : "Diff counter: index of current difference, total",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Различие %lld из %lld"
+          }
+        }
+      }
+    },
+    "%lld of %lld failed" : {
+      "comment" : "CI summary: failed checks, total",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не прошло: %lld из %lld"
+          }
+        }
+      }
+    },
+    "%lld of %lld passed, %lld in progress" : {
+      "comment" : "CI summary: passed, total, running",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прошло %lld из %lld, выполняется: %lld"
+          }
+        }
+      }
+    },
+    "%lld skipped" : {
+      "comment" : "CI summary: number of skipped checks",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пропущено: %lld"
+          }
+        }
+      }
+    },
+    "(first %@)" : {
+      "comment" : "Log status line suffix: history is truncated to the first N commits",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(первые %@)"
+          }
+        }
+      }
+    },
+    "(the branch you rebase onto)" : {
+      "comment" : "Button tooltip suffix during rebase: what \"theirs\" means",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(ветка, на которую идёт rebase)"
+          }
+        }
+      }
+    },
+    "(your commit being rebased)" : {
+      "comment" : "Button tooltip suffix during rebase: what \"yours\" means",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(ваш commit, который переносит rebase)"
+          }
+        }
+      }
+    },
+    "1 check" : {
+      "comment" : "CI summary, exactly one",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 проверка"
+          }
+        }
+      }
+    },
+    "1 commit" : {
+      "comment" : "Log status line, exactly one commit",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 commit"
+          }
+        }
+      }
+    },
+    "1 commit ahead of %@/%@" : {
+      "comment" : "Sheet hint, exactly one commit: remote, target branch",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 commit сверх %@/%@"
+          }
+        }
+      }
+    },
+    "1 conflicted file" : {
+      "comment" : "Conflicts panel summary, exactly one",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 файл с конфликтом"
+          }
+        }
+      }
+    },
+    "1 difference" : {
+      "comment" : "Diff counter, exactly one",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 различие"
+          }
+        }
+      }
+    },
+    "1 file" : {
+      "comment" : "Number of files, exactly one",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 файл"
+          }
+        }
+      }
+    },
+    "@%@%@ · via %@" : {
+      "comment" : "Remote row status: username, display name in parentheses or empty, token source",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@%@%@ · через %@"
+          }
+        }
+      }
+    },
+    "Accept Theirs" : {
+      "comment" : "Conflicts panel action",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Принять входящую версию"
+          }
+        }
+      }
+    },
+    "Accept Yours" : {
+      "comment" : "Conflicts panel action",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Принять свою версию"
+          }
+        }
+      }
+    },
+    "Action failed" : {
+      "comment" : "Log status line",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось выполнить действие"
+          }
+        }
+      }
+    },
+    "All branches" : {
+      "comment" : "Log branch filter",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Все ветки"
+          }
+        }
+      }
+    },
+    "All conflicts are resolved. Continue the operation or abort it." : {
+      "comment" : "Conflicts panel summary",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Все конфликты разрешены. Продолжите операцию или прервите её."
+          }
+        }
+      }
+    },
+    "Amend" : {
+      "comment" : "Checkbox: amend the last commit",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amend"
+          }
+        }
+      }
+    },
+    "Amend the last commit" : {
+      "comment" : "Checkbox tooltip",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дополнить последний commit (amend)"
+          }
+        }
+      }
+    },
+    "Ask Agent" : {
+      "comment" : "Conflicts panel menu",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Спросить агента"
+          }
+        }
+      }
+    },
+    "Author" : {
+      "comment" : "Log filter placeholder",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Автор"
+          }
+        }
+      }
+    },
+    "Binary files differ" : {
+      "comment" : "Diff placeholder for binary files",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Бинарные файлы различаются"
+          }
+        }
+      }
+    },
+    "Branch %@ is not fully merged" : {
+      "comment" : "Alert title; argument is the branch name",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merge ветки %@ выполнен не полностью"
+          }
+        }
+      }
+    },
+    "Branch name" : {
+      "comment" : "Branch name field placeholder",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Имя ветки"
+          }
+        }
+      }
+    },
+    "CI status unknown" : {
+      "comment" : "CI placeholder",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Статус CI неизвестен"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "comment" : "Alert button",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отменить"
+          }
+        }
+      }
+    },
+    "Cannot load diff" : {
+      "comment" : "Diff placeholder on error",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось загрузить diff"
+          }
+        }
+      }
+    },
+    "Cannot load diff: %@" : {
+      "comment" : "Diff placeholder on error; argument is the error",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось загрузить diff: %@"
+          }
+        }
+      }
+    },
+    "Cannot load files" : {
+      "comment" : "Commit details error",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось загрузить файлы"
+          }
+        }
+      }
+    },
+    "Cannot read history" : {
+      "comment" : "Log status line",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось прочитать историю"
+          }
+        }
+      }
+    },
+    "Cannot read remotes: %@" : {
+      "comment" : "Remotes window error; argument is the error",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось прочитать remote: %@"
+          }
+        }
+      }
+    },
+    "Cannot save the token: %@" : {
+      "comment" : "Remotes window error; argument is the error type",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось сохранить token: %@"
+          }
+        }
+      }
+    },
+    "Cannot tell who you are on the server" : {
+      "comment" : "Empty list: the user is unknown",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось определить вашего пользователя на сервере"
+          }
+        }
+      }
+    },
+    "Changes" : {
+      "comment" : "Accessibility label of the changes tree",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменения"
+          }
+        }
+      }
+    },
+    "Checkout" : {
+      "comment" : "Branch menu item",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checkout"
+          }
+        }
+      }
+    },
+    "Checkout Revision" : {
+      "comment" : "Log context menu item",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checkout ревизии"
+          }
+        }
+      }
+    },
+    "Checkout branch" : {
+      "comment" : "Branch form toggle",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выполнить checkout ветки"
+          }
+        }
+      }
+    },
+    "Checks" : {
+      "comment" : "Section header: CI checks",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверки"
+          }
+        }
+      }
+    },
+    "Cherry-Pick" : {
+      "comment" : "Log context menu item",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cherry-pick"
+          }
+        }
+      }
+    },
+    "Closed" : {
+      "comment" : "Pull request state",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрыт"
+          }
+        }
+      }
+    },
+    "Collapse %@" : {
+      "comment" : "Accessibility: collapse folder; argument is the folder name",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Свернуть %@"
+          }
+        }
+      }
+    },
+    "Collapse All" : {
+      "comment" : "Toolbar tooltip",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Свернуть все"
+          }
+        }
+      }
+    },
+    "Commit" : {
+      "comment" : "Tool window title",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commit"
+          }
+        }
+      }
+    },
+    "Commit (⌘↩)" : {
+      "comment" : "Button tooltip",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commit (⌘↩)"
+          }
+        }
+      }
+    },
+    "Commit Message" : {
+      "comment" : "Placeholder of the message field",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сообщение commit"
+          }
+        }
+      }
+    },
+    "Commit Message History" : {
+      "comment" : "Button tooltip and menu title",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "История сообщений commit"
+          }
+        }
+      }
+    },
+    "Commit and Push (⌥⌘K)" : {
+      "comment" : "Button tooltip",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commit и Push (⌥⌘K)"
+          }
+        }
+      }
+    },
+    "Commit and Push…" : {
+      "comment" : "Commit and push button",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commit и Push…"
+          }
+        }
+      }
+    },
+    "Commit message" : {
+      "comment" : "Accessibility label of the message field",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сообщение commit"
+          }
+        }
+      }
+    },
+    "Committed %@" : {
+      "comment" : "Status line, argument is a short commit hash",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commit %@ создан"
+          }
+        }
+      }
+    },
+    "Committed %@, push failed: %@" : {
+      "comment" : "Status line: short commit hash, git error",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commit %@ создан, не удалось выполнить push: %@"
+          }
+        }
+      }
+    },
+    "Committed and pushed %@" : {
+      "comment" : "Status line, argument is a short commit hash",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commit %@ создан, push выполнен"
+          }
+        }
+      }
+    },
+    "Conflicts" : {
+      "comment" : "Tool window title",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Конфликты"
+          }
+        }
+      }
+    },
+    "Contents are identical" : {
+      "comment" : "Diff placeholder",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Содержимое совпадает"
+          }
+        }
+      }
+    },
+    "Copy Prompt" : {
+      "comment" : "Conflicts panel action",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скопировать промпт"
+          }
+        }
+      }
+    },
+    "Copy Revision Number" : {
+      "comment" : "Log context menu item",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скопировать номер ревизии"
+          }
+        }
+      }
+    },
+    "Could not save the prompt for the agent: it is copied instead." : {
+      "comment" : "Notice in the Conflicts panel",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось сохранить промпт для агента: он скопирован."
+          }
+        }
+      }
+    },
+    "Create" : {
+      "comment" : "Branch form confirm button",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создать"
+          }
+        }
+      }
+    },
+    "Create %@" : {
+      "comment" : "Sheet title or button; argument is Pull Request or Merge Request",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создать %@"
+          }
+        }
+      }
+    },
+    "Create Pull Request…" : {
+      "comment" : "Git menu item",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создать Pull Request…"
+          }
+        }
+      }
+    },
+    "Create as draft" : {
+      "comment" : "Toggle",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создать как черновик"
+          }
+        }
+      }
+    },
+    "Current branch CI" : {
+      "comment" : "Accessibility label",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CI текущей ветки"
+          }
+        }
+      }
+    },
+    "Date" : {
+      "comment" : "Log table column",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дата"
+          }
+        }
+      }
+    },
+    "Delete" : {
+      "comment" : "Delete confirmation button",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить"
+          }
+        }
+      }
+    },
+    "Delete Anyway" : {
+      "comment" : "Alert button",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Всё равно удалить"
+          }
+        }
+      }
+    },
+    "Delete branch %@?" : {
+      "comment" : "Delete confirmation; argument is the branch name",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить ветку %@?"
+          }
+        }
+      }
+    },
+    "Delete remote branch %@?" : {
+      "comment" : "Delete confirmation; argument is the branch name",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить remote-ветку %@?"
+          }
+        }
+      }
+    },
+    "Delete…" : {
+      "comment" : "Branch menu item",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить…"
+          }
+        }
+      }
+    },
+    "Detached HEAD" : {
+      "comment" : "Current branch placeholder when HEAD is detached",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detached HEAD"
+          }
+        }
+      }
+    },
+    "Diff: %@" : {
+      "comment" : "Diff window title with file path",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diff: %@"
+          }
+        }
+      }
+    },
+    "Done" : {
+      "comment" : "Button",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Готово"
+          }
+        }
+      }
+    },
+    "Draft" : {
+      "comment" : "Badge of a draft pull request",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Черновик"
+          }
+        }
+      }
+    },
+    "Drop the commit that stopped on conflicts and go on" : {
+      "comment" : "Button tooltip",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отбросить commit, остановившийся на конфликтах, и продолжить"
+          }
+        }
+      }
+    },
+    "Exclude from Commit" : {
+      "comment" : "Context menu item",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Исключить из commit"
+          }
+        }
+      }
+    },
+    "Expand %@" : {
+      "comment" : "Accessibility: expand folder; argument is the folder name",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Развернуть %@"
+          }
+        }
+      }
+    },
+    "Expand All" : {
+      "comment" : "Toolbar tooltip",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Развернуть все"
+          }
+        }
+      }
+    },
+    "Fetch" : {
+      "comment" : "Git menu item",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fetch"
+          }
+        }
+      }
+    },
+    "Files" : {
+      "comment" : "Section header: changed files",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Файлы"
+          }
+        }
+      }
+    },
+    "Filter" : {
+      "comment" : "Picker label",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фильтр"
+          }
+        }
+      }
+    },
+    "Git" : {
+      "comment" : "Tool window title",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Git"
+          }
+        }
+      }
+    },
+    "Git branches" : {
+      "comment" : "Branch widget tooltip",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ветки Git"
+          }
+        }
+      }
+    },
+    "HEAD (Current Branch)" : {
+      "comment" : "Log branch filter",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HEAD (текущая ветка)"
+          }
+        }
+      }
+    },
+    "Hash" : {
+      "comment" : "Log table column",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Хеш"
+          }
+        }
+      }
+    },
+    "Hosting not recognized: choose GitHub or GitLab" : {
+      "comment" : "Remote row status",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Хостинг не распознан: выберите GitHub или GitLab"
+          }
+        }
+      }
+    },
+    "Include in Commit" : {
+      "comment" : "Checkbox tooltip in the changes tree",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Включить в commit"
+          }
+        }
+      }
+    },
+    "Its commits will be lost unless another branch contains them." : {
+      "comment" : "Alert message",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Её commit будут потеряны, если их нет в другой ветке."
+          }
+        }
+      }
+    },
+    "Jump to Source" : {
+      "comment" : "Diff toolbar button",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перейти к исходнику"
+          }
+        }
+      }
+    },
+    "Keep your version of the selected files" : {
+      "comment" : "Button tooltip",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оставить свою версию выбранных файлов"
+          }
+        }
+      }
+    },
+    "Loading…" : {
+      "comment" : "Diff placeholder while loading",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Загрузка…"
+          }
+        }
+      }
+    },
+    "Local or unsupported address" : {
+      "comment" : "Remote row status",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Локальный или неподдерживаемый адрес"
+          }
+        }
+      }
+    },
+    "Mark as Resolved" : {
+      "comment" : "Conflicts panel action",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отметить разрешённым"
+          }
+        }
+      }
+    },
+    "Merge '%@' into '%@'" : {
+      "comment" : "Branch menu item: merge the first branch into the current one",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merge «%@» в «%@»"
+          }
+        }
+      }
+    },
+    "Merged" : {
+      "comment" : "Pull request state",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merge выполнен"
+          }
+        }
+      }
+    },
+    "New Branch from '%@'…" : {
+      "comment" : "Branch menu item; argument is the branch name",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новая ветка от «%@»…"
+          }
+        }
+      }
+    },
+    "New Branch…" : {
+      "comment" : "Branches popover action",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новая ветка…"
+          }
+        }
+      }
+    },
+    "New branch" : {
+      "comment" : "Branch form title",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новая ветка"
+          }
+        }
+      }
+    },
+    "New branch from %@" : {
+      "comment" : "Branch form title; argument is the start branch",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новая ветка от %@"
+          }
+        }
+      }
+    },
+    "Next Difference" : {
+      "comment" : "Diff toolbar button",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Следующее различие"
+          }
+        }
+      }
+    },
+    "No branches" : {
+      "comment" : "Branches popover empty state",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Веток нет"
+          }
+        }
+      }
+    },
+    "No changed files" : {
+      "comment" : "Commit details empty state",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет изменённых файлов"
+          }
+        }
+      }
+    },
+    "No changes" : {
+      "comment" : "Empty state of the Commit panel",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет изменений"
+          }
+        }
+      }
+    },
+    "No checks" : {
+      "comment" : "No CI checks",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет проверок"
+          }
+        }
+      }
+    },
+    "No commits" : {
+      "comment" : "Current branch has no commits",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет commit"
+          }
+        }
+      }
+    },
+    "No commits ahead of %@ are known locally" : {
+      "comment" : "Sheet hint; argument is the target branch",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Локально не найдено commit сверх %@"
+          }
+        }
+      }
+    },
+    "No differences" : {
+      "comment" : "Diff counter",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Различий нет"
+          }
+        }
+      }
+    },
+    "No matching branches" : {
+      "comment" : "Branches popover empty search result",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подходящих веток нет"
+          }
+        }
+      }
+    },
+    "No merge or rebase in progress" : {
+      "comment" : "Empty state of the Conflicts panel",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет незавершённого merge или rebase"
+          }
+        }
+      }
+    },
+    "No open %@s" : {
+      "comment" : "Empty list; argument is PR or MR",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет открытых %@"
+          }
+        }
+      }
+    },
+    "No remotes" : {
+      "comment" : "Remotes window empty state",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет remote"
+          }
+        }
+      }
+    },
+    "No reviews requested" : {
+      "comment" : "Empty list",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ревью не запрошены"
+          }
+        }
+      }
+    },
+    "No terminal panel: the prompt is copied instead." : {
+      "comment" : "Notice in the Conflicts panel",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Панели терминала нет: промпт скопирован."
+          }
+        }
+      }
+    },
+    "Not a hosting" : {
+      "comment" : "Remote row title",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не хостинг"
+          }
+        }
+      }
+    },
+    "Not connected: run %@ or set a token" : {
+      "comment" : "Remote row status; argument is a shell command",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не подключено: выполните %@ или задайте token"
+          }
+        }
+      }
+    },
+    "OK" : {
+      "comment" : "Alert button",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ОК"
+          }
+        }
+      }
+    },
+    "Open" : {
+      "comment" : "Pull request state",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыт"
+          }
+        }
+      }
+    },
+    "Open in Browser" : {
+      "comment" : "Button",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть в браузере"
+          }
+        }
+      }
+    },
+    "Open in Editor" : {
+      "comment" : "Conflicts panel action",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть в редакторе"
+          }
+        }
+      }
+    },
+    "Parents: %@" : {
+      "comment" : "Commit details; argument is a list of short hashes",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Родители: %@"
+          }
+        }
+      }
+    },
+    "Personal access token for %@" : {
+      "comment" : "Token field placeholder; argument is the host",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personal access token для %@"
+          }
+        }
+      }
+    },
+    "Pipeline" : {
+      "comment" : "Link to the CI pipeline",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pipeline"
+          }
+        }
+      }
+    },
+    "Previous Difference" : {
+      "comment" : "Diff toolbar button",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Предыдущее различие"
+          }
+        }
+      }
+    },
+    "Prompt copied. Paste it into your agent." : {
+      "comment" : "Notice in the Conflicts panel",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Промпт скопирован. Вставьте его в своего агента."
+          }
+        }
+      }
+    },
+    "Prompt for an AI agent with the conflicted files and the operation context" : {
+      "comment" : "Menu tooltip",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Промпт для ИИ-агента с файлами в конфликте и контекстом операции"
+          }
+        }
+      }
+    },
+    "Pull Requests" : {
+      "comment" : "Tool window title",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pull Requests"
+          }
+        }
+      }
+    },
+    "Push" : {
+      "comment" : "Git menu item",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Push"
+          }
+        }
+      }
+    },
+    "Push %@ to %@ first" : {
+      "comment" : "Sheet hint: branch, remote",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сначала выполните push %@ в %@"
+          }
+        }
+      }
+    },
+    "Push %lld local commits first" : {
+      "comment" : "Sheet hint, number of commits",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Push %lld local commit first"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Push %lld local commits first"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Сначала выполните push %lld локального commit"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Сначала выполните push %lld локальных commit"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Сначала выполните push %lld локальных commit"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Сначала выполните push %lld локальных commit"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Push (⇧⌘K)" : {
+      "comment" : "Branches popover action tooltip",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Push (⇧⌘K)"
+          }
+        }
+      }
+    },
+    "Push 1 local commit first" : {
+      "comment" : "Sheet hint, exactly one commit",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сначала выполните push 1 локального commit"
+          }
+        }
+      }
+    },
+    "Rate limit exceeded, try later" : {
+      "comment" : "Remote row status",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Превышен лимит запросов, попробуйте позже"
+          }
+        }
+      }
+    },
+    "Rebase '%@' onto '%@'" : {
+      "comment" : "Branch menu item: rebase the current branch onto the second one",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rebase «%@» на «%@»"
+          }
+        }
+      }
+    },
+    "Refresh" : {
+      "comment" : "Toolbar tooltip",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обновить"
+          }
+        }
+      }
+    },
+    "Remotes" : {
+      "comment" : "Remotes window header",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remotes"
+          }
+        }
+      }
+    },
+    "Remotes — %@" : {
+      "comment" : "Remotes window title; argument is the project name",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remotes — %@"
+          }
+        }
+      }
+    },
+    "Remotes…" : {
+      "comment" : "Git menu item",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remotes…"
+          }
+        }
+      }
+    },
+    "Rename" : {
+      "comment" : "Branch form confirm button",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переименовать"
+          }
+        }
+      }
+    },
+    "Rename %@" : {
+      "comment" : "Branch form title; argument is the branch name",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переименовать %@"
+          }
+        }
+      }
+    },
+    "Rename…" : {
+      "comment" : "Branch menu item",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переименовать…"
+          }
+        }
+      }
+    },
+    "Request failed (HTTP %@): %@" : {
+      "comment" : "Remote row status: HTTP code, server message",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запрос не выполнен (HTTP %@): %@"
+          }
+        }
+      }
+    },
+    "Resolve Conflicts…" : {
+      "comment" : "Git menu item",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разрешить конфликты…"
+          }
+        }
+      }
+    },
+    "Revert Commit" : {
+      "comment" : "Log context menu item",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revert commit"
+          }
+        }
+      }
+    },
+    "Reviewers: %@" : {
+      "comment" : "Pull request details; argument is a list of users",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ревьюеры: %@"
+          }
+        }
+      }
+    },
+    "Rollback…" : {
+      "comment" : "Toolbar tooltip",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отменить изменения…"
+          }
+        }
+      }
+    },
+    "Rolled back %lld files" : {
+      "comment" : "Status line after rollback",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Rolled back %lld file"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Rolled back %lld files"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Изменения отменены в %lld файле"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Изменения отменены в %lld файлах"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Изменения отменены в %lld файлах"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Изменения отменены в %lld файлах"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Rolled back 1 file" : {
+      "comment" : "Status line after rollback of one file",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменения отменены в 1 файле"
+          }
+        }
+      }
+    },
+    "Run \"%@\" in Terminal" : {
+      "comment" : "Agent menu item; argument is the agent command",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запустить «%@» в терминале"
+          }
+        }
+      }
+    },
+    "Run in Terminal" : {
+      "comment" : "Agent menu item",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запустить в терминале"
+          }
+        }
+      }
+    },
+    "Save to Keychain" : {
+      "comment" : "Button",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сохранить в Связке ключей"
+          }
+        }
+      }
+    },
+    "Search branches" : {
+      "comment" : "Search field placeholder",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск веток"
+          }
+        }
+      }
+    },
+    "Select a commit" : {
+      "comment" : "Empty state of commit details",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите commit"
+          }
+        }
+      }
+    },
+    "Server unavailable" : {
+      "comment" : "Remote row status",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сервер недоступен"
+          }
+        }
+      }
+    },
+    "Set Token…" : {
+      "comment" : "Button",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Задать token…"
+          }
+        }
+      }
+    },
+    "Show Diff" : {
+      "comment" : "Toolbar tooltip",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать diff"
+          }
+        }
+      }
+    },
+    "Show as List" : {
+      "comment" : "File list mode button",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать списком"
+          }
+        }
+      }
+    },
+    "Show as Tree" : {
+      "comment" : "File list mode button",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать деревом"
+          }
+        }
+      }
+    },
+    "Show diff" : {
+      "comment" : "File row tooltip",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать diff"
+          }
+        }
+      }
+    },
+    "Side-by-side" : {
+      "comment" : "Diff mode: two columns",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В две колонки"
+          }
+        }
+      }
+    },
+    "Started %@ in the terminal." : {
+      "comment" : "Notice in the Conflicts panel; argument is the agent command",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ запущен в терминале."
+          }
+        }
+      }
+    },
+    "Subject" : {
+      "comment" : "Log table column",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сообщение"
+          }
+        }
+      }
+    },
+    "Take the incoming version of the selected files" : {
+      "comment" : "Button tooltip",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Взять входящую версию выбранных файлов"
+          }
+        }
+      }
+    },
+    "Target branch" : {
+      "comment" : "Picker label",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Целевая ветка"
+          }
+        }
+      }
+    },
+    "Text or hash" : {
+      "comment" : "Log filter placeholder",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Текст или хеш"
+          }
+        }
+      }
+    },
+    "The branch will be deleted on the remote." : {
+      "comment" : "Delete confirmation details",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ветка будет удалена на remote."
+          }
+        }
+      }
+    },
+    "The selected files are already fixed by hand: stage them as they are" : {
+      "comment" : "Button tooltip",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбранные файлы уже исправлены вручную: добавить их в индекс как есть"
+          }
+        }
+      }
+    },
+    "The terminal is not available: the prompt is copied instead." : {
+      "comment" : "Notice in the Conflicts panel",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Терминал недоступен: промпт скопирован."
+          }
+        }
+      }
+    },
+    "The upstream branch was deleted" : {
+      "comment" : "Tooltip of the gone marker",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upstream-ветка удалена"
+          }
+        }
+      }
+    },
+    "Title" : {
+      "comment" : "Pull request title field",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заголовок"
+          }
+        }
+      }
+    },
+    "Token from %@ rejected (HTTP %@)" : {
+      "comment" : "Remote row status: token source, HTTP code",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token из %@ отклонён (HTTP %@)"
+          }
+        }
+      }
+    },
+    "Trust this certificate of %@" : {
+      "comment" : "Button; argument is the host",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Доверять этому сертификату %@"
+          }
+        }
+      }
+    },
+    "Unexpected response: %@" : {
+      "comment" : "Remote row status; argument is the error message",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Неожиданный ответ: %@"
+          }
+        }
+      }
+    },
+    "Unified" : {
+      "comment" : "Diff mode: one column",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В одну колонку"
+          }
+        }
+      }
+    },
+    "Unknown · %@" : {
+      "comment" : "Remote row title; argument is the host",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Неизвестен · %@"
+          }
+        }
+      }
+    },
+    "Untrusted certificate of %@" : {
+      "comment" : "Remote row status; argument is the host",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Недоверенный сертификат %@"
+          }
+        }
+      }
+    },
+    "Update" : {
+      "comment" : "Branches popover action",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обновить"
+          }
+        }
+      }
+    },
+    "Update (⌘T)" : {
+      "comment" : "Branches popover action tooltip",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обновить (⌘T)"
+          }
+        }
+      }
+    },
+    "Update Project" : {
+      "comment" : "Git menu item",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обновить проект"
+          }
+        }
+      }
+    },
+    "Working…" : {
+      "comment" : "Log status line while an action runs",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выполняется…"
+          }
+        }
+      }
+    },
+    "You have no open %@s" : {
+      "comment" : "Empty list; argument is PR or MR",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "У вас нет открытых %@"
+          }
+        }
+      }
+    },
+    "collapsed" : {
+      "comment" : "Accessibility value of a folder row",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "свёрнуто"
+          }
+        }
+      }
+    },
+    "expanded" : {
+      "comment" : "Accessibility value of a folder row",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "развёрнуто"
+          }
+        }
+      }
+    },
+    "gone" : {
+      "comment" : "Marker: the upstream branch no longer exists",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "удалена"
+          }
+        }
+      }
+    },
+    "on %@" : {
+      "comment" : "Target branch location; argument is the remote name",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "на %@"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

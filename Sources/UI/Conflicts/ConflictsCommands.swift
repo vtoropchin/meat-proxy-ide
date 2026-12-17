@@ -10,7 +10,7 @@ extension Command {
     /// cherry-pick или revert.
     public static var conflictsResolve: Command {
         .projectWindow(
-            .conflictsResolve, "Resolve Conflicts…", MenuPlacement(.git, group: 2, order: 100),
+            .conflictsResolve, String(localized: "Resolve Conflicts…", table: "UIGit", comment: "Git menu item"), MenuPlacement(.git, group: 2, order: 100),
             isEnabled: { window in
                 (window.context.repository?.operation ?? .none) != .none && window.context.layout.zone(of: .conflicts) != nil
             },

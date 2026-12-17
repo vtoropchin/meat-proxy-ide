@@ -67,23 +67,23 @@ struct BranchStatusButton: View {
             BranchButtonLabel(text: text)
         }
         .buttonStyle(.icon(.fitting(horizontal: 4, vertical: 2)))
-        .help("Git branches")
+        .help(String(localized: "Git branches", table: "UIGit", comment: "Branch widget tooltip"))
         .branchesPopover(branches, isPresented: $isPresented, arrowEdge: .top)
         .alert(
             branches.failure?.title ?? "", isPresented: failurePresented, presenting: branches.failure
         ) { _ in
-            Button("OK") { branches.dismissFailure() }
+            Button(String(localized: "OK", table: "UIGit", comment: "Alert button")) { branches.dismissFailure() }
         } message: { failure in
             Text(failure.details.isEmpty ? failure.explanation : "\(failure.explanation)\n\n\(failure.details)")
         }
         .alert(
-            "Branch \(branches.unmergedBranch?.name ?? "") is not fully merged", isPresented: unmergedPresented,
+            String(localized: "Branch \(branches.unmergedBranch?.name ?? "") is not fully merged", table: "UIGit", comment: "Alert title; argument is the branch name"), isPresented: unmergedPresented,
             presenting: branches.unmergedBranch
         ) { entry in
-            Button("Delete Anyway", role: .destructive) { Task { await branches.delete(entry, force: true) } }
-            Button("Cancel", role: .cancel) { branches.dismissUnmergedBranch() }
+            Button(String(localized: "Delete Anyway", table: "UIGit", comment: "Alert button"), role: .destructive) { Task { await branches.delete(entry, force: true) } }
+            Button(String(localized: "Cancel", table: "UIGit", comment: "Alert button"), role: .cancel) { branches.dismissUnmergedBranch() }
         } message: { _ in
-            Text("Its commits will be lost unless another branch contains them.")
+            Text("Its commits will be lost unless another branch contains them.", tableName: "UIGit", comment: "Alert message")
         }
     }
 
@@ -118,7 +118,7 @@ struct BranchTitleButton: View {
             .foregroundStyle(Color.theme(.textPrimary))
         }
         .buttonStyle(.icon(.fitting(horizontal: 6, vertical: 4), cornerRadius: 6))
-        .help("Git branches")
+        .help(String(localized: "Git branches", table: "UIGit", comment: "Branch widget tooltip"))
         .branchesPopover(branches, isPresented: $isPresented, arrowEdge: .bottom)
     }
 }

@@ -12,7 +12,7 @@ extension PanelDescriptor {
     /// in Terminal» (например `claude`), читается при каждом запуске (настройка Main).
     public static func conflictsPanel(agentCommand: @escaping @MainActor () -> String) -> PanelDescriptor {
         PanelDescriptor(
-            id: .conflicts, title: "Conflicts", zone: .bottom, order: 250, symbol: "exclamationmark.triangle"
+            id: .conflicts, title: String(localized: "Conflicts", table: "UIGit", comment: "Tool window title"), zone: .bottom, order: 250, symbol: "exclamationmark.triangle"
         ) { context in
             guard context.repository != nil else { return NSView() }
             return ConflictsPanelView(context: context, agentCommand: agentCommand)
@@ -47,7 +47,8 @@ public final class ConflictsPanelView: NSView {
                     copyPrompt: { [weak self] in self?.copyPrompt() },
                     runAgent: { [weak self] in self?.runAgentInTerminal() },
                     openFile: { [weak self] path in self?.context.openFile(path) },
-                    agentTitle: { [weak self] in self.map { "Run \"\($0.agentName)\" in Terminal" } ?? "Run in Terminal" })))
+                    agentTitle: { [weak self] in self.map { String(localized: "Run \"\($0.agentName)\" in Terminal", table: "UIGit", comment: "Agent menu item; argument is the agent command") }
+                        ?? String(localized: "Run in Terminal", table: "UIGit", comment: "Agent menu item") })))
         host.translatesAutoresizingMaskIntoConstraints = false
         addSubview(host)
         NSLayoutConstraint.activate([
@@ -72,7 +73,7 @@ public final class ConflictsPanelView: NSView {
     func copyPrompt() {
         pasteboard.clearContents()
         pasteboard.setString(model.agentPrompt, forType: .string)
-        agentNotice.text = "Prompt copied. Paste it into your agent."
+        agentNotice.text = String(localized: "Prompt copied. Paste it into your agent.", table: "UIGit", comment: "Notice in the Conflicts panel")
     }
 
     /// Открыть панель Terminal и запустить агента с промптом в новой вкладке. Терминала нет —
@@ -80,7 +81,7 @@ public final class ConflictsPanelView: NSView {
     func runAgentInTerminal() {
         guard context.layout.zone(of: .terminal) != nil else {
             copyPrompt()
-            agentNotice.text = "No terminal panel: the prompt is copied instead."
+            agentNotice.text = String(localized: "No terminal panel: the prompt is copied instead.", table: "UIGit", comment: "Notice in the Conflicts panel")
             return
         }
         // Терминал в той же нижней зоне вытеснит эту панель из окна: окно запоминается до показа.
@@ -91,7 +92,7 @@ public final class ConflictsPanelView: NSView {
             guard let self else { return }
             guard let terminal = window?.contentView.flatMap(TerminalPanelView.find(in:)) else {
                 self.copyPrompt()
-                self.agentNotice.text = "The terminal is not available: the prompt is copied instead."
+                self.agentNotice.text = String(localized: "The terminal is not available: the prompt is copied instead.", table: "UIGit", comment: "Notice in the Conflicts panel")
                 return
             }
             let line: String
@@ -99,12 +100,12 @@ public final class ConflictsPanelView: NSView {
                 line = AgentShellCommand.line(agent: self.agentName, promptFile: try AgentShellCommand.writePrompt(self.model.agentPrompt))
             } catch {
                 self.copyPrompt()
-                self.agentNotice.text = "Could not save the prompt for the agent: it is copied instead."
+                self.agentNotice.text = String(localized: "Could not save the prompt for the agent: it is copied instead.", table: "UIGit", comment: "Notice in the Conflicts panel")
                 return
             }
             terminal.run(line)
             terminal.focusTerminal()
-            self.agentNotice.text = "Started \(self.agentName) in the terminal."
+            self.agentNotice.text = String(localized: "Started \(self.agentName) in the terminal.", table: "UIGit", comment: "Notice in the Conflicts panel; argument is the agent command")
         }
     }
 }
@@ -146,7 +147,7 @@ struct ConflictsView: View {
         .background(Color.theme(.panelBackground))
         .task(id: model.repository.revision) { await model.refreshDetails() }
         .alert(model.failure?.title ?? "", isPresented: failurePresented, presenting: model.failure) { _ in
-            Button("OK") { model.dismissFailure() }
+            Button(String(localized: "OK", table: "UIGit", comment: "Alert button")) { model.dismissFailure() }
         } message: { failure in
             Text(failure.details.isEmpty ? failure.explanation : "\(failure.explanation)\n\n\(failure.details)")
         }
@@ -161,7 +162,7 @@ struct ConflictsView: View {
             Image(systemName: "checkmark.circle")
                 .font(.system(size: 22))
                 .foregroundStyle(Color.theme(.textSecondary))
-            Text("No merge or rebase in progress")
+            Text("No merge or rebase in progress", tableName: "UIGit", comment: "Empty state of the Conflicts panel")
                 .foregroundStyle(Color.theme(.textSecondary))
             if let notice = model.notice {
                 Text(notice).font(.system(size: 11)).foregroundStyle(Color.theme(.textSecondary))
@@ -189,39 +190,43 @@ struct ConflictsView: View {
         if let text = notice.text { return text }
         if let notice = model.notice { return notice }
         let count = model.files.count
-        if count == 0 { return "All conflicts are resolved. Continue the operation or abort it." }
-        return count == 1 ? "1 conflicted file" : "\(count) conflicted files"
+        if count == 0 { return String(localized: "All conflicts are resolved. Continue the operation or abort it.", table: "UIGit", comment: "Conflicts panel summary") }
+        return count == 1 ? String(localized: "1 conflicted file", table: "UIGit", comment: "Conflicts panel summary, exactly one") : String(localized: "\(count) conflicted files", table: "UIGit", comment: "Conflicts panel summary")
     }
 
     private var toolbar: some View {
         HStack(spacing: 6) {
-            Button("Accept Yours") { Task { await model.accept(.yours) } }
+            Button(String(localized: "Accept Yours", table: "UIGit", comment: "Conflicts panel action")) { Task { await model.accept(.yours) } }
                 .help(sideHelp(.yours))
                 .disabled(!model.canResolveSelection)
-            Button("Accept Theirs") { Task { await model.accept(.theirs) } }
+            Button(String(localized: "Accept Theirs", table: "UIGit", comment: "Conflicts panel action")) { Task { await model.accept(.theirs) } }
                 .help(sideHelp(.theirs))
                 .disabled(!model.canResolveSelection)
-            Button("Mark as Resolved") { Task { await model.markResolved() } }
-                .help("The selected files are already fixed by hand: stage them as they are")
+            Button(String(localized: "Mark as Resolved", table: "UIGit", comment: "Conflicts panel action")) { Task { await model.markResolved() } }
+                .help(String(localized: "The selected files are already fixed by hand: stage them as they are", table: "UIGit", comment: "Button tooltip"))
                 .disabled(!model.canResolveSelection)
             Spacer()
-            Menu("Ask Agent") {
-                Button("Copy Prompt") { actions.copyPrompt() }
+            Menu(String(localized: "Ask Agent", table: "UIGit", comment: "Conflicts panel menu")) {
+                Button(String(localized: "Copy Prompt", table: "UIGit", comment: "Conflicts panel action")) { actions.copyPrompt() }
                 Button(actions.agentTitle()) { actions.runAgent() }
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
             .disabled(model.files.isEmpty)
-            .help("Prompt for an AI agent with the conflicted files and the operation context")
+            .help(String(localized: "Prompt for an AI agent with the conflicted files and the operation context", table: "UIGit", comment: "Menu tooltip"))
         }
         .disabled(model.isBusy)
         .controlSize(.small)
     }
 
     private func sideHelp(_ side: ConflictSide) -> String {
-        let base = side == .yours ? "Keep your version of the selected files" : "Take the incoming version of the selected files"
+        let base = side == .yours
+            ? String(localized: "Keep your version of the selected files", table: "UIGit", comment: "Button tooltip")
+            : String(localized: "Take the incoming version of the selected files", table: "UIGit", comment: "Button tooltip")
         guard model.operation == .rebase else { return base }
-        return base + (side == .yours ? " (your commit being rebased)" : " (the branch you rebase onto)")
+        return base + " " + (side == .yours
+            ? String(localized: "(your commit being rebased)", table: "UIGit", comment: "Button tooltip suffix during rebase: what \"yours\" means")
+            : String(localized: "(the branch you rebase onto)", table: "UIGit", comment: "Button tooltip suffix during rebase: what \"theirs\" means"))
     }
 
     private var fileList: some View {
@@ -255,11 +260,11 @@ struct ConflictsView: View {
 
     @ViewBuilder
     private func rowMenu(_ file: ConflictFile) -> some View {
-        Button("Accept Yours") { Task { await model.accept(.yours, paths: [file.path]) } }
-        Button("Accept Theirs") { Task { await model.accept(.theirs, paths: [file.path]) } }
-        Button("Mark as Resolved") { Task { await model.markResolved(paths: [file.path]) } }
+        Button(String(localized: "Accept Yours", table: "UIGit", comment: "Conflicts panel action")) { Task { await model.accept(.yours, paths: [file.path]) } }
+        Button(String(localized: "Accept Theirs", table: "UIGit", comment: "Conflicts panel action")) { Task { await model.accept(.theirs, paths: [file.path]) } }
+        Button(String(localized: "Mark as Resolved", table: "UIGit", comment: "Conflicts panel action")) { Task { await model.markResolved(paths: [file.path]) } }
         Divider()
-        Button("Open in Editor") { actions.openFile(file.path) }
+        Button(String(localized: "Open in Editor", table: "UIGit", comment: "Conflicts panel action")) { actions.openFile(file.path) }
     }
 
     private var footer: some View {
@@ -268,7 +273,7 @@ struct ConflictsView: View {
             if model.operation != .merge {
                 Button(model.title(for: .skip)) { Task { await model.control(.skip) } }
                     .disabled(!model.canSkip)
-                    .help("Drop the commit that stopped on conflicts and go on")
+                    .help(String(localized: "Drop the commit that stopped on conflicts and go on", table: "UIGit", comment: "Button tooltip"))
             }
             Button(model.title(for: .abort)) { Task { await model.control(.abort) } }
                 .disabled(!model.canAbort)

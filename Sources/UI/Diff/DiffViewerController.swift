@@ -47,7 +47,7 @@ public final class DiffViewerController {
         let sameSource = self.source == source
         self.source = source
         if !sameSource {
-            view.showMessage("Loading…", path: source.path, isLoading: true)
+            view.showMessage(String(localized: "Loading…", table: "UIGit", comment: "Diff placeholder while loading"), path: source.path, isLoading: true)
         }
         load(source, selection: selection)
     }
@@ -104,15 +104,15 @@ public final class DiffViewerController {
             highlightSyntax(of: document)
         case .success(.identical):
             view.discardPendingEntry()
-            view.showMessage("Contents are identical", path: source.path)
+            view.showMessage(String(localized: "Contents are identical", table: "UIGit", comment: "Diff placeholder"), path: source.path)
         case .failure(is CancellationError):
             return
         case .failure(let error as GitError):
             view.discardPendingEntry()
-            view.showMessage(error.message.isEmpty ? "Cannot load diff" : error.message, path: source.path)
+            view.showMessage(error.message.isEmpty ? String(localized: "Cannot load diff", table: "UIGit", comment: "Diff placeholder on error") : error.message, path: source.path)
         case .failure(let error):
             view.discardPendingEntry()
-            view.showMessage("Cannot load diff: \(error)", path: source.path)
+            view.showMessage(String(localized: "Cannot load diff: \(String(describing: error))", table: "UIGit", comment: "Diff placeholder on error; argument is the error"), path: source.path)
         }
         reportScope()
     }

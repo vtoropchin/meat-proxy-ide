@@ -19,7 +19,7 @@ struct CommitDetailsView: View {
             if let details = model.details {
                 content(details)
             } else {
-                Text("Select a commit")
+                Text("Select a commit", tableName: "UIGit", comment: "Empty state of commit details")
                     .font(.system(size: 12))
                     .foregroundStyle(Color.theme(.textDisabled))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -51,7 +51,7 @@ struct CommitDetailsView: View {
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(Color.theme(.textSecondary))
                     if !commit.parents.isEmpty {
-                        Text("Parents: " + commit.parents.map { $0.short() }.joined(separator: ", "))
+                        Text(String(localized: "Parents: \(commit.parents.map { $0.short() }.joined(separator: ", "))", table: "UIGit", comment: "Commit details; argument is a list of short hashes"))
                             .font(.system(size: 11, design: .monospaced))
                             .foregroundStyle(Color.theme(.textSecondary))
                     }
@@ -69,10 +69,10 @@ struct CommitDetailsView: View {
     @ViewBuilder
     private func files(_ details: CommitDetails) -> some View {
         if let error = details.filesError {
-            message(error.message.isEmpty ? "Cannot load files" : error.message)
+            message(error.message.isEmpty ? String(localized: "Cannot load files", table: "UIGit", comment: "Commit details error") : error.message)
         } else if let files = details.files {
             if files.isEmpty {
-                message("No changed files")
+                message(String(localized: "No changed files", table: "UIGit", comment: "Commit details empty state"))
             } else {
                 VStack(spacing: 0) {
                     FileListModeBar(mode: model.fileListMode.mode) { model.toggleFileListMode() }
@@ -80,7 +80,7 @@ struct CommitDetailsView: View {
                 }
             }
         } else {
-            message("Loading…")
+            message(String(localized: "Loading…", table: "UIGit", comment: "Commit details loading"))
         }
     }
 
@@ -168,7 +168,9 @@ struct FileListModeBar: View {
     }
 
     static func title(for mode: CommitFileListViewMode) -> String {
-        mode == .tree ? "Show as List" : "Show as Tree"
+        mode == .tree
+            ? String(localized: "Show as List", table: "UIGit", comment: "File list mode button")
+            : String(localized: "Show as Tree", table: "UIGit", comment: "File list mode button")
     }
 
     var body: some View {
@@ -208,7 +210,10 @@ struct DirectoryRow: View {
                     .frame(maxHeight: .infinity)
             }
             .buttonStyle(.icon(.fitting(horizontal: 0, vertical: 0)))
-            .accessibilityLabel(isExpanded ? "Collapse \(title)" : "Expand \(title)")
+            .accessibilityLabel(
+                isExpanded
+                    ? String(localized: "Collapse \(title)", table: "UIGit", comment: "Accessibility: collapse folder; argument is the folder name")
+                    : String(localized: "Expand \(title)", table: "UIGit", comment: "Accessibility: expand folder; argument is the folder name"))
             Image(systemName: "folder")
                 .font(.system(size: 11))
                 .foregroundStyle(Color.theme(.textSecondary))
