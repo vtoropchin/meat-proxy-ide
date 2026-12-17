@@ -14,7 +14,7 @@ final class DiffGutterView: NSView {
     static let width: CGFloat = 26
 
     /// Подсказка флажка блока: щелчок включает или исключает блок изменений из коммита.
-    nonisolated static let checkboxToolTip = "Include in Commit"
+    nonisolated static let checkboxToolTip = String(localized: "Include in Commit", table: "UIGit", comment: "Checkbox tooltip in the diff gutter")
 
     var blocks: [Block] = [] {
         didSet {

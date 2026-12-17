@@ -10,7 +10,7 @@ extension PanelDescriptor {
         makeModel: @escaping @MainActor (Repository) -> PullRequestListModel
     ) -> PanelDescriptor {
         PanelDescriptor(
-            id: .pullRequests, title: "Pull Requests", zone: .left, order: 300,
+            id: .pullRequests, title: String(localized: "Pull Requests", table: "UIGit", comment: "Tool window title"), zone: .left, order: 300,
             icon: .octicon(.gitPullRequest)
         ) { context in
             guard let repository = context.repository else { return NSView() }
@@ -154,7 +154,7 @@ struct PullRequestsView: View {
 
     private var toolbar: some View {
         HStack(spacing: 6) {
-            Picker("Filter", selection: $model.filter) {
+            Picker(String(localized: "Filter", table: "UIGit", comment: "Picker label"), selection: $model.filter) {
                 ForEach(PullRequestFilter.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.menu)
@@ -171,8 +171,8 @@ struct PullRequestsView: View {
                 Image(systemName: "arrow.clockwise")
             }
             .buttonStyle(.icon)
-            .help("Refresh")
-            .accessibilityLabel("Refresh")
+            .help(String(localized: "Refresh", table: "UIGit", comment: "Button tooltip"))
+            .accessibilityLabel(String(localized: "Refresh", table: "UIGit", comment: "Accessibility label"))
             .disabled(model.isRefreshing)
         }
         .padding(.horizontal, 8)
@@ -222,7 +222,7 @@ struct CurrentBranchCIView: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
                 Image(systemName: "arrow.triangle.branch").foregroundStyle(Color.theme(.textSecondary))
-                Text(model.currentBranch ?? "Detached HEAD")
+                Text(model.currentBranch ?? String(localized: "Detached HEAD", table: "UIGit", comment: "Current branch placeholder when HEAD is detached"))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Color.theme(.textPrimary))
                     .lineLimit(1)
@@ -244,9 +244,9 @@ struct CurrentBranchCIView: View {
                         .foregroundStyle(Color.theme(.textSecondary))
                         .lineLimit(1)
                 } else if model.currentBranchCommit == nil {
-                    Text("No commits").font(.system(size: 11)).foregroundStyle(Color.theme(.textSecondary))
+                    Text("No commits", tableName: "UIGit", comment: "Current branch has no commits").font(.system(size: 11)).foregroundStyle(Color.theme(.textSecondary))
                 } else {
-                    Text("CI status unknown").font(.system(size: 11)).foregroundStyle(Color.theme(.textSecondary))
+                    Text("CI status unknown", tableName: "UIGit", comment: "CI placeholder").font(.system(size: 11)).foregroundStyle(Color.theme(.textSecondary))
                 }
                 if let commit = model.currentBranchCommit {
                     Text(commit.short()).font(.system(size: 11, design: .monospaced))
@@ -257,7 +257,7 @@ struct CurrentBranchCIView: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Current branch CI")
+        .accessibilityLabel(String(localized: "Current branch CI", table: "UIGit", comment: "Accessibility label"))
     }
 }
 
@@ -282,7 +282,7 @@ struct PullRequestListView: View {
                     .hoverListRow(isSelected: model.selectedNumber == item.pullRequest.number)
                     .tag(item.pullRequest.number)
                     .contextMenu {
-                        Button("Open in Browser") { BrowserLink.open(item.pullRequest.webURL) }
+                        Button(String(localized: "Open in Browser", table: "UIGit", comment: "Button")) { BrowserLink.open(item.pullRequest.webURL) }
                     }
             }
             .listStyle(.plain)
@@ -293,9 +293,9 @@ struct PullRequestListView: View {
     private var emptyText: String {
         let name = model.connection?.target.kind.pullRequestAbbreviation ?? "PR"
         return switch model.filter {
-        case .all: "No open \(name)s"
-        case .mine: model.user == nil ? "Cannot tell who you are on the server" : "You have no open \(name)s"
-        case .reviewRequested: model.user == nil ? "Cannot tell who you are on the server" : "No reviews requested"
+        case .all: String(localized: "No open \(name)s", table: "UIGit", comment: "Empty list; argument is PR or MR")
+        case .mine: model.user == nil ? String(localized: "Cannot tell who you are on the server", table: "UIGit", comment: "Empty list: the user is unknown") : String(localized: "You have no open \(name)s", table: "UIGit", comment: "Empty list; argument is PR or MR")
+        case .reviewRequested: model.user == nil ? String(localized: "Cannot tell who you are on the server", table: "UIGit", comment: "Empty list: the user is unknown") : String(localized: "No reviews requested", table: "UIGit", comment: "Empty list")
         }
     }
 }
@@ -308,7 +308,7 @@ struct PullRequestRow: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 4) {
                 if item.pullRequest.isDraft {
-                    Text("Draft").font(.system(size: 10, weight: .medium))
+                    Text("Draft", tableName: "UIGit", comment: "Badge of a draft pull request").font(.system(size: 10, weight: .medium))
                         .padding(.horizontal, 4)
                         .background(Color.theme(.hoverBackground), in: RoundedRectangle(cornerRadius: 3))
                         .foregroundStyle(Color.theme(.textSecondary))
@@ -345,6 +345,15 @@ struct PullRequestDetailsView: View {
         }
     }
 
+    private static func stateTitle(_ pullRequest: PullRequest) -> String {
+        if pullRequest.isDraft { return String(localized: "Draft", table: "UIGit", comment: "Badge of a draft pull request") }
+        return switch pullRequest.state {
+        case .open: String(localized: "Open", table: "UIGit", comment: "Pull request state")
+        case .closed: String(localized: "Closed", table: "UIGit", comment: "Pull request state")
+        case .merged: String(localized: "Merged", table: "UIGit", comment: "Pull request state")
+        }
+    }
+
     private func header(_ item: PullRequestListItem) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(item.pullRequest.title)
@@ -352,7 +361,7 @@ struct PullRequestDetailsView: View {
                 .foregroundStyle(Color.theme(.textPrimary))
                 .textSelection(.enabled)
             Text(
-                "#\(item.pullRequest.number) · \(item.pullRequest.isDraft ? "Draft" : item.pullRequest.state.rawValue.capitalized) · \(item.author)"
+                "#\(item.pullRequest.number) · \(Self.stateTitle(item.pullRequest)) · \(item.author)"
             )
             .font(.system(size: 11))
             .foregroundStyle(Color.theme(.textSecondary))
@@ -360,11 +369,11 @@ struct PullRequestDetailsView: View {
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundStyle(Color.theme(.textSecondary))
             if !item.reviewers.isEmpty {
-                Text("Reviewers: \(item.reviewers.joined(separator: ", "))")
+                Text(String(localized: "Reviewers: \(item.reviewers.joined(separator: ", "))", table: "UIGit", comment: "Pull request details; argument is a list of users"))
                     .font(.system(size: 11))
                     .foregroundStyle(Color.theme(.textSecondary))
             }
-            Button("Open in Browser") { BrowserLink.open(item.pullRequest.webURL) }
+            Button(String(localized: "Open in Browser", table: "UIGit", comment: "Button")) { BrowserLink.open(item.pullRequest.webURL) }
                 .controlSize(.small)
         }
     }
@@ -372,11 +381,11 @@ struct PullRequestDetailsView: View {
     @ViewBuilder private var checks: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
-                Text("Checks").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.theme(.textSecondary))
+                Text("Checks", tableName: "UIGit", comment: "Section header: CI checks").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.theme(.textSecondary))
                 if let status = model.selectedCI {
                     CIBadge(state: status.state)
                     if let url = status.webURL {
-                        Button("Pipeline") { BrowserLink.open(url) }.buttonStyle(.link).font(.system(size: 11))
+                        Button(String(localized: "Pipeline", table: "UIGit", comment: "Link to the CI pipeline")) { BrowserLink.open(url) }.buttonStyle(.link).font(.system(size: 11))
                     }
                 }
             }
@@ -394,19 +403,19 @@ struct PullRequestDetailsView: View {
                     }
                 }
                 if status.checks.isEmpty {
-                    Text("No checks").font(.system(size: 11)).foregroundStyle(Color.theme(.textDisabled))
+                    Text("No checks", tableName: "UIGit", comment: "No CI checks").font(.system(size: 11)).foregroundStyle(Color.theme(.textDisabled))
                 }
             } else if model.files == .loading {
                 ProgressView().controlSize(.small)
             } else {
-                Text("CI status unknown").font(.system(size: 11)).foregroundStyle(Color.theme(.textDisabled))
+                Text("CI status unknown", tableName: "UIGit", comment: "CI placeholder").font(.system(size: 11)).foregroundStyle(Color.theme(.textDisabled))
             }
         }
     }
 
     @ViewBuilder private var files: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("Files").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.theme(.textSecondary))
+            Text("Files", tableName: "UIGit", comment: "Section header: changed files").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.theme(.textSecondary))
             switch model.files {
             case .loading?, nil:
                 ProgressView().controlSize(.small)
@@ -414,7 +423,7 @@ struct PullRequestDetailsView: View {
                 Text(message).font(.system(size: 11)).foregroundStyle(Color.theme(.statusError))
             case .loaded(let changed)?:
                 if changed.isEmpty {
-                    Text("No changes").font(.system(size: 11)).foregroundStyle(Color.theme(.textDisabled))
+                    Text("No changes", tableName: "UIGit", comment: "Pull request has no changed files").font(.system(size: 11)).foregroundStyle(Color.theme(.textDisabled))
                 }
                 ForEach(changed) { file in
                     Button {
@@ -433,7 +442,7 @@ struct PullRequestDetailsView: View {
                     }
                     .buttonStyle(.icon(.fitting(horizontal: 4, vertical: 2)))
                     .background(file.path == model.openedFile ? Color.theme(.selectionBackground) : .clear)
-                    .help("Show diff")
+                    .help(String(localized: "Show diff", table: "UIGit", comment: "File row tooltip"))
                 }
             }
         }
@@ -482,12 +491,12 @@ enum CIText {
         let count = { (state: CIState) in status.checks.filter { $0.state == state }.count }
         let detail: String =
             switch status.state {
-            case .failure: "\(count(.failure)) of \(total) failed"
+            case .failure: String(localized: "\(count(.failure)) of \(total) failed", table: "UIGit", comment: "CI summary: failed checks, total")
             case .running, .pending:
-                "\(count(.success)) of \(total) passed, \(count(.running) + count(.pending)) in progress"
-            case .success: total == 1 ? "1 check" : "\(total) checks"
-            case .canceled: "\(count(.canceled)) of \(total) canceled"
-            case .skipped, .none: "\(total) skipped"
+                String(localized: "\(count(.success)) of \(total) passed, \(count(.running) + count(.pending)) in progress", table: "UIGit", comment: "CI summary: passed, total, running")
+            case .success: total == 1 ? String(localized: "1 check", table: "UIGit", comment: "CI summary, exactly one") : String(localized: "\(total) checks", table: "UIGit", comment: "CI summary")
+            case .canceled: String(localized: "\(count(.canceled)) of \(total) canceled", table: "UIGit", comment: "CI summary: canceled checks, total")
+            case .skipped, .none: String(localized: "\(total) skipped", table: "UIGit", comment: "CI summary: number of skipped checks")
             }
         return "\(status.state.title): \(detail)"
     }

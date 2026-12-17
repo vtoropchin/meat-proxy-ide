@@ -5,7 +5,7 @@ extension PanelDescriptor {
     /// Панель коммита (слева, вместо заглушки `.commit`). История сообщений хранится
     /// по проекту в `historyStore` (реализация — в Main).
     public static func commitPanel(historyStore: any CommitMessageHistoryStore) -> PanelDescriptor {
-        PanelDescriptor(id: .commit, title: "Commit", zone: .left, order: 200, icon: .octicon(.gitCommit)) { context in
+        PanelDescriptor(id: .commit, title: String(localized: "Commit", table: "UIGit", comment: "Tool window title"), zone: .left, order: 200, icon: .octicon(.gitCommit)) { context in
             guard let repository = context.repository else { return NSView() }
             let editor = context.editor
             let view = CommitPanelView(

@@ -9,9 +9,9 @@ extension Command {
     /// Заменяют заглушки `push` и `updateProject` из `CommandRegistry.standard`.
     public static var branchSyncCommands: [Command] {
         [
-            sync(.updateProject, "Update Project", order: 300) { await $0.updateProject() },
-            sync(.push, "Push", order: 200) { await $0.push() },
-            sync(.branchesFetch, "Fetch", order: 400) { await $0.fetch() },
+            sync(.updateProject, String(localized: "Update Project", table: "UIGit", comment: "Git menu item"), order: 300) { await $0.updateProject() },
+            sync(.push, String(localized: "Push", table: "UIGit", comment: "Git menu item"), order: 200) { await $0.push() },
+            sync(.branchesFetch, String(localized: "Fetch", table: "UIGit", comment: "Git menu item"), order: 400) { await $0.fetch() },
         ]
     }
 

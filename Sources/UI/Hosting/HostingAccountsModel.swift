@@ -42,36 +42,36 @@ public enum HostingAccountsPresenter {
         }
         switch status.state {
         case .notHosting:
-            return row("Not a hosting", "Local or unsupported address", .neutral, .none)
+            return row(String(localized: "Not a hosting", table: "UIGit", comment: "Remote row title"), String(localized: "Local or unsupported address", table: "UIGit", comment: "Remote row status"), .neutral, .none)
         case .unknownHosting(let host):
-            return row("Unknown · \(host)", "Hosting not recognized: choose GitHub or GitLab", .warning, .chooseKind(host: host))
+            return row(String(localized: "Unknown · \(host)", table: "UIGit", comment: "Remote row title; argument is the host"), String(localized: "Hosting not recognized: choose GitHub or GitLab", table: "UIGit", comment: "Remote row status"), .warning, .chooseKind(host: host))
         case .noCredentials(let target):
             let cli = target.kind == .github ? "gh auth login" : "glab auth login"
-            return row(hosting(target), "Not connected: run \(cli) or set a token", .warning, .enterToken(target))
+            return row(hosting(target), String(localized: "Not connected: run \(cli) or set a token", table: "UIGit", comment: "Remote row status; argument is a shell command"), .warning, .enterToken(target))
         case .connected(let target, let account, let source):
             let name = account.displayName.map { " (\($0))" } ?? ""
-            return row(hosting(target), "@\(account.username)\(name) · via \(source.displayName)", .connected, .none)
+            return row(hosting(target), String(localized: "@\(account.username)\(name) · via \(source.displayName)", table: "UIGit", comment: "Remote row status: username, display name in parentheses or empty, token source"), .connected, .none)
         case .failed(let target, let error, let source):
             let action: HostingAccountRow.Action
             let text: String
             switch error.kind {
             case .unauthorized:
-                text = "Token from \(source.displayName) rejected (HTTP \(error.statusCode ?? 401))"
+                text = String(localized: "Token from \(source.displayName) rejected (HTTP \(String(error.statusCode ?? 401)))", table: "UIGit", comment: "Remote row status: token source, HTTP code")
                 action = .enterToken(target)
             case .untrustedCertificate:
-                text = "Untrusted certificate of \(target.host)"
+                text = String(localized: "Untrusted certificate of \(target.host)", table: "UIGit", comment: "Remote row status; argument is the host")
                 action = error.certificateFingerprint.map { .trustCertificate(host: target.host, fingerprint: $0) } ?? .none
             case .networkUnavailable:
-                text = "Server unavailable"
+                text = String(localized: "Server unavailable", table: "UIGit", comment: "Remote row status")
                 action = .none
             case .rateLimited:
-                text = "Rate limit exceeded, try later"
+                text = String(localized: "Rate limit exceeded, try later", table: "UIGit", comment: "Remote row status")
                 action = .none
             case .notFound, .rejected:
-                text = "Request failed (HTTP \(error.statusCode.map(String.init) ?? "?")): \(error.message)"
+                text = String(localized: "Request failed (HTTP \(error.statusCode.map(String.init) ?? "?")): \(error.message)", table: "UIGit", comment: "Remote row status: HTTP code, server message")
                 action = .none
             case .unexpectedResponse:
-                text = "Unexpected response: \(error.message)"
+                text = String(localized: "Unexpected response: \(error.message)", table: "UIGit", comment: "Remote row status; argument is the error message")
                 action = .none
             }
             return row(hosting(target), text, .error, action)
@@ -153,7 +153,7 @@ public final class HostingAccountsModel {
             errorMessage = nil
         case .failure(let error):
             rows = []
-            errorMessage = "Cannot read remotes: \(error)"
+            errorMessage = String(localized: "Cannot read remotes: \(String(describing: error))", table: "UIGit", comment: "Remotes window error; argument is the error")
         }
     }
 
@@ -162,7 +162,7 @@ public final class HostingAccountsModel {
         do {
             try await tokenStore.saveToken(value, for: target.host, kind: target.kind)
         } catch {
-            errorMessage = "Cannot save the token: \(type(of: error))"
+            errorMessage = String(localized: "Cannot save the token: \(String(describing: type(of: error)))", table: "UIGit", comment: "Remotes window error; argument is the error type")
             return
         }
         await reload()

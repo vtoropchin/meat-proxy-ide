@@ -53,7 +53,7 @@ final class CommitDiffWindowController: NSWindowController, NSWindowDelegate {
     /// Сменить файл, не трогая порядок окон (выделение в панели переехало).
     func display(_ entry: StatusEntry) {
         let source: DiffSource = entry.kind == .untracked ? .untracked(entry.path) : .workingTree(entry.path)
-        window?.title = "Diff: \(entry.path.rawValue)"
+        window?.title = String(localized: "Diff: \(entry.path.rawValue)", table: "UIGit", comment: "Diff window title with file path")
         head = workflow.repository.status?.branch.head
         viewer.show(source, selection: workflow.inclusion.viewerSelection(for: entry.path))
     }

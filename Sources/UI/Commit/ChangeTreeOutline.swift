@@ -20,7 +20,7 @@ final class ChangeTreeItem: NSObject {
 final class ChangeTreeCellView: NSTableCellView {
     static let identifier = NSUserInterfaceItemIdentifier("ChangeTreeCell")
     /// Подсказка и название для VoiceOver у флажка без текста (как у пункта контекстного меню).
-    static let checkboxToolTip = "Include in Commit"
+    static let checkboxToolTip = String(localized: "Include in Commit", table: "UIGit", comment: "Checkbox tooltip in the changes tree")
 
     let checkbox = NSButton(checkboxWithTitle: "", target: nil, action: nil)
     let icon = NSImageView()
@@ -114,7 +114,7 @@ final class ChangeTreeCellView: NSTableCellView {
     }
 
     private static func count(_ files: Int) -> String {
-        files == 1 ? "1 file" : "\(files) files"
+        files == 1 ? String(localized: "1 file", table: "UIGit", comment: "Number of files, exactly one") : String(localized: "\(files) files", table: "UIGit", comment: "Number of files")
     }
 }
 
@@ -152,7 +152,7 @@ final class ChangeTreeOutline: NSObject, NSOutlineViewDataSource, NSOutlineViewD
         outlineView.delegate = self
         outlineView.target = self
         outlineView.doubleAction = #selector(doubleClicked(_:))
-        outlineView.setAccessibilityLabel("Changes")
+        outlineView.setAccessibilityLabel(String(localized: "Changes", table: "UIGit", comment: "Accessibility label of the changes tree"))
         outlineView.onToggleSelected = { [weak self] in self?.toggleSelected() }
         outlineView.onOpen = { [weak self] in self?.onOpen?() }
     }

@@ -69,14 +69,15 @@ struct BranchesPopover: View {
             case .list: list
             case .newBranch(let startPoint):
                 BranchNameForm(
-                    title: startPoint.map { "New branch from \($0.name)" } ?? "New branch",
-                    initialName: "", confirmTitle: "Create", showsCheckout: true,
+                    title: startPoint.map { String(localized: "New branch from \($0.name)", table: "UIGit", comment: "Branch form title; argument is the start branch") }
+                        ?? String(localized: "New branch", table: "UIGit", comment: "Branch form title"),
+                    initialName: "", confirmTitle: String(localized: "Create", table: "UIGit", comment: "Branch form confirm button"), showsCheckout: true,
                     problem: { model.problem(withNewName: $0) },
                     cancel: { mode = .list },
                     confirm: { name, checkout in perform(.create(name: name, startPoint: startPoint, checkout: checkout)) })
             case .rename(let entry):
                 BranchNameForm(
-                    title: "Rename \(entry.name)", initialName: entry.name, confirmTitle: "Rename", showsCheckout: false,
+                    title: String(localized: "Rename \(entry.name)", table: "UIGit", comment: "Branch form title; argument is the branch name"), initialName: entry.name, confirmTitle: String(localized: "Rename", table: "UIGit", comment: "Branch form confirm button"), showsCheckout: false,
                     problem: { model.problem(withNewName: $0, renaming: entry) },
                     cancel: { mode = .list },
                     confirm: { name, _ in perform(.rename(entry, to: name)) })
@@ -91,21 +92,29 @@ struct BranchesPopover: View {
         let sections = model.sections
         let rows = sections.flatMap(\.rows)
         return VStack(alignment: .leading, spacing: PopoverListMetrics.spacing) {
-            TextField("Search branches", text: $model.filter)
+            TextField(String(localized: "Search branches", table: "UIGit", comment: "Search field placeholder"), text: $model.filter)
                 .textFieldStyle(.roundedBorder)
                 .noFocusRing()
                 .focused($searchFocused)
                 .onKeyPress(keys: [.upArrow, .downArrow, .leftArrow, .rightArrow]) { arrow($0) }
                 .onSubmit(submit)
             HStack(spacing: 4) {
-                actionButton("Update", "arrow.down.to.line", help: "Update (⌘T)") { perform(.update) }
-                actionButton("Push", "arrow.up.to.line", help: "Push (⇧⌘K)") { perform(.push) }
-                actionButton("Fetch", "arrow.triangle.2.circlepath", help: "Fetch") { perform(.fetch) }
+                actionButton(
+                    String(localized: "Update", table: "UIGit", comment: "Branches popover action"), "arrow.down.to.line",
+                    help: String(localized: "Update (⌘T)", table: "UIGit", comment: "Branches popover action tooltip")) { perform(.update) }
+                actionButton(
+                    String(localized: "Push", table: "UIGit", comment: "Branches popover action"), "arrow.up.to.line",
+                    help: String(localized: "Push (⇧⌘K)", table: "UIGit", comment: "Branches popover action tooltip")) { perform(.push) }
+                actionButton(
+                    String(localized: "Fetch", table: "UIGit", comment: "Branches popover action"), "arrow.triangle.2.circlepath",
+                    help: String(localized: "Fetch", table: "UIGit", comment: "Branches popover action")) { perform(.fetch) }
                 BranchActivityView(branches: model)
                     .font(.system(size: 11))
                     .foregroundStyle(Color.theme(.textSecondary))
                 Spacer(minLength: 4)
-                actionButton("New Branch…", "plus", help: "New Branch…") {
+                actionButton(
+                    String(localized: "New Branch…", table: "UIGit", comment: "Branches popover action"), "plus",
+                    help: String(localized: "New Branch…", table: "UIGit", comment: "Branches popover action")) {
                     mode = .newBranch(startPoint: nil)
                 }
             }
@@ -113,7 +122,10 @@ struct BranchesPopover: View {
             Divider()
             PopoverScrollList(selectedID: selection?.selectedID, hoveredID: hoveredID) {
                 if sections.isEmpty {
-                    Text(model.filter.isEmpty ? "No branches" : "No matching branches")
+                    Text(
+                        model.filter.isEmpty
+                            ? String(localized: "No branches", table: "UIGit", comment: "Branches popover empty state")
+                            : String(localized: "No matching branches", table: "UIGit", comment: "Branches popover empty search result"))
                         .foregroundStyle(Color.theme(.textSecondary))
                         .padding(6)
                 }
@@ -189,7 +201,9 @@ struct BranchesPopover: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityValue(row.isFolder ? (row.isExpanded ? "expanded" : "collapsed") : "")
+        .accessibilityValue(row.isFolder ? (row.isExpanded
+            ? String(localized: "expanded", table: "UIGit", comment: "Accessibility value of a folder row")
+            : String(localized: "collapsed", table: "UIGit", comment: "Accessibility value of a folder row")) : "")
         .accessibilityAction { activate(row) }
     }
 
@@ -221,16 +235,19 @@ struct BranchesPopover: View {
 
     private func confirmDelete(_ entry: BranchEntry) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Delete \(entry.isRemote ? "remote branch" : "branch") \(entry.name)?")
+            Text(
+                entry.isRemote
+                    ? String(localized: "Delete remote branch \(entry.name)?", table: "UIGit", comment: "Delete confirmation; argument is the branch name")
+                    : String(localized: "Delete branch \(entry.name)?", table: "UIGit", comment: "Delete confirmation; argument is the branch name"))
                 .font(.system(size: 13, weight: .semibold))
             if entry.isRemote {
-                Text("The branch will be deleted on the remote.")
+                Text("The branch will be deleted on the remote.", tableName: "UIGit", comment: "Delete confirmation details")
                     .foregroundStyle(Color.theme(.textSecondary))
             }
             HStack {
                 Spacer()
-                Button("Cancel") { mode = .list }.keyboardShortcut(.cancelAction)
-                Button("Delete") { perform(.delete(entry)) }.keyboardShortcut(.defaultAction)
+                Button(String(localized: "Cancel", table: "UIGit", comment: "Branch form button")) { mode = .list }.keyboardShortcut(.cancelAction)
+                Button(String(localized: "Delete", table: "UIGit", comment: "Delete confirmation button")) { perform(.delete(entry)) }.keyboardShortcut(.defaultAction)
             }
         }
         .padding(12)
@@ -317,7 +334,7 @@ struct BranchRow: View {
                     Text(sync).foregroundStyle(Color.theme(.textSecondary))
                 }
                 if entry.ref.upstreamGone {
-                    Text("gone").foregroundStyle(Color.theme(.statusWarning)).help("The upstream branch was deleted")
+                    Text("gone", tableName: "UIGit", comment: "Marker: the upstream branch no longer exists").foregroundStyle(Color.theme(.statusWarning)).help(String(localized: "The upstream branch was deleted", table: "UIGit", comment: "Tooltip of the gone marker"))
                 }
             }
         }
@@ -365,7 +382,7 @@ struct BranchNameForm: View {
         let issue = problem(name)
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.middle)
-            TextField("Branch name", text: $name)
+            TextField(String(localized: "Branch name", table: "UIGit", comment: "Branch name field placeholder"), text: $name)
                 .textFieldStyle(.roundedBorder)
                 .noFocusRing()
                 .onSubmit { if issue == nil { confirm(name, checkout) } }
@@ -373,11 +390,11 @@ struct BranchNameForm: View {
                 Text(issue).font(.system(size: 11)).foregroundStyle(Color.theme(.statusError))
             }
             if showsCheckout {
-                Toggle("Checkout branch", isOn: $checkout)
+                Toggle(String(localized: "Checkout branch", table: "UIGit", comment: "Branch form toggle"), isOn: $checkout)
             }
             HStack {
                 Spacer()
-                Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
+                Button(String(localized: "Cancel", table: "UIGit", comment: "Branch form button"), action: cancel).keyboardShortcut(.cancelAction)
                 Button(confirmTitle) { confirm(name, checkout) }
                     .keyboardShortcut(.defaultAction)
                     .disabled(issue != nil)

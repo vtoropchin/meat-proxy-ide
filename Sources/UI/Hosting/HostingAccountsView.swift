@@ -44,7 +44,7 @@ public final class HostingAccountsWindowController: NSWindowController, NSWindow
 
     /// «Remotes — <проект>».
     public static func title(for model: HostingAccountsModel) -> String {
-        "Remotes — \(model.title)"
+        String(localized: "Remotes — \(model.title)", table: "UIGit", comment: "Remotes window title; argument is the project name")
     }
 
     /// Показать окно поверх остальных.
@@ -66,10 +66,10 @@ struct HostingAccountsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("Remotes").font(.headline).foregroundStyle(Color.theme(.textPrimary))
+                Text("Remotes", tableName: "UIGit", comment: "Remotes window header").font(.headline).foregroundStyle(Color.theme(.textPrimary))
                 Spacer()
                 if model.isLoading { ProgressView().controlSize(.small) }
-                Button("Refresh") { Task { await model.reload() } }.disabled(model.isLoading)
+                Button(String(localized: "Refresh", table: "UIGit", comment: "Button")) { Task { await model.reload() } }.disabled(model.isLoading)
             }
             .padding(12)
             Divider().overlay(Color.theme(.separator))
@@ -77,7 +77,7 @@ struct HostingAccountsView: View {
                 Text(error).foregroundStyle(Color.theme(.statusError)).padding(12)
             }
             if model.rows.isEmpty && !model.isLoading && model.errorMessage == nil {
-                Text("No remotes").foregroundStyle(Color.theme(.textSecondary)).padding(12)
+                Text("No remotes", tableName: "UIGit", comment: "Remotes window empty state").foregroundStyle(Color.theme(.textSecondary)).padding(12)
             }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
@@ -127,18 +127,18 @@ struct HostingAccountRowView: View {
         case .enterToken(let target):
             if isEnteringToken {
                 HStack {
-                    SecureField("Personal access token for \(target.host)", text: $token)
+                    SecureField(String(localized: "Personal access token for \(target.host)", table: "UIGit", comment: "Token field placeholder; argument is the host"), text: $token)
                         .noFocusRing()
                         .onSubmit(saveToken(for: target))
-                    Button("Save to Keychain", action: saveToken(for: target))
+                    Button(String(localized: "Save to Keychain", table: "UIGit", comment: "Button"), action: saveToken(for: target))
                         .disabled(token.isEmpty || model.isLoading)
-                    Button("Cancel") {
+                    Button(String(localized: "Cancel", table: "UIGit", comment: "Button")) {
                         token = ""
                         isEnteringToken = false
                     }
                 }
             } else {
-                Button("Set Token…") { isEnteringToken = true }
+                Button(String(localized: "Set Token…", table: "UIGit", comment: "Button")) { isEnteringToken = true }
                     .disabled(model.isLoading)
             }
         case .chooseKind(let host):
@@ -151,7 +151,7 @@ struct HostingAccountRowView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("SHA-256: \(HostingAccountsPresenter.formatFingerprint(fingerprint))")
                     .font(.caption.monospaced()).foregroundStyle(Color.theme(.textSecondary)).textSelection(.enabled)
-                Button("Trust this certificate of \(host)") {
+                Button(String(localized: "Trust this certificate of \(host)", table: "UIGit", comment: "Button; argument is the host")) {
                     Task { await model.pinCertificate(fingerprint, forHost: host) }
                 }
                 .disabled(model.isLoading)

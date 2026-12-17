@@ -91,7 +91,9 @@ public final class DiffViewerView: NSView, NSMenuItemValidation {
     private let pathLabel = NSTextField(labelWithString: "")
     private let counterLabel = NSTextField(labelWithString: "")
     private let layoutSegments = NSSegmentedControl(
-        labels: ["Side-by-side", "Unified"], trackingMode: .selectOne, target: nil, action: nil)
+        labels: [
+            String(localized: "Side-by-side", table: "UIGit", comment: "Diff mode: two columns"), String(localized: "Unified", table: "UIGit", comment: "Diff mode: one column"),
+        ], trackingMode: .selectOne, target: nil, action: nil)
     private let previousButton = HoverIconButton()
     private let nextButton = HoverIconButton()
     private let jumpButton = HoverIconButton()
@@ -154,7 +156,7 @@ public final class DiffViewerView: NSView, NSMenuItemValidation {
         clickedRow = nil
         pathLabel.stringValue = document.path.rawValue
         messageLabel.isHidden = !document.diff.isBinary
-        messageLabel.stringValue = document.diff.isBinary ? "Binary files differ" : ""
+        messageLabel.stringValue = document.diff.isBinary ? String(localized: "Binary files differ", table: "UIGit", comment: "Diff placeholder for binary files") : ""
         applyDocument()
         if !keepPosition { alignColumnsToLeftPane() }
         scroll(toRow: min(topRow, max(document.rowCount(in: layoutMode) - 1, 0)), alignment: .top)
@@ -349,11 +351,11 @@ public final class DiffViewerView: NSView, NSMenuItemValidation {
         layoutSegments.selectedSegment = 0
         layoutSegments.target = self
         layoutSegments.action = #selector(layoutSegmentChanged(_:))
-        configure(previousButton, symbol: "arrow.up", title: "Previous Difference", shortcut: "⇧F7",
+        configure(previousButton, symbol: "arrow.up", title: String(localized: "Previous Difference", table: "UIGit", comment: "Diff toolbar button"), shortcut: "⇧F7",
                   action: #selector(selectPreviousChange(_:)))
-        configure(nextButton, symbol: "arrow.down", title: "Next Difference", shortcut: "F7",
+        configure(nextButton, symbol: "arrow.down", title: String(localized: "Next Difference", table: "UIGit", comment: "Diff toolbar button"), shortcut: "F7",
                   action: #selector(selectNextChange(_:)))
-        configure(jumpButton, symbol: "pencil", title: "Jump to Source", shortcut: "F4",
+        configure(jumpButton, symbol: "pencil", title: String(localized: "Jump to Source", table: "UIGit", comment: "Diff toolbar button"), shortcut: "F4",
                   action: #selector(jumpToSource(_:)))
         jumpButton.isEnabled = false
         for view in [pathLabel, counterLabel, layoutSegments, previousButton, nextButton, jumpButton] as [NSView] {
@@ -487,11 +489,11 @@ public final class DiffViewerView: NSView, NSMenuItemValidation {
         } else if document == nil {
             counterLabel.stringValue = ""
         } else if count == 0 {
-            counterLabel.stringValue = "No differences"
+            counterLabel.stringValue = String(localized: "No differences", table: "UIGit", comment: "Diff counter")
         } else if let currentChange {
-            counterLabel.stringValue = "\(currentChange + 1) of \(count) differences"
+            counterLabel.stringValue = String(localized: "\(currentChange + 1) of \(count) differences", table: "UIGit", comment: "Diff counter: index of current difference, total")
         } else {
-            counterLabel.stringValue = count == 1 ? "1 difference" : "\(count) differences"
+            counterLabel.stringValue = count == 1 ? String(localized: "1 difference", table: "UIGit", comment: "Diff counter, exactly one") : String(localized: "\(count) differences", table: "UIGit", comment: "Diff counter")
         }
         previousButton.isEnabled = count > 0 || fileNavigation?.neighborName(.backward) != nil
         nextButton.isEnabled = count > 0 || fileNavigation?.neighborName(.forward) != nil
