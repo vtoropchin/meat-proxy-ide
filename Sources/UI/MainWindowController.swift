@@ -52,7 +52,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     public let context: ProjectContext
     /// Окно закрыто пользователем или приложением; ставит `WindowManager`.
     var onClose: () -> Void = {}
-    /// Действия меню проекта в заголовке; ставит `WindowManager`.
+    /// Действия попапа проектов в заголовке; ставит `WindowManager`.
     var projectMenuActions = ProjectMenuActions()
     /// Указания монитора открытых файлов редактору (перечитать, удалён); до закрытия окна.
     private var editorDiskSync: Task<Void, Never>?
@@ -90,7 +90,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         // Восстановление окон ведёт Workspace, не системная state restoration.
         window.isRestorable = false
         // Заголовок виден в меню Window и Mission Control; в окне его место занимают кнопки
-        // проекта и ветки. `representedURL` не задаётся: меню пути заменяет меню проекта.
+        // проекта и ветки. `representedURL` не задаётся: меню пути заменяет попап проекта.
         window.title = project.name
         window.titleVisibility = .hidden
         window.tabbingMode = .disallowed

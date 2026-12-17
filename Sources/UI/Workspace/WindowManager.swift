@@ -75,7 +75,7 @@ public final class WindowManager: NSObject, WorkspacePresenter {
         onProjectWindowShown?(controller)
     }
 
-    /// Меню проекта в заголовке окна: те же пути, что у меню File и Welcome.
+    /// Попап проектов в заголовке окна: те же пути, что у меню File и Welcome.
     func projectMenuActions() -> ProjectMenuActions {
         ProjectMenuActions(
             projects: { [weak self] in
@@ -88,7 +88,7 @@ public final class WindowManager: NSObject, WorkspacePresenter {
             openRecent: { [weak self] project in self?.openRecent(project) })
     }
 
-    /// Открыть проект из списка недавних (Welcome и меню проекта в заголовке окна).
+    /// Открыть проект из списка недавних (Welcome и попап проектов в заголовке окна).
     private func openRecent(_ project: ProjectLocation) {
         run { await $0.open(path: project.path) }
     }

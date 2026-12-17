@@ -1,11 +1,12 @@
 import AppKit
 import Core
+import SwiftUI
 import Synchronization
 import Testing
 @testable import UI
 
-/// Кнопки проекта и ветки в заголовке окна проекта. Меню только строится, не открывается:
-/// `NSMenu.popUp` — вложенный цикл событий.
+/// Кнопки проекта и ветки в заголовке окна проекта. Попапы не показываются: проверяется
+/// состояние кнопки и содержимое попапа.
 @MainActor
 @Suite(.serialized) struct TitlebarButtonsTests {
     private let project = ProjectLocation(path: "/tmp/meatproxyide-titlebar-test")
@@ -95,8 +96,9 @@ private final class MutexBox: Sendable {
     }
 }
 
+/// Кнопка проекта и её попап вне окна: `NSPopover` не показывается.
 @MainActor
-@Suite struct ProjectMenuBuilderTests {
+@Suite struct ProjectTitleButtonTests {
     private let current = ProjectLocation(path: "/srv/current")
     private let other = ProjectLocation(path: "/srv/other")
     private let recent = ProjectLocation(path: "/srv/recent")
@@ -114,39 +116,61 @@ private final class MutexBox: Sendable {
         }
     }
 
-    private func click(_ item: NSMenuItem) {
-        _ = item.target?.perform(item.action, with: item)
+    private func button(_ recorder: Recorder, presentation: ProjectPopoverPresentation) -> ProjectTitleButton {
+        let actions = recorder.actions(open: [other, current], recent: [recent, current])
+        return ProjectTitleButton(project: current, actions: { actions }, presentation: presentation)
     }
 
-    @Test func menuListsActionsAndSections() {
-        let recorder = Recorder()
-        let menu = ProjectMenuBuilder.menu(
-            current: current, actions: recorder.actions(open: [other, current], recent: [recent, current]),
-            homeDirectory: "/Users/me")
-        let titles = menu.items.map { $0.isSeparatorItem ? "—" : $0.attributedTitle?.string ?? $0.title }
-        #expect(titles == [
-            "Open…", "Clone Repository…", "—",
-            "Open Projects", "other\n/srv/other", "current\n/srv/current", "—",
-            "Recent Projects", "recent\n/srv/recent",
-        ])
-        #expect(menu.items[5].state == .on)
-        #expect(menu.items[4].state == .off)
-        #expect(menu.items[4].image != nil)
+    @Test func clickTogglesThePopover() {
+        let presentation = ProjectPopoverPresentation()
+        let button = button(Recorder(), presentation: presentation)
+        #expect(!presentation.isPresented)
+        button.toggle()
+        #expect(presentation.isPresented)
+        button.toggle()
+        #expect(!presentation.isPresented)
     }
 
-    @Test func emptySectionsAreNotShown() {
-        let recorder = Recorder()
-        let menu = ProjectMenuBuilder.menu(
-            current: current, actions: recorder.actions(open: [], recent: []), homeDirectory: "")
-        #expect(menu.items.map(\.title) == ["Open…", "Clone Repository…"])
+    @Test func popoverGetsOpenAndRecentProjects() {
+        let sections = button(Recorder(), presentation: ProjectPopoverPresentation()).sections
+        #expect(sections.map(\.kind) == [.open, .recent])
+        #expect(sections.map { $0.items.map(\.project) } == [[other, current], [recent]])
+        #expect(sections[0].items.map(\.isCurrent) == [false, true])
     }
 
-    @Test func itemsRunTheirActions() {
+    @Test func rowsRunTheirActions() {
         let recorder = Recorder()
-        let menu = ProjectMenuBuilder.menu(
-            current: current, actions: recorder.actions(open: [other, current], recent: [recent]),
-            homeDirectory: "")
-        for index in [0, 1, 4, 8] { click(menu.items[index]) }
+        let actions = recorder.actions(open: [other, current], recent: [recent])
+        let switcher = ProjectSwitcher(sections: ProjectMenu.sections(
+            current: current, open: [other], recent: [recent], homeDirectory: ""))
+        for row in switcher.rows { actions.activate(row) }
         #expect(recorder.calls == ["open", "clone", "focus /srv/other", "recent /srv/recent"])
+    }
+
+    @Test func activationClosesThePopoverThenRunsTheAction() async throws {
+        let recorder = Recorder()
+        let presentation = ProjectPopoverPresentation()
+        let button = button(recorder, presentation: presentation)
+        button.toggle()
+        button.activate(.action(.clone))
+        #expect(!presentation.isPresented)
+        for _ in 0..<200 where recorder.calls.isEmpty {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(recorder.calls == ["clone"])
+    }
+
+    @Test func popoverRendersAtTheBranchesPopoverWidth() {
+        let view = NSHostingView(rootView: ProjectsPopover(
+            sections: button(Recorder(), presentation: ProjectPopoverPresentation()).sections, activate: { _ in }))
+        #expect(view.fittingSize.width == PopoverListMetrics.width)
+        #expect(view.fittingSize.height > PopoverListMetrics.listHeight)
+    }
+
+    @Test func actionIconsExist() {
+        for action in ProjectSwitcher.Action.allCases {
+            let symbol = ProjectPopoverRow.symbol(for: action)
+            #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil)
+        }
     }
 }

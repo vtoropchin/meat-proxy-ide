@@ -2,8 +2,8 @@ import AppKit
 import Core
 import SwiftUI
 
-/// Действия меню проекта в заголовке окна. Открытые и недавние проекты и переходы между ними
-/// даёт `WindowManager`; без него меню состоит из «Open…» и «Clone Repository…» без эффекта.
+/// Действия попапа проектов в заголовке окна. Открытые и недавние проекты и переходы между ними
+/// даёт `WindowManager`; без него попап состоит из «Open…» и «Clone Repository…» без эффекта.
 struct ProjectMenuActions {
     var projects: @MainActor () -> (open: [ProjectLocation], recent: [ProjectLocation]) = { ([], []) }
     var chooseAndOpen: @MainActor () -> Void = {}
@@ -94,72 +94,22 @@ enum ProjectAvatarStyle {
     }
 }
 
-/// Строит нативное меню проекта; показ (`popUp`) — в кнопке.
-@MainActor
-enum ProjectMenuBuilder {
-    static func menu(current: ProjectLocation, actions: ProjectMenuActions, homeDirectory: String) -> NSMenu {
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        menu.addItem(ActionMenuItem(title: "Open…", action: actions.chooseAndOpen))
-        menu.addItem(ActionMenuItem(title: "Clone Repository…", action: actions.clone))
-        let (open, recent) = actions.projects()
-        let sections = ProjectMenu.sections(
-            current: current, open: open, recent: recent, homeDirectory: homeDirectory)
-        for section in sections {
-            menu.addItem(.separator())
-            menu.addItem(.sectionHeader(title: section.title))
-            for item in section.items {
-                let project = item.project
-                let select = section.kind == .open ? actions.focus : actions.openRecent
-                let row = ActionMenuItem(title: item.name) { select(project) }
-                row.attributedTitle = title(of: item)
-                row.image = ProjectAvatarStyle.image(for: project, size: 20)
-                row.state = item.isCurrent ? .on : .off
-                menu.addItem(row)
-            }
-        }
-        return menu
-    }
-
-    private static func title(of item: ProjectMenu.Item) -> NSAttributedString {
-        let title = NSMutableAttributedString(
-            string: item.name, attributes: [.font: NSFont.menuFont(ofSize: 0)])
-        title.append(NSAttributedString(string: "\n" + item.displayPath, attributes: [
-            .font: NSFont.menuFont(ofSize: NSFont.smallSystemFontSize),
-            .foregroundColor: NSColor.theme(.textSecondary),
-        ]))
-        return title
-    }
+/// Открыт ли попап кнопки проекта. Ссылочный тип: левый и правый щелчок переключают одно состояние.
+@MainActor @Observable
+final class ProjectPopoverPresentation {
+    var isPresented = false
 }
 
-/// Пункт меню с замыканием: цель — сам пункт, поэтому живёт вместе с меню.
-final class ActionMenuItem: NSMenuItem {
-    private let handler: @MainActor () -> Void
-
-    init(title: String, action handler: @escaping @MainActor () -> Void) {
-        self.handler = handler
-        super.init(title: title, action: #selector(run), keyEquivalent: "")
-        target = self
-    }
-
-    @available(*, unavailable)
-    required init(coder: NSCoder) {
-        fatalError("init(coder:) is not supported")
-    }
-
-    @MainActor @objc private func run() {
-        handler()
-    }
-}
-
-/// Кнопка проекта: аватар, имя, шеврон. Левый и правый щелчок открывают одно меню под кнопкой.
+/// Кнопка проекта: аватар, имя, шеврон. Левый и правый щелчок открывают попап проектов под кнопкой,
+/// повторный — закрывает, как у кнопки ветки.
 struct ProjectTitleButton: View {
     let project: ProjectLocation
     let actions: @MainActor () -> ProjectMenuActions
-    @State private var anchor = MenuAnchor()
+    @State var presentation = ProjectPopoverPresentation()
 
     var body: some View {
-        Button(action: showMenu) {
+        @Bindable var presentation = presentation
+        Button(action: toggle) {
             HStack(spacing: 6) {
                 Image(nsImage: ProjectAvatarStyle.image(for: project, size: 20))
                     .accessibilityHidden(true)
@@ -174,20 +124,31 @@ struct ProjectTitleButton: View {
             .foregroundStyle(Color.theme(.textPrimary))
         }
         .buttonStyle(.icon(.fitting(horizontal: 4, vertical: 2), cornerRadius: 6))
-        .background(MenuAnchorView(anchor: anchor))
-        .overlay(RightClickCatcher(action: showMenu))
+        .overlay(RightClickCatcher(action: toggle))
         .help(project.path)
         .accessibilityLabel("Project \(project.name)")
+        .popover(isPresented: $presentation.isPresented, arrowEdge: .bottom) { popover }
     }
 
-    private func showMenu() {
-        guard let view = anchor.view else { return }
-        let menu = ProjectMenuBuilder.menu(current: project, actions: actions(), homeDirectory: NSHomeDirectory())
-        let below = view.isFlipped ? view.bounds.maxY + 4 : view.bounds.minY - 4
-        // После возврата из действия кнопки: `popUp` — вложенный цикл событий, кнопка осталась бы нажатой.
-        DispatchQueue.main.async {
-            menu.popUp(positioning: nil, at: NSPoint(x: view.bounds.minX, y: below), in: view)
-        }
+    /// Списки проектов читаются при каждом открытии попапа.
+    var sections: [ProjectMenu.Section] {
+        let (open, recent) = actions().projects()
+        return ProjectMenu.sections(current: project, open: open, recent: recent, homeDirectory: NSHomeDirectory())
+    }
+
+    private var popover: some View {
+        ProjectsPopover(sections: sections, activate: activate) { presentation.isPresented = false }
+    }
+
+    func toggle() {
+        presentation.isPresented.toggle()
+    }
+
+    func activate(_ row: ProjectSwitcher.Row) {
+        presentation.isPresented = false
+        let actions = actions()
+        // После обработки события: попап успевает закрыться до панели выбора папки или смены окна.
+        DispatchQueue.main.async { actions.activate(row) }
     }
 }
 
@@ -197,26 +158,6 @@ struct TitleChevron: View {
             .font(.system(size: 9, weight: .semibold))
             .foregroundStyle(Color.theme(.textSecondary))
             .accessibilityHidden(true)
-    }
-}
-
-@MainActor
-private final class MenuAnchor {
-    weak var view: NSView?
-}
-
-/// Невидимый вид под кнопкой: от него позиционируется меню.
-private struct MenuAnchorView: NSViewRepresentable {
-    let anchor: MenuAnchor
-
-    func makeNSView(context: Context) -> NSView {
-        let view = NSView()
-        anchor.view = view
-        return view
-    }
-
-    func updateNSView(_ nsView: NSView, context: Context) {
-        anchor.view = nsView
     }
 }
 

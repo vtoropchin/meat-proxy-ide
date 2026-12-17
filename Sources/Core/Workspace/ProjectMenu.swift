@@ -1,12 +1,12 @@
-/// Содержимое меню проекта в заголовке окна: секции открытых и недавних проектов.
-/// Чистая модель; пункты «Open…»/«Clone Repository…» и рисование — в UI.
+/// Проекты попапа кнопки проекта в заголовке окна: секции открытых и недавних.
+/// Чистая модель; действия, поиск и выбор — `ProjectSwitcher`, рисование — в UI.
 public enum ProjectMenu {
     public struct Item: Equatable, Sendable {
         public let project: ProjectLocation
         public let name: String
         /// Путь проекта; домашний каталог заменён на `~`.
         public let displayPath: String
-        /// Проект окна, из которого открыто меню.
+        /// Проект окна, из которого открыт попап.
         public let isCurrent: Bool
     }
 
