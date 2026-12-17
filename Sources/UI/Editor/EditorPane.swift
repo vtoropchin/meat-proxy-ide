@@ -381,11 +381,11 @@ struct UnsupportedFileView: View {
     static func message(for reason: UnsupportedReason) -> String {
         switch reason {
         case .binary:
-            "Бинарный файл не показывается"
+            String(localized: "Binary files are not shown", table: "UIWorkspace", comment: "Editor placeholder for a file that cannot be shown")
         case .notUTF8:
-            "Кодировка файла не UTF-8"
+            String(localized: "The file encoding is not UTF-8", table: "UIWorkspace", comment: "Editor placeholder for a file that cannot be shown")
         case .tooLarge(let size):
-            "Файл слишком большой: \(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))"
+            String(localized: "The file is too large: \(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))", table: "UIWorkspace", comment: "Editor placeholder; %@ is a file size")
         }
     }
 }

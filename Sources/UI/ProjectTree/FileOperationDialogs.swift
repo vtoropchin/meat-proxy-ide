@@ -21,7 +21,7 @@ final class FileOperationDialogs: FileOperationPrompting {
 
     func askDirectory(_ prompt: DirectoryPrompt) async -> String? {
         let field = Self.field(prompt.initial)
-        field.placeholderString = "Path from the project root (empty — the root)"
+        field.placeholderString = String(localized: "Path from the project root (empty — the root)", table: "UIWorkspace", comment: "Field placeholder")
         let alert = Self.alert(prompt.title, error: prompt.error)
         alert.accessoryView = field
         guard await run(alert, focus: field) else { return nil }
@@ -31,9 +31,9 @@ final class FileOperationDialogs: FileOperationPrompting {
     func askCopy(_ prompt: CopyPrompt) async -> CopyRequest? {
         let name = Self.field(prompt.name)
         let directory = Self.field(prompt.directory)
-        directory.placeholderString = "Project root"
+        directory.placeholderString = String(localized: "Project root", table: "UIWorkspace", comment: "Field placeholder")
         let form = NSView(frame: NSRect(x: 0, y: 0, width: 320, height: 100))
-        let labels = [("New name:", 80.0), ("To directory:", 28.0)]
+        let labels = [(String(localized: "New name:", table: "UIWorkspace", comment: "Copy dialog label"), 80.0), (String(localized: "To directory:", table: "UIWorkspace", comment: "Copy dialog label"), 28.0)]
         for (text, y) in labels {
             let label = NSTextField(labelWithString: text)
             label.frame = NSRect(x: 0, y: y, width: 320, height: 18)
@@ -56,15 +56,15 @@ final class FileOperationDialogs: FileOperationPrompting {
         alert.alertStyle = .warning
         alert.messageText = prompt.title
         alert.informativeText = prompt.details
-        alert.addButton(withTitle: "Delete")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Delete", table: "UIWorkspace", comment: "Button"))
+        alert.addButton(withTitle: String(localized: "Cancel", table: "UIWorkspace", comment: "Button"))
         return await present(alert) == .alertFirstButtonReturn
     }
 
     func showError(_ message: String) async {
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = "File operation failed"
+        alert.messageText = String(localized: "File operation failed", table: "UIWorkspace", comment: "Alert title")
         alert.informativeText = message
         _ = await present(alert)
     }
@@ -84,8 +84,8 @@ final class FileOperationDialogs: FileOperationPrompting {
         let alert = NSAlert()
         alert.messageText = title
         if let error { alert.informativeText = error }
-        alert.addButton(withTitle: "OK")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "OK", table: "UIWorkspace", comment: "Button"))
+        alert.addButton(withTitle: String(localized: "Cancel", table: "UIWorkspace", comment: "Button"))
         return alert
     }
 

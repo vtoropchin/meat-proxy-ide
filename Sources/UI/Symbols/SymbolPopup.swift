@@ -22,9 +22,25 @@ public struct SymbolPopupRequest: Sendable {
         self.anchor = anchor
     }
 
+    private static func kindTitle(_ kind: SymbolKind) -> String {
+        switch kind {
+        case .class: String(localized: "Class", table: "UIWorkspace", comment: "Symbol kind")
+        case .interface: String(localized: "Interface", table: "UIWorkspace", comment: "Symbol kind")
+        case .trait: String(localized: "Trait", table: "UIWorkspace", comment: "Symbol kind")
+        case .enum: String(localized: "Enum", table: "UIWorkspace", comment: "Symbol kind")
+        case .function: String(localized: "Function", table: "UIWorkspace", comment: "Symbol kind")
+        case .method: String(localized: "Method", table: "UIWorkspace", comment: "Symbol kind")
+        case .property: String(localized: "Property", table: "UIWorkspace", comment: "Symbol kind")
+        case .constant: String(localized: "Constant", table: "UIWorkspace", comment: "Symbol kind")
+        case .variable: String(localized: "Variable", table: "UIWorkspace", comment: "Symbol kind")
+        case .namespace: String(localized: "Namespace", table: "UIWorkspace", comment: "Symbol kind")
+        case .type: String(localized: "Type", table: "UIWorkspace", comment: "Symbol kind")
+        }
+    }
+
     /// Заголовок использований: «Method Route.get».
     static func usagesTitle(of definition: SymbolOccurrence) -> String {
-        let kind = definition.kind.rawValue.prefix(1).uppercased() + definition.kind.rawValue.dropFirst()
+        let kind = kindTitle(definition.kind)
         let container = definition.container.map { "\($0)." } ?? ""
         return "\(kind) \(container)\(definition.name)"
     }
@@ -76,8 +92,8 @@ final class SymbolPopupModel {
     var countText: String {
         let count = request.rows.count
         switch request.mode {
-        case .usages: return count == 1 ? "1 usage" : "\(count) usages"
-        case .declarations: return "\(count) declarations"
+        case .usages: return count == 1 ? String(localized: "1 usage", table: "UIWorkspace", comment: "Popup counter, exactly one") : String(localized: "\(count) usages", table: "UIWorkspace", comment: "Popup counter")
+        case .declarations: return String(localized: "\(count) declarations", table: "UIWorkspace", comment: "Popup counter")
         }
     }
 }
@@ -178,8 +194,8 @@ struct SymbolPopupView: View {
                 }
                 .buttonStyle(.icon)
                 .foregroundStyle(Color.theme(.textSecondary))
-                .help("Open in Usages panel")
-                .accessibilityLabel("Open in Usages panel")
+                .help(String(localized: "Open in Usages panel", table: "UIWorkspace", comment: "Popup button"))
+                .accessibilityLabel(String(localized: "Open in Usages panel", table: "UIWorkspace", comment: "Popup button"))
             }
         }
         .padding(.horizontal, 12)
@@ -190,7 +206,7 @@ struct SymbolPopupView: View {
         HStack(spacing: 6) {
             Image(systemName: "line.3.horizontal.decrease").font(.system(size: 11))
                 .foregroundStyle(Color.theme(.textSecondary))
-            TextField("Type to filter", text: $model.filter)
+            TextField(String(localized: "Type to filter", table: "UIWorkspace", comment: "Search field placeholder"), text: $model.filter)
                 .textFieldStyle(.plain)
                 .font(.system(size: 12))
                 .foregroundStyle(Color.theme(.textPrimary))
@@ -210,7 +226,7 @@ struct SymbolPopupView: View {
     @ViewBuilder private var list: some View {
         let rows = model.rows
         if rows.isEmpty {
-            Text("Nothing matches").font(.system(size: 12)).foregroundStyle(Color.theme(.textDisabled))
+            Text("Nothing matches", tableName: "UIWorkspace").font(.system(size: 12)).foregroundStyle(Color.theme(.textDisabled))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollViewReader { proxy in

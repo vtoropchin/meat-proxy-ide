@@ -42,10 +42,10 @@ public final class UsagesModel {
     /// Заголовок панели: «Usages of name» и число находок.
     public var title: String {
         switch state {
-        case .idle: "Usages"
-        case .searching(let name): "Searching usages of \(name)…"
+        case .idle: String(localized: "Usages", table: "UIWorkspace", comment: "Usages panel title")
+        case .searching(let name): String(localized: "Searching usages of \(name)…", table: "UIWorkspace", comment: "Usages panel title; %@ is a symbol name")
         case .results:
-            definition.map { "Usages of \($0.name) — \(count)" } ?? "Usages"
+            definition.map { String(localized: "Usages of \($0.name) — \(count)", table: "UIWorkspace", comment: "Usages panel title; symbol name and count") } ?? String(localized: "Usages", table: "UIWorkspace", comment: "Usages panel title")
         }
     }
 

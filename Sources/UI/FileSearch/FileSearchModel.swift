@@ -53,7 +53,7 @@ public final class FileSearchModel {
     }
 
     public var title: String {
-        mode == .files ? "Files" : "Recent Files"
+        mode == .files ? String(localized: "Files", table: "UIWorkspace", comment: "File search mode title") : String(localized: "Recent Files", table: "UIWorkspace", comment: "File search mode title")
     }
 
     public var selectedMatch: FileMatch? {
@@ -86,7 +86,7 @@ public final class FileSearchModel {
         case .failure(is CancellationError):
             return
         case .failure(let error):
-            loadError = "Cannot list project files: \(error)"
+            loadError = String(localized: "Cannot list project files: \(String(describing: error))", table: "UIWorkspace", comment: "File search error; %@ is the error")
         }
         restartSearch()
         await waitForSearch()

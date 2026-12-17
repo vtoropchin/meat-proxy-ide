@@ -7,10 +7,10 @@ enum EditorDialogs {
     /// ⌘L: «строка[:колонка]». Неверный ввод — диалог закрывается без перехода.
     static func askGoToLine(current: String, in window: NSWindow, completion: @escaping (TextPosition) -> Void) {
         let alert = NSAlert()
-        alert.messageText = "Go to Line:Column"
-        alert.informativeText = "[Line] [:column]"
-        alert.addButton(withTitle: "OK")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = String(localized: "Go to Line:Column", table: "UIWorkspace", comment: "Alert title")
+        alert.informativeText = String(localized: "[Line] [:column]", table: "UIWorkspace", comment: "Alert text, input format")
+        alert.addButton(withTitle: String(localized: "OK", table: "UIWorkspace", comment: "Button"))
+        alert.addButton(withTitle: String(localized: "Cancel", table: "UIWorkspace", comment: "Button"))
         let field = NSTextField(string: current).disableFocusRing()
         field.frame = NSRect(x: 0, y: 0, width: 220, height: 24)
         alert.accessoryView = field
@@ -26,14 +26,14 @@ enum EditorDialogs {
         let alert = NSAlert()
         alert.alertStyle = .warning
         if fileNames.count == 1 {
-            alert.messageText = "Сохранить изменения в «\(fileNames[0])»?"
+            alert.messageText = String(localized: "Save changes to “\(fileNames[0])”?", table: "UIWorkspace", comment: "Alert title; %@ is a file name")
         } else {
-            alert.messageText = "Сохранить изменения в \(fileNames.count) файлах?"
+            alert.messageText = String(localized: "Save changes to \(fileNames.count) files?", table: "UIWorkspace", comment: "Alert title; number of files")
             alert.informativeText = fileNames.joined(separator: "\n")
         }
-        alert.addButton(withTitle: "Сохранить")
-        alert.addButton(withTitle: "Не сохранять")
-        alert.addButton(withTitle: "Отмена")
+        alert.addButton(withTitle: String(localized: "Save", table: "UIWorkspace", comment: "Button"))
+        alert.addButton(withTitle: String(localized: "Don’t Save", table: "UIWorkspace", comment: "Button"))
+        alert.addButton(withTitle: String(localized: "Cancel", table: "UIWorkspace", comment: "Button"))
         let map: (NSApplication.ModalResponse) -> UnsavedChoice = { response in
             switch response {
             case .alertFirstButtonReturn: .save

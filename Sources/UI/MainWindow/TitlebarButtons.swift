@@ -126,7 +126,7 @@ struct ProjectTitleButton: View {
         .buttonStyle(.icon(.fitting(horizontal: 4, vertical: 2), cornerRadius: 6))
         .overlay(RightClickCatcher(action: toggle))
         .help(project.path)
-        .accessibilityLabel("Project \(project.name)")
+        .accessibilityLabel(String(localized: "Project \(project.name)", table: "UIWorkspace", comment: "Accessibility label of the project button; %@ is the project name"))
         .popover(isPresented: $presentation.isPresented, arrowEdge: .bottom) { popover }
     }
 

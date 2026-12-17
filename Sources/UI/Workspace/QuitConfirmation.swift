@@ -14,14 +14,14 @@ public enum QuitConfirmation {
     static func makeAlert(appName: String, projects: Int) -> NSAlert {
         let alert = NSAlert()
         alert.alertStyle = .informational
-        alert.messageText = "Quit \(appName)?"
+        alert.messageText = String(localized: "Quit \(appName)?", table: "UIWorkspace", comment: "Alert title; %@ is the app name")
         alert.informativeText = projects == 1
-            ? "1 open project will be closed. It reopens at the next launch."
-            : "\(projects) open projects will be closed. They reopen at the next launch."
-        alert.addButton(withTitle: "Quit")
-        alert.addButton(withTitle: "Cancel")
+            ? String(localized: "1 open project will be closed. It reopens at the next launch.", table: "UIWorkspace", comment: "Alert text, exactly one project")
+            : String(localized: "\(projects) open projects will be closed. They reopen at the next launch.", table: "UIWorkspace", comment: "Alert text; number of projects")
+        alert.addButton(withTitle: String(localized: "Quit", table: "UIWorkspace", comment: "Button"))
+        alert.addButton(withTitle: String(localized: "Cancel", table: "UIWorkspace", comment: "Button"))
         alert.showsSuppressionButton = true
-        alert.suppressionButton?.title = "Don't ask again"
+        alert.suppressionButton?.title = String(localized: "Don't ask again", table: "UIWorkspace", comment: "Alert checkbox")
         return alert
     }
 

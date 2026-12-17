@@ -74,14 +74,14 @@ public final class SymbolNavigation {
         generation += 1
         let current = generation
         guard let lookup = await index.declarations(in: path, text: text, utf16Offset: utf16Offset) else {
-            return notFound("No symbol at the cursor")
+            return notFound(String(localized: "No symbol at the cursor", table: "UIWorkspace", comment: "Transient message"))
         }
         guard current == generation else { return .cancelled }
         if lookup.showUsages, let origin = lookup.origin ?? lookup.declarations.first {
             return await popupUsages(of: origin, in: path, text: text, anchor: anchor, window: window, generation: current)
         }
         guard !lookup.declarations.isEmpty else {
-            return notFound("Cannot find declaration of ‘\(lookup.word.name)’")
+            return notFound(String(localized: "Cannot find declaration of ‘\(lookup.word.name)’", table: "UIWorkspace", comment: "Transient message; %@ is a symbol name"))
         }
         guard let target = await pick(
             lookup.declarations, path: path, text: text, anchor: anchor, window: window, generation: current),
@@ -103,14 +103,14 @@ public final class SymbolNavigation {
         generation += 1
         let current = generation
         guard let lookup = await index.declarations(in: path, text: text, utf16Offset: utf16Offset) else {
-            return notFound("No symbol at the cursor")
+            return notFound(String(localized: "No symbol at the cursor", table: "UIWorkspace", comment: "Transient message"))
         }
         guard current == generation else { return .cancelled }
         let target: SymbolOccurrence
         if let origin = lookup.origin, origin.role == .definition {
             target = origin
         } else if lookup.declarations.isEmpty {
-            return notFound("Cannot find declaration of ‘\(lookup.word.name)’")
+            return notFound(String(localized: "Cannot find declaration of ‘\(lookup.word.name)’", table: "UIWorkspace", comment: "Transient message; %@ is a symbol name"))
         } else if let picked = await pick(
             lookup.declarations, path: path, text: text, anchor: anchor, window: window, generation: current),
             current == generation
@@ -142,7 +142,7 @@ public final class SymbolNavigation {
         guard current == generation else { return nil }
         let rows = candidates.map { UsagesModel.Row(occurrence: $0, line: previews[$0] ?? .empty) }
         let request = SymbolPopupRequest(
-            mode: .declarations, title: "Choose Declaration of \(candidates[0].name)", rows: rows, anchor: anchor)
+            mode: .declarations, title: String(localized: "Choose Declaration of \(candidates[0].name)", table: "UIWorkspace", comment: "Popup title; %@ is a symbol name"), rows: rows, anchor: anchor)
         guard case .open(let target) = await popup(request, window) else { return nil }
         return target
     }
@@ -155,7 +155,7 @@ public final class SymbolNavigation {
         let found = await findUsages(of: definition, in: path, text: text)
         guard current == generation else { return .cancelled }
         guard !found.isEmpty else {
-            _ = notFound("No usages of ‘\(definition.name)’ found")
+            _ = notFound(String(localized: "No usages of ‘\(definition.name)’ found", table: "UIWorkspace", comment: "Transient message; %@ is a symbol name"))
             return .usagesShown(0)
         }
         let previews = await previewLines(for: found, current: path, text: text)

@@ -65,8 +65,8 @@ struct WelcomeView: View {
                 }
             }
             VStack(alignment: .leading, spacing: 2) {
-                Button("Open…", systemImage: "folder", action: model.onOpen)
-                Button("Clone Repository…", systemImage: "arrow.down.circle") {
+                Button(String(localized: "Open…", table: "UIWorkspace", comment: "Welcome button"), systemImage: "folder", action: model.onOpen)
+                Button(String(localized: "Clone Repository…", table: "UIWorkspace", comment: "Welcome button"), systemImage: "arrow.down.circle") {
                     model.isCloneSheetPresented = true
                 }
                 .disabled(model.isCloning)
@@ -78,7 +78,7 @@ struct WelcomeView: View {
             if model.isCloning {
                 HStack(spacing: 6) {
                     ProgressView().controlSize(.small)
-                    Text("Cloning…").font(.caption).foregroundStyle(Color.theme(.textSecondary))
+                    Text("Cloning…", tableName: "UIWorkspace").font(.caption).foregroundStyle(Color.theme(.textSecondary))
                 }
             }
         }
@@ -89,7 +89,7 @@ struct WelcomeView: View {
     @ViewBuilder
     private var recentList: some View {
         if model.recent.isEmpty {
-            Text("No recent projects")
+            Text("No recent projects", tableName: "UIWorkspace")
                 .foregroundStyle(Color.theme(.textSecondary))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
@@ -156,8 +156,8 @@ struct WelcomeView: View {
             .padding(.trailing, 12)
         }
         .contextMenu {
-            Button("Open") { model.onOpenRecent(project) }
-            Button("Remove from Recent Projects") { remove(project) }
+            Button(String(localized: "Open", table: "UIWorkspace", comment: "Open a recent project")) { model.onOpenRecent(project) }
+            Button(String(localized: "Remove from Recent Projects", table: "UIWorkspace", comment: "Welcome recent project action")) { remove(project) }
         }
     }
 
@@ -167,16 +167,16 @@ struct WelcomeView: View {
             Button { model.onOpenRecent(project) } label: {
                 Image(systemName: "arrow.right.circle")
             }
-            .help("Open")
-            .accessibilityLabel("Open")
+            .help(String(localized: "Open", table: "UIWorkspace", comment: "Open a recent project"))
+            .accessibilityLabel(String(localized: "Open", table: "UIWorkspace", comment: "Open a recent project"))
             Button {
                 remove(project)
                 listFocused = true
             } label: {
                 Image(systemName: "xmark")
             }
-            .help("Remove from Recent Projects")
-            .accessibilityLabel("Remove from Recent Projects")
+            .help(String(localized: "Remove from Recent Projects", table: "UIWorkspace", comment: "Welcome recent project action"))
+            .accessibilityLabel(String(localized: "Remove from Recent Projects", table: "UIWorkspace", comment: "Welcome recent project action"))
         }
         .buttonStyle(.icon)
         .foregroundStyle(Color.theme(.textSecondary))
@@ -206,13 +206,13 @@ private struct CloneSheet: View {
 
     var body: some View {
         Form {
-            TextField("URL:", text: $model.cloneURL, prompt: Text("https://host/owner/repo.git"))
+            TextField(String(localized: "URL:", table: "UIWorkspace", comment: "Clone sheet field label"), text: $model.cloneURL, prompt: Text(verbatim: "https://host/owner/repo.git"))
                 .noFocusRing()
-            LabeledContent("Directory:") {
+            LabeledContent(String(localized: "Directory:", table: "UIWorkspace", comment: "Clone sheet field label")) {
                 HStack {
                     Text(model.cloneParent).lineLimit(1).truncationMode(.middle)
                     Spacer()
-                    Button("Choose…", action: chooseParent)
+                    Button(String(localized: "Choose…", table: "UIWorkspace", comment: "Button"), action: chooseParent)
                 }
             }
         }
@@ -220,10 +220,10 @@ private struct CloneSheet: View {
         .frame(width: 480)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel") { dismiss() }
+                Button(String(localized: "Cancel", table: "UIWorkspace", comment: "Button")) { dismiss() }
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Clone") {
+                Button(String(localized: "Clone", table: "UIWorkspace", comment: "Button")) {
                     model.onClone(CloneRequest(remoteURL: model.cloneURL, parentDirectory: model.cloneParent))
                     dismiss()
                 }

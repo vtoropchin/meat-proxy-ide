@@ -59,9 +59,9 @@ public struct EditorAreaView: View {
                 }
             }
             if let document = session.selected, let error = document.saveError {
-                EditorMessageBar(text: "Не сохранено: \(error.message)", symbol: "exclamationmark.triangle.fill", dismiss: nil)
+                EditorMessageBar(text: String(localized: "Not saved: \(error.message)", table: "UIWorkspace", comment: "Editor message bar; %@ is the error"), symbol: "exclamationmark.triangle.fill", dismiss: nil)
             } else if let document = session.selected, document.isDeletedOnDisk {
-                EditorMessageBar(text: "Файл удалён с диска; ⌘S создаст его заново", symbol: "trash", dismiss: nil)
+                EditorMessageBar(text: String(localized: "File deleted from disk; ⌘S will create it again", table: "UIWorkspace", comment: "Editor message bar"), symbol: "trash", dismiss: nil)
             }
             ZStack {
                 EditorPanesRepresentable(
@@ -142,7 +142,7 @@ struct MarkdownModePicker: View {
     let model: MarkdownViewModeModel
 
     var body: some View {
-        Picker("Markdown View Mode", selection: Binding(get: { model.mode }, set: { model.select($0) })) {
+        Picker(String(localized: "Markdown View Mode", table: "UIWorkspace", comment: "Accessibility label of the mode picker"), selection: Binding(get: { model.mode }, set: { model.select($0) })) {
             ForEach(MarkdownViewMode.allCases, id: \.self) { mode in
                 Image(systemName: mode.symbol)
                     .accessibilityLabel(mode.title)
@@ -161,9 +161,9 @@ struct MarkdownModePicker: View {
 extension MarkdownViewMode {
     var title: String {
         switch self {
-        case .source: "Source"
-        case .split: "Split"
-        case .preview: "Preview"
+        case .source: String(localized: "Source", table: "UIWorkspace", comment: "Markdown view mode")
+        case .split: String(localized: "Split", table: "UIWorkspace", comment: "Markdown view mode")
+        case .preview: String(localized: "Preview", table: "UIWorkspace", comment: "Markdown view mode")
         }
     }
 
@@ -196,7 +196,7 @@ struct EditorTabView: View {
         .onTapGesture(perform: select)
         .help(toolTip)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(title + (hasUnsavedChanges ? ", изменён" : ""))
+        .accessibilityLabel(hasUnsavedChanges ? String(localized: "\(title), modified", table: "UIWorkspace", comment: "Accessibility label of an editor tab with unsaved changes; %@ is the tab title") : title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
@@ -213,8 +213,8 @@ struct EditorTabView: View {
             }
             .buttonStyle(.icon(.square(18)))
             .foregroundStyle(Color.theme(.textSecondary))
-            .help(ButtonTooltip.text("Close Tab", command: isSelected ? .closeTab : nil))
-            .accessibilityLabel("Close Tab")
+            .help(ButtonTooltip.text(String(localized: "Close Tab", table: "UIWorkspace", comment: "Tab close button"), command: isSelected ? .closeTab : nil))
+            .accessibilityLabel(String(localized: "Close Tab", table: "UIWorkspace", comment: "Tab close button"))
         }
         .padding(.horizontal, 10)
         .frame(maxHeight: .infinity)
@@ -235,8 +235,8 @@ struct EditorMessageBar: View {
             if let dismiss {
                 Button(action: dismiss) { Image(systemName: "xmark") }.buttonStyle(.icon)
                     .foregroundStyle(Color.theme(.textSecondary))
-                    .help("Dismiss")
-                    .accessibilityLabel("Dismiss")
+                    .help(String(localized: "Dismiss", table: "UIWorkspace", comment: "Message bar close button"))
+                    .accessibilityLabel(String(localized: "Dismiss", table: "UIWorkspace", comment: "Message bar close button"))
             }
         }
         .padding(.horizontal, 12)
@@ -250,7 +250,7 @@ struct EmptyEditorView: View {
     var body: some View {
         VStack(spacing: 8) {
             Image(systemName: "doc.text").font(.system(size: 28, weight: .light))
-            Text("Откройте файл в дереве проекта").font(.system(size: 13))
+            Text("Open a file from the project tree", tableName: "UIWorkspace").font(.system(size: 13))
         }
         .foregroundStyle(Color.theme(.textDisabled))
         .frame(maxWidth: .infinity, maxHeight: .infinity)

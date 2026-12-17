@@ -8,7 +8,7 @@ extension PanelDescriptor {
     public static func findPanel(
         makeSearcher: @escaping @MainActor (ProjectContext) -> any TextSearching
     ) -> PanelDescriptor {
-        PanelDescriptor(id: .find, title: "Find", zone: .bottom, order: 300, symbol: "magnifyingglass") { context in
+        PanelDescriptor(id: .find, title: String(localized: "Find", table: "UIWorkspace", comment: "Tool window title"), zone: .bottom, order: 300, symbol: "magnifyingglass") { context in
             FindInFilesView(model: FindInFilesModel(searcher: makeSearcher(context)), open: { path, position in
                 Task { await context.editor.open(path, at: position) }
             })
@@ -21,7 +21,7 @@ extension Command {
     /// чтобы новый ввод заменил прежний запрос). Заменяет стандартную команду по тому же ID.
     public static var findInFilesCommand: Command {
         .projectWindow(
-            .findInFiles, "Find in Files…", MenuPlacement(.edit, group: 2, order: 100),
+            .findInFiles, String(localized: "Find in Files…", table: "UIWorkspace", comment: "Menu command"), MenuPlacement(.edit, group: 2, order: 100),
             isEnabled: { $0.context.layout.zone(of: .find) != nil },
             perform: { window in
                 window.showPanel(.find)
@@ -60,10 +60,10 @@ struct FindInFilesView: View {
         HStack(spacing: 6) {
             FindQueryField(text: $model.query.pattern, onSubmit: { model.search() })
                 .frame(minWidth: 160, maxWidth: .infinity)
-            toggle("Aa", help: "Match Case", isOn: $model.query.isCaseSensitive)
-            toggle("W", help: "Words", isOn: $model.query.isWholeWord)
-            toggle(".*", help: "Regex", isOn: $model.query.isRegex)
-            Text("File mask:").font(.system(size: 11)).foregroundStyle(Color.theme(.textSecondary))
+            toggle("Aa", help: String(localized: "Match Case", table: "UIWorkspace", comment: "Search option tooltip"), isOn: $model.query.isCaseSensitive)
+            toggle("W", help: String(localized: "Words", table: "UIWorkspace", comment: "Search option tooltip"), isOn: $model.query.isWholeWord)
+            toggle(".*", help: String(localized: "Regex", table: "UIWorkspace", comment: "Search option tooltip"), isOn: $model.query.isRegex)
+            Text("File mask:", tableName: "UIWorkspace").font(.system(size: 11)).foregroundStyle(Color.theme(.textSecondary))
             TextField("*.swift, !*Tests*", text: $maskText)
                 .textFieldStyle(.roundedBorder)
                 .noFocusRing()
@@ -90,7 +90,7 @@ struct FindInFilesView: View {
         HStack(spacing: 6) {
             if model.isSearching {
                 ProgressView().controlSize(.small)
-                Button("Stop") { model.cancel() }.controlSize(.small).buttonStyle(.link)
+                Button(String(localized: "Stop", table: "UIWorkspace", comment: "Stops a running search")) { model.cancel() }.controlSize(.small).buttonStyle(.link)
             }
             Text(FindStatusText.make(model))
                 .font(.system(size: 11))
@@ -125,7 +125,7 @@ struct FindInFilesView: View {
         .onChange(of: model.resultQuery) { selection = nil }
         .overlay {
             if rows.isEmpty, model.resultQuery != nil, !model.isSearching, !model.state.isFailure {
-                Text("Nothing found").font(.system(size: 12)).foregroundStyle(Color.theme(.textDisabled))
+                Text("Nothing found", tableName: "UIWorkspace").font(.system(size: 12)).foregroundStyle(Color.theme(.textDisabled))
             }
         }
     }
@@ -136,11 +136,11 @@ enum FindStatusText {
     @MainActor static func make(_ model: FindInFilesModel) -> String {
         if case .failed(let message) = model.state { return message }
         guard model.resultQuery != nil else { return "" }
-        let matches = model.matchCount == 1 ? "1 match" : "\(model.matchCount) matches"
-        let files = model.files.count == 1 ? "1 file" : "\(model.files.count) files"
+        let matches = model.matchCount == 1 ? String(localized: "1 match", table: "UIWorkspace", comment: "Find status, exactly one match") : String(localized: "\(model.matchCount) matches", table: "UIWorkspace", comment: "Find status, number of matches")
+        let files = model.files.count == 1 ? String(localized: "1 file", table: "UIWorkspace", comment: "Find status, after “N matches in”, exactly one file") : String(localized: "\(model.files.count) files", table: "UIWorkspace", comment: "Find status, after “N matches in”")
         let suffix = model.isTruncated
-            ? " (first \(model.matchCount) shown)" : model.state == .stopped ? " (stopped)" : ""
-        return model.matchCount == 0 && model.isSearching ? "Searching…" : "\(matches) in \(files)\(suffix)"
+            ? " " + String(localized: "(first \(model.matchCount) shown)", table: "UIWorkspace", comment: "Find status suffix for truncated results") : model.state == .stopped ? " " + String(localized: "(stopped)", table: "UIWorkspace", comment: "Find status suffix for a stopped search") : ""
+        return model.matchCount == 0 && model.isSearching ? String(localized: "Searching…", table: "UIWorkspace", comment: "Search in progress") : String(localized: "\(matches) in \(files)\(suffix)", table: "UIWorkspace", comment: "Find status: matches, files, optional suffix")
     }
 }
 
@@ -260,7 +260,7 @@ struct FindQueryField: NSViewRepresentable {
     func makeNSView(context: Context) -> NSSearchField {
         let field = NSSearchField().disableFocusRing()
         field.identifier = Self.identifier
-        field.placeholderString = "Text to find"
+        field.placeholderString = String(localized: "Text to find", table: "UIWorkspace", comment: "Search field placeholder")
         field.controlSize = .small
         field.font = .systemFont(ofSize: 12)
         field.sendsSearchStringImmediately = true

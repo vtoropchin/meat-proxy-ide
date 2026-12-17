@@ -43,7 +43,7 @@ final class MarkdownPreviewView: NSView, NSTextViewDelegate {
         textView.linkTextAttributes = [
             .foregroundColor: NSColor.theme(.accentForeground), .cursor: NSCursor.pointingHand,
         ]
-        textView.setAccessibilityLabel("Markdown Preview")
+        textView.setAccessibilityLabel(String(localized: "Markdown Preview", table: "UIWorkspace", comment: "Accessibility label"))
         scrollView.drawsBackground = true
         scrollView.backgroundColor = .theme(.editorBackground)
         scrollView.translatesAutoresizingMaskIntoConstraints = false
@@ -69,7 +69,7 @@ final class MarkdownPreviewView: NSView, NSTextViewDelegate {
             apply(
                 MarkdownRendering(
                     text: NSAttributedString(
-                        string: "Документ слишком большой для предпросмотра",
+                        string: String(localized: "The document is too large to preview", table: "UIWorkspace", comment: "Markdown preview placeholder"),
                         attributes: [
                             .font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.theme(.textSecondary),
                         ]),

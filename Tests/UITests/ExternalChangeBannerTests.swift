@@ -7,9 +7,9 @@ import Testing
     @Test func messageNamesFileAndKind() {
         let modified = OpenFileConflict(path: "src/main.swift", kind: .modified)
         let deleted = OpenFileConflict(path: "src/main.swift", kind: .deleted)
-        #expect(ExternalChangeBanner.message(for: modified).contains("«main.swift» изменён"))
-        #expect(ExternalChangeBanner.message(for: deleted).contains("«main.swift» удалён"))
-        #expect(ExternalChangeBanner.reloadTitle(for: modified) == "Перезагрузить")
-        #expect(ExternalChangeBanner.reloadTitle(for: deleted) == "Закрыть без сохранения")
+        #expect(ExternalChangeBanner.message(for: modified).contains("“main.swift” was changed on disk"))
+        #expect(ExternalChangeBanner.message(for: deleted).contains("“main.swift” was deleted from disk"))
+        #expect(ExternalChangeBanner.reloadTitle(for: modified) == "Reload")
+        #expect(ExternalChangeBanner.reloadTitle(for: deleted) == "Close Without Saving")
     }
 }
