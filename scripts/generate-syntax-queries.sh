@@ -52,6 +52,13 @@ emit() {
     emit bash tree-sitter-bash/queries/highlights.scm
     emit dotenv Sources/TreeSitterDotenv/queries/highlights.scm scripts/syntax-queries/dotenv.scm
     emit make Sources/TreeSitterMake/queries/highlights.scm scripts/syntax-queries/make.scm
+    emit json tree-sitter-json/queries/highlights.scm scripts/syntax-queries/json.scm
+    emit xml tree-sitter-xml/queries/xml/highlights.scm scripts/syntax-queries/xml.scm
+    # Запрос upstream красит пару целиком как свойство, а ключи — как типы: свой запрос вместо него.
+    emit toml scripts/syntax-queries/toml.scm
+    emit java tree-sitter-java/queries/highlights.scm
+    emit csharp tree-sitter-c-sharp/queries/highlights.scm
+    emit gitignore Sources/TreeSitterGitignore/queries/highlights.scm
     echo '}'
 } > "$out"
 echo "Wrote $out"

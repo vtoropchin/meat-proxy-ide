@@ -473,12 +473,13 @@ make clean      # удалить .build и build
 (`TreeSitterHighlighter`), подключение — `AppDelegate` (Main).
 
 - Зависимости tree-sitter (`swift-tree-sitter`, `tree-sitter` и грамматики PHP, TS/JS, HTML, CSS,
-  Rust, Go, Python, Swift, SQL, YAML, Markdown, Bash, Make) — осознанное решение задачи подсветки; версии
+  Rust, Go, Python, Swift, SQL, YAML, Markdown, Bash, Make, JSON, XML, TOML, Java, C#, gitignore) — осознанное решение задачи подсветки; версии
   закреплены в `Package.swift`, используются только в `Syntax`. Грамматика dotenv вендорится в цель
   `TreeSitterDotenv` (`Sources/TreeSitterDotenv`, только `Syntax`): манифест upstream не подключает внешний сканер.
-  Грамматика Makefile — так же в `TreeSitterMake` (`Sources/TreeSitterMake`): у upstream нет Package.swift.
-- Язык по имени и тексту: `SyntaxLanguage(path:text:)` — расширение (`sh`/`bash`/`zsh` → Bash, `env` → dotenv, `mk`/`mak`/`make` → Make),
-  `Makefile`/`GNUmakefile`/`BSDmakefile` (без учёта регистра),
+  Грамматики Makefile и gitignore — так же в `TreeSitterMake` и `TreeSitterGitignore`: у upstream нет Package.swift.
+- Язык по имени и тексту: `SyntaxLanguage(path:text:)` — расширение (`sh`/`bash`/`zsh` → Bash, `env` → dotenv, `mk`/`mak`/`make` → Make,
+  `json`/`jsonc`/`3dc` → JSON, `xml`/`svg`/`plist`/`xsd`/`xsl`/`xslt` → XML, `toml` → TOML, `java` → Java, `cs`/`csx` → C#, `asp` → HTML),
+  `.gitignore`/`.dockerignore` → gitignore, `Makefile`/`GNUmakefile`/`BSDmakefile` (без учёта регистра),
   `.env` и `.env.*` (dotenv), dotfiles оболочек (`.bashrc`, `.zshrc`, `.profile`…), иначе shebang первой строки
   (sh, bash, zsh, dash, ash, ksh; `env bash`). Уточнения запросов грамматик — `scripts/syntax-queries/`.
 - Main создаёт два экземпляра со своими очередями: для редактора (`EditorSession(files:baseline:highlighter:)`,

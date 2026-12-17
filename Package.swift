@@ -32,6 +32,11 @@ let package = Package(
         .package(url: "https://github.com/tree-sitter-grammars/tree-sitter-yaml", exact: "0.7.0"),
         .package(url: "https://github.com/tree-sitter-grammars/tree-sitter-markdown", exact: "0.5.4"),
         .package(url: "https://github.com/tree-sitter/tree-sitter-bash", exact: "0.25.1"),
+        .package(url: "https://github.com/tree-sitter/tree-sitter-json", exact: "0.24.8"),
+        .package(url: "https://github.com/tree-sitter/tree-sitter-java", exact: "0.23.5"),
+        .package(url: "https://github.com/tree-sitter/tree-sitter-c-sharp", exact: "0.23.1"),
+        .package(url: "https://github.com/tree-sitter-grammars/tree-sitter-xml", exact: "0.7.0"),
+        .package(url: "https://github.com/tree-sitter-grammars/tree-sitter-toml", exact: "0.7.0"),
     ],
     targets: [
         // Внутренний круг: модель и правила, без фреймворков UI и без git.
@@ -47,6 +52,9 @@ let package = Package(
             publicHeadersPath: "include", cSettings: [.headerSearchPath(".")]),
         // Вендорная грамматика Makefile (C): у upstream нет Package.swift.
         .target(name: "TreeSitterMake", path: "Sources/TreeSitterMake", exclude: ["README.md", "LICENSE", "queries"],
+            publicHeadersPath: "include", cSettings: [.headerSearchPath(".")]),
+        // Вендорная грамматика gitignore (C): у upstream нет Package.swift.
+        .target(name: "TreeSitterGitignore", path: "Sources/TreeSitterGitignore", exclude: ["README.md", "LICENSE", "queries"],
             publicHeadersPath: "include", cSettings: [.headerSearchPath(".")]),
         // Адаптер подсветки синтаксиса (tree-sitter): реализует порт Core `SyntaxHighlighting`.
         .target(name: "Syntax", dependencies: [
@@ -66,7 +74,13 @@ let package = Package(
             .product(name: "TreeSitterYAML", package: "tree-sitter-yaml"),
             .product(name: "TreeSitterMarkdown", package: "tree-sitter-markdown"),
             .product(name: "TreeSitterBash", package: "tree-sitter-bash"),
+            .product(name: "TreeSitterJSON", package: "tree-sitter-json"),
+            .product(name: "TreeSitterJava", package: "tree-sitter-java"),
+            .product(name: "TreeSitterCSharp", package: "tree-sitter-c-sharp"),
+            .product(name: "TreeSitterXML", package: "tree-sitter-xml"),
+            .product(name: "TreeSitterTOML", package: "tree-sitter-toml"),
             "TreeSitterDotenv",
+            "TreeSitterGitignore",
             "TreeSitterMake",
         ]),
         // Адаптер хранилища индекса символов (SQLite3 системной библиотеки): реализует порты Core.
