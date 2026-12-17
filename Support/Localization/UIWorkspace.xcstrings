@@ -1,0 +1,2566 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%@ in %@%@": {
+      "comment": "Find status: matches, files, optional suffix",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ в %@%@"
+          }
+        }
+      }
+    },
+    "%@, modified": {
+      "comment": "Accessibility label of an editor tab with unsaved changes; %@ is the tab title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, изменён"
+          }
+        }
+      }
+    },
+    "%lld declarations": {
+      "comment": "Popup counter",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld declaration"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld declarations"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld объявление"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld объявления"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld объявлений"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld объявления"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld files": {
+      "comment": "Find status, after “N matches in”",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld file"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld files"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld файле"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld файлах"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld файлах"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld файла"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld matches": {
+      "comment": "Find status, number of matches",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld match"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld matches"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld совпадение"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld совпадения"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld совпадений"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld совпадения"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld of %lld": {
+      "comment": "Match counter: shown of total",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld из %lld"
+          }
+        }
+      }
+    },
+    "%lld open projects will be closed. They reopen at the next launch.": {
+      "comment": "Alert text; number of projects",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld open project will be closed. It reopens at the next launch."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld open projects will be closed. They reopen at the next launch."
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld открытый проект будет закрыт. Он снова откроется при следующем запуске."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld открытых проекта будут закрыты. Они снова откроются при следующем запуске."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld открытых проектов будут закрыты. Они снова откроются при следующем запуске."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld открытого проекта будут закрыты. Они снова откроются при следующем запуске."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld usages": {
+      "comment": "Popup counter",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld usage"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld usages"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld использование"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld использования"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld использований"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld использования"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "(first %lld shown)": {
+      "comment": "Find status suffix for truncated results",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(показано: %lld)"
+          }
+        }
+      }
+    },
+    "(stopped)": {
+      "comment": "Find status suffix for a stopped search",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(остановлено)"
+          }
+        }
+      }
+    },
+    "1 file": {
+      "comment": "Find status, after “N matches in”, exactly one file",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 файле"
+          }
+        }
+      }
+    },
+    "1 match": {
+      "comment": "Find status, exactly one match",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 совпадение"
+          }
+        }
+      }
+    },
+    "1 open project will be closed. It reopens at the next launch.": {
+      "comment": "Alert text, exactly one project",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 открытый проект будет закрыт. Он снова откроется при следующем запуске."
+          }
+        }
+      }
+    },
+    "1 usage": {
+      "comment": "Popup counter, exactly one",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 использование"
+          }
+        }
+      }
+    },
+    "Binary files are not shown": {
+      "comment": "Editor placeholder for a file that cannot be shown",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бинарный файл не показывается"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "comment": "Button",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отмена"
+          }
+        }
+      }
+    },
+    "Cannot clone": {
+      "comment": "Alert title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось клонировать"
+          }
+        }
+      }
+    },
+    "Cannot create a Git repository in %@": {
+      "comment": "Alert title; %@ is a path",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось создать Git-репозиторий в %@"
+          }
+        }
+      }
+    },
+    "Cannot derive a folder name from %@.": {
+      "comment": "Alert text; %@ is a URL",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось определить имя папки по адресу %@."
+          }
+        }
+      }
+    },
+    "Cannot find declaration of ‘%@’": {
+      "comment": "Transient message; %@ is a symbol name",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Объявление «%@» не найдено"
+          }
+        }
+      }
+    },
+    "Cannot list project files: %@": {
+      "comment": "File search error; %@ is the error",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось получить список файлов проекта: %@"
+          }
+        }
+      }
+    },
+    "Cannot open the folder": {
+      "comment": "Alert title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось открыть папку"
+          }
+        }
+      }
+    },
+    "Changes not saved: %@": {
+      "comment": "Alert text; %@ is the error",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Правки не сохранены: %@"
+          }
+        }
+      }
+    },
+    "Choose Declaration of %@": {
+      "comment": "Popup title; %@ is a symbol name",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите объявление %@"
+          }
+        }
+      }
+    },
+    "Choose a project folder": {
+      "comment": "Open panel message",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите папку проекта"
+          }
+        }
+      }
+    },
+    "Choose…": {
+      "comment": "Button",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать…"
+          }
+        }
+      }
+    },
+    "Class": {
+      "comment": "Symbol kind",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Класс"
+          }
+        }
+      }
+    },
+    "Clone": {
+      "comment": "Button",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Клонировать"
+          }
+        }
+      }
+    },
+    "Clone Repository…": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Клонировать репозиторий…"
+          }
+        }
+      }
+    },
+    "Clone of %@ failed": {
+      "comment": "Alert title; %@ is a URL",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось клонировать %@"
+          }
+        }
+      }
+    },
+    "Cloning…": {
+      "comment": "Welcome progress",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Клонирование…"
+          }
+        }
+      }
+    },
+    "Close %@": {
+      "comment": "Accessibility label; %@ is a tab title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрыть %@"
+          }
+        }
+      }
+    },
+    "Close Project": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрыть проект"
+          }
+        }
+      }
+    },
+    "Close Tab": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрыть вкладку"
+          }
+        }
+      }
+    },
+    "Close Window": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрыть окно"
+          }
+        }
+      }
+    },
+    "Close Without Saving": {
+      "comment": "External change banner button",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрыть без сохранения"
+          }
+        }
+      }
+    },
+    "Commit": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Commit"
+          }
+        }
+      }
+    },
+    "Commit…": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Commit…"
+          }
+        }
+      }
+    },
+    "Compared with %@": {
+      "comment": "Status bar tooltip; %@ is the upstream branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сравнение с %@"
+          }
+        }
+      }
+    },
+    "Constant": {
+      "comment": "Symbol kind",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Константа"
+          }
+        }
+      }
+    },
+    "Copy": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скопировать"
+          }
+        }
+      }
+    },
+    "Copy Path": {
+      "comment": "Context menu item",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скопировать путь"
+          }
+        }
+      }
+    },
+    "Copy Relative Path": {
+      "comment": "Context menu item",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скопировать относительный путь"
+          }
+        }
+      }
+    },
+    "Copy…": {
+      "comment": "Menu item: copy a file to another path",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копировать…"
+          }
+        }
+      }
+    },
+    "Could not save open files": {
+      "comment": "Alert title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось сохранить открытые файлы"
+          }
+        }
+      }
+    },
+    "Couldn’t open “%@” in the browser": {
+      "comment": "Alert title; %@ is a file name",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось открыть «%@» в браузере"
+          }
+        }
+      }
+    },
+    "Current project": {
+      "comment": "Accessibility label of the checkmark",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Текущий проект"
+          }
+        }
+      }
+    },
+    "Cut": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вырезать"
+          }
+        }
+      }
+    },
+    "Default Browser": {
+      "comment": "Menu item",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Браузер по умолчанию"
+          }
+        }
+      }
+    },
+    "Delete": {
+      "comment": "Button",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить"
+          }
+        }
+      }
+    },
+    "Diff: %@": {
+      "comment": "Window title; %@ is a file path",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diff: %@"
+          }
+        }
+      }
+    },
+    "Directory:": {
+      "comment": "Clone sheet field label",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка:"
+          }
+        }
+      }
+    },
+    "Dismiss": {
+      "comment": "Message bar close button",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрыть"
+          }
+        }
+      }
+    },
+    "Don't ask again": {
+      "comment": "Alert checkbox",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Больше не спрашивать"
+          }
+        }
+      }
+    },
+    "Don’t Save": {
+      "comment": "Button",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не сохранять"
+          }
+        }
+      }
+    },
+    "Edit": {
+      "comment": "Main menu title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Правка"
+          }
+        }
+      }
+    },
+    "Editor": {
+      "comment": "Placeholder panel title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Редактор"
+          }
+        }
+      }
+    },
+    "Enum": {
+      "comment": "Symbol kind",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перечисление"
+          }
+        }
+      }
+    },
+    "File": {
+      "comment": "Main menu title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл"
+          }
+        }
+      }
+    },
+    "File deleted from disk; ⌘S will create it again": {
+      "comment": "Editor message bar",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл удалён с диска; ⌘S создаст его заново"
+          }
+        }
+      }
+    },
+    "File mask:": {
+      "comment": "Label of the file mask field",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Маска файлов:"
+          }
+        }
+      }
+    },
+    "File operation failed": {
+      "comment": "Alert title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось выполнить операцию с файлами"
+          }
+        }
+      }
+    },
+    "Files": {
+      "comment": "File search mode title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файлы"
+          }
+        }
+      }
+    },
+    "Filter recent files": {
+      "comment": "Search field placeholder",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фильтр недавних файлов"
+          }
+        }
+      }
+    },
+    "Find": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поиск"
+          }
+        }
+      }
+    },
+    "Find Usages": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найти использования"
+          }
+        }
+      }
+    },
+    "Find in Files…": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найти в файлах…"
+          }
+        }
+      }
+    },
+    "Find…": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найти…"
+          }
+        }
+      }
+    },
+    "Folder": {
+      "comment": "Accessibility description of an icon",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка"
+          }
+        }
+      }
+    },
+    "Function": {
+      "comment": "Symbol kind",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Функция"
+          }
+        }
+      }
+    },
+    "Git": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Git"
+          }
+        }
+      }
+    },
+    "Git cannot read %@": {
+      "comment": "Alert title; %@ is a path",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Git не может прочитать %@"
+          }
+        }
+      }
+    },
+    "Go to Declaration or Usages": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перейти к объявлению или использованиям"
+          }
+        }
+      }
+    },
+    "Go to File…": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перейти к файлу…"
+          }
+        }
+      }
+    },
+    "Go to Line:Column": {
+      "comment": "Alert title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перейти к строке:столбцу"
+          }
+        }
+      }
+    },
+    "Go to Symbol": {
+      "comment": "Symbol search window title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перейти к символу"
+          }
+        }
+      }
+    },
+    "Go to Symbol…": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перейти к символу…"
+          }
+        }
+      }
+    },
+    "HEAD (detached)": {
+      "comment": "Status bar, detached HEAD",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HEAD (detached)"
+          }
+        }
+      }
+    },
+    "Help": {
+      "comment": "Main menu title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Справка"
+          }
+        }
+      }
+    },
+    "Hide": {
+      "comment": "Tool window hide button",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрыть"
+          }
+        }
+      }
+    },
+    "Hide %@": {
+      "comment": "Accessibility label; %@ is a tool window title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрыть %@"
+          }
+        }
+      }
+    },
+    "Hide {app}": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрыть {app}"
+          }
+        }
+      }
+    },
+    "Index is not running": {
+      "comment": "Symbol search footer",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Индексация не запущена"
+          }
+        }
+      }
+    },
+    "Index unavailable": {
+      "comment": "Symbol search footer",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Индекс недоступен"
+          }
+        }
+      }
+    },
+    "Indexing %lld/%lld — results may be incomplete": {
+      "comment": "Symbol search footer, progress done/total",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Индексация %lld/%lld — результаты могут быть неполными"
+          }
+        }
+      }
+    },
+    "Indexing symbols %lld/%lld": {
+      "comment": "Status bar, progress done/total",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Индексация символов %lld/%lld"
+          }
+        }
+      }
+    },
+    "Indexing symbols…": {
+      "comment": "Status bar",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Индексация символов…"
+          }
+        }
+      }
+    },
+    "Indexing — results may be incomplete": {
+      "comment": "Symbol search footer",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Индексация — результаты могут быть неполными"
+          }
+        }
+      }
+    },
+    "Initialize": {
+      "comment": "Alert button",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать"
+          }
+        }
+      }
+    },
+    "Initialize Git Repository": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать Git-репозиторий"
+          }
+        }
+      }
+    },
+    "Initialize a Git repository?": {
+      "comment": "Alert title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать Git-репозиторий?"
+          }
+        }
+      }
+    },
+    "Interface": {
+      "comment": "Symbol kind",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Интерфейс"
+          }
+        }
+      }
+    },
+    "Jump to Source": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перейти к исходнику"
+          }
+        }
+      }
+    },
+    "Keep Mine": {
+      "comment": "External change banner button",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оставить моё"
+          }
+        }
+      }
+    },
+    "Line/Column…": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Строка/столбец…"
+          }
+        }
+      }
+    },
+    "Loading project files…": {
+      "comment": "File search empty state",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузка файлов проекта…"
+          }
+        }
+      }
+    },
+    "Local changes will be lost: files return to the last commit. Unversioned files are not touched.": {
+      "comment": "Rollback alert text",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Локальные изменения будут потеряны: файлы вернутся к последнему commit. Неотслеживаемые файлы не затрагиваются."
+          }
+        }
+      }
+    },
+    "Markdown Preview": {
+      "comment": "Accessibility label",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Просмотр Markdown"
+          }
+        }
+      }
+    },
+    "Markdown View Mode": {
+      "comment": "Accessibility label of the mode picker",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Режим просмотра Markdown"
+          }
+        }
+      }
+    },
+    "Markdown: %@": {
+      "comment": "Menu command; %@ is a view mode",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markdown: %@"
+          }
+        }
+      }
+    },
+    "Match Case": {
+      "comment": "Search option tooltip",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Учитывать регистр"
+          }
+        }
+      }
+    },
+    "Method": {
+      "comment": "Symbol kind",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Метод"
+          }
+        }
+      }
+    },
+    "Minimize": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Свернуть"
+          }
+        }
+      }
+    },
+    "Move…": {
+      "comment": "Menu item",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переместить…"
+          }
+        }
+      }
+    },
+    "Namespace": {
+      "comment": "Symbol kind",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пространство имён"
+          }
+        }
+      }
+    },
+    "Navigate": {
+      "comment": "Main menu title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Навигация"
+          }
+        }
+      }
+    },
+    "New Tab": {
+      "comment": "Tooltip",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новая вкладка"
+          }
+        }
+      }
+    },
+    "New Terminal": {
+      "comment": "Button",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый терминал"
+          }
+        }
+      }
+    },
+    "New Terminal Tab": {
+      "comment": "Accessibility label",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новая вкладка терминала"
+          }
+        }
+      }
+    },
+    "New name:": {
+      "comment": "Copy dialog label",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новое имя:"
+          }
+        }
+      }
+    },
+    "No files": {
+      "comment": "File search empty state",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет файлов"
+          }
+        }
+      }
+    },
+    "No matching projects": {
+      "comment": "Projects popover empty state",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет подходящих проектов"
+          }
+        }
+      }
+    },
+    "No projects": {
+      "comment": "Projects popover empty state",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет проектов"
+          }
+        }
+      }
+    },
+    "No recent files": {
+      "comment": "File search empty state",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет недавних файлов"
+          }
+        }
+      }
+    },
+    "No recent projects": {
+      "comment": "Welcome empty state",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет недавних проектов"
+          }
+        }
+      }
+    },
+    "No symbol at the cursor": {
+      "comment": "Transient message",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Под курсором нет символа"
+          }
+        }
+      }
+    },
+    "No terminal sessions": {
+      "comment": "Terminal empty state",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет сеансов терминала"
+          }
+        }
+      }
+    },
+    "No usages found": {
+      "comment": "Usages panel empty state",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использования не найдены"
+          }
+        }
+      }
+    },
+    "No usages of ‘%@’ found": {
+      "comment": "Transient message; %@ is a symbol name",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использования «%@» не найдены"
+          }
+        }
+      }
+    },
+    "Not saved: %@": {
+      "comment": "Editor message bar; %@ is the error",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не сохранено: %@"
+          }
+        }
+      }
+    },
+    "Nothing found": {
+      "comment": "Empty search results",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ничего не найдено"
+          }
+        }
+      }
+    },
+    "Nothing matches": {
+      "comment": "Popup empty state",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет совпадений"
+          }
+        }
+      }
+    },
+    "OK": {
+      "comment": "Button",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
+    "Open": {
+      "comment": "Context menu item",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть"
+          }
+        }
+      }
+    },
+    "Open a file from the project tree": {
+      "comment": "Editor empty state",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откройте файл в дереве проекта"
+          }
+        }
+      }
+    },
+    "Open in %@": {
+      "comment": "Tooltip; %@ is a browser name",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть в %@"
+          }
+        }
+      }
+    },
+    "Open in Browser": {
+      "comment": "Submenu title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть в браузере"
+          }
+        }
+      }
+    },
+    "Open in Usages panel": {
+      "comment": "Popup button",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть в панели «Использования»"
+          }
+        }
+      }
+    },
+    "Opening in the browser is not available": {
+      "comment": "Error when the service is not wired",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открытие в браузере не подключено"
+          }
+        }
+      }
+    },
+    "Open…": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть…"
+          }
+        }
+      }
+    },
+    "Paste": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вставить"
+          }
+        }
+      }
+    },
+    "Path from the project root (empty — the root)": {
+      "comment": "Field placeholder",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Путь от корня проекта (пусто — корень)"
+          }
+        }
+      }
+    },
+    "Place the cursor on a symbol and press ⌥F7": {
+      "comment": "Usages panel empty state",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поставьте курсор на символ и нажмите ⌥F7"
+          }
+        }
+      }
+    },
+    "Preview": {
+      "comment": "Markdown view mode",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Просмотр"
+          }
+        }
+      }
+    },
+    "Project": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проект"
+          }
+        }
+      }
+    },
+    "Project %@": {
+      "comment": "Accessibility label of the project button; %@ is the project name",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проект %@"
+          }
+        }
+      }
+    },
+    "Project root": {
+      "comment": "Field placeholder",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Корень проекта"
+          }
+        }
+      }
+    },
+    "Property": {
+      "comment": "Symbol kind",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Свойство"
+          }
+        }
+      }
+    },
+    "Push…": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Push…"
+          }
+        }
+      }
+    },
+    "Quit": {
+      "comment": "Button",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завершить"
+          }
+        }
+      }
+    },
+    "Quit %@?": {
+      "comment": "Alert title; %@ is the app name",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завершить %@?"
+          }
+        }
+      }
+    },
+    "Quit {app}": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завершить {app}"
+          }
+        }
+      }
+    },
+    "Reading files is not available": {
+      "comment": "Error when the service is not wired",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтение файлов не подключено"
+          }
+        }
+      }
+    },
+    "Rebuild Symbol Index": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перестроить индекс символов"
+          }
+        }
+      }
+    },
+    "Recent Files": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Недавние файлы"
+          }
+        }
+      }
+    },
+    "Recent files": {
+      "comment": "File search caption",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Недавние файлы"
+          }
+        }
+      }
+    },
+    "Redo": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторить"
+          }
+        }
+      }
+    },
+    "Refactor": {
+      "comment": "Main menu title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рефакторинг"
+          }
+        }
+      }
+    },
+    "Regex": {
+      "comment": "Search option tooltip",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regex"
+          }
+        }
+      }
+    },
+    "Reload": {
+      "comment": "External change banner button",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перезагрузить"
+          }
+        }
+      }
+    },
+    "Remove from Recent Projects": {
+      "comment": "Welcome recent project action",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Убрать из недавних проектов"
+          }
+        }
+      }
+    },
+    "Rename…": {
+      "comment": "Menu item",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переименовать…"
+          }
+        }
+      }
+    },
+    "Replace…": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заменить…"
+          }
+        }
+      }
+    },
+    "Repository URL is empty.": {
+      "comment": "Alert text",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не указан URL репозитория."
+          }
+        }
+      }
+    },
+    "Reveal in Finder": {
+      "comment": "Context menu item",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать в Finder"
+          }
+        }
+      }
+    },
+    "Rollback": {
+      "comment": "Alert button",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откатить"
+          }
+        }
+      }
+    },
+    "Rollback %@?": {
+      "comment": "Alert title; %@ is a file name",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откатить %@?"
+          }
+        }
+      }
+    },
+    "Rollback %lld files?": {
+      "comment": "Alert title; number of files",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Rollback %lld file?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Rollback %lld files?"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Откатить %lld файл?"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Откатить %lld файла?"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Откатить %lld файлов?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Откатить %lld файла?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Rollback failed": {
+      "comment": "Alert title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось откатить изменения"
+          }
+        }
+      }
+    },
+    "Rollback…": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откатить…"
+          }
+        }
+      }
+    },
+    "Save": {
+      "comment": "Button",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить"
+          }
+        }
+      }
+    },
+    "Save All": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить все"
+          }
+        }
+      }
+    },
+    "Save changes to %lld files?": {
+      "comment": "Alert title; number of files",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Save changes to %lld file?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Save changes to %lld files?"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Сохранить изменения в %lld файле?"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Сохранить изменения в %lld файлах?"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Сохранить изменения в %lld файлах?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Сохранить изменения в %lld файла?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Save changes to “%@”?": {
+      "comment": "Alert title; %@ is a file name",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить изменения в «%@»?"
+          }
+        }
+      }
+    },
+    "Search Everywhere": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Искать везде"
+          }
+        }
+      }
+    },
+    "Search projects": {
+      "comment": "Search field placeholder",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поиск проектов"
+          }
+        }
+      }
+    },
+    "Searching usages of %@…": {
+      "comment": "Usages panel title; %@ is a symbol name",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поиск использований %@…"
+          }
+        }
+      }
+    },
+    "Searching…": {
+      "comment": "Search in progress",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поиск…"
+          }
+        }
+      }
+    },
+    "Select All": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать все"
+          }
+        }
+      }
+    },
+    "Select Opened File": {
+      "comment": "Command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать открытый файл"
+          }
+        }
+      }
+    },
+    "Show Diff": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать diff"
+          }
+        }
+      }
+    },
+    "Show Ignored Files": {
+      "comment": "Context menu item",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывать игнорируемые файлы"
+          }
+        }
+      }
+    },
+    "Source": {
+      "comment": "Markdown view mode",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Исходник"
+          }
+        }
+      }
+    },
+    "Split": {
+      "comment": "Markdown view mode",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разделить"
+          }
+        }
+      }
+    },
+    "Stop": {
+      "comment": "Stops a running search",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остановить"
+          }
+        }
+      }
+    },
+    "Symbol index failed": {
+      "comment": "Status bar",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось построить индекс символов"
+          }
+        }
+      }
+    },
+    "Terminal": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Терминал"
+          }
+        }
+      }
+    },
+    "Text to find": {
+      "comment": "Search field placeholder",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Текст для поиска"
+          }
+        }
+      }
+    },
+    "The document is too large to preview": {
+      "comment": "Markdown preview placeholder",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Документ слишком большой для предпросмотра"
+          }
+        }
+      }
+    },
+    "The file encoding is not UTF-8": {
+      "comment": "Editor placeholder for a file that cannot be shown",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кодировка файла не UTF-8"
+          }
+        }
+      }
+    },
+    "The file is too large: %@": {
+      "comment": "Editor placeholder; %@ is a file size",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл слишком большой: %@"
+          }
+        }
+      }
+    },
+    "The file was changed on disk, and the tab has unsaved changes. Choose a version in the banner above the editor.": {
+      "comment": "Alert text",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл изменён на диске, а во вкладке есть несохранённые правки. Выберите версию в баннере над редактором."
+          }
+        }
+      }
+    },
+    "The project window will reopen, and its terminal sessions will be terminated.": {
+      "comment": "Alert text",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Окно проекта откроется заново, а его сеансы терминала будут завершены."
+          }
+        }
+      }
+    },
+    "To directory:": {
+      "comment": "Copy dialog label",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В папку:"
+          }
+        }
+      }
+    },
+    "Trait": {
+      "comment": "Symbol kind",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Трейт"
+          }
+        }
+      }
+    },
+    "Type": {
+      "comment": "Symbol kind",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тип"
+          }
+        }
+      }
+    },
+    "Type a class, function or constant name": {
+      "comment": "Symbol search empty state",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите имя класса, функции или константы"
+          }
+        }
+      }
+    },
+    "Type file name or path": {
+      "comment": "Search field placeholder",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите имя файла или путь"
+          }
+        }
+      }
+    },
+    "Type symbol name": {
+      "comment": "Search field placeholder",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите имя символа"
+          }
+        }
+      }
+    },
+    "Type to filter": {
+      "comment": "Search field placeholder",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите для фильтра"
+          }
+        }
+      }
+    },
+    "URL:": {
+      "comment": "Clone sheet field label",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "URL:"
+          }
+        }
+      }
+    },
+    "Undo": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отменить"
+          }
+        }
+      }
+    },
+    "Update Project…": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновить проект…"
+          }
+        }
+      }
+    },
+    "Usages": {
+      "comment": "Usages panel title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использования"
+          }
+        }
+      }
+    },
+    "Usages of %@ — %lld": {
+      "comment": "Usages panel title; symbol name and count",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использования %@ — %lld"
+          }
+        }
+      }
+    },
+    "Variable": {
+      "comment": "Symbol kind",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переменная"
+          }
+        }
+      }
+    },
+    "View": {
+      "comment": "Main menu title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вид"
+          }
+        }
+      }
+    },
+    "Welcome Screen": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Начальный экран"
+          }
+        }
+      }
+    },
+    "Welcome to %@": {
+      "comment": "Welcome window title; %@ is the app name",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добро пожаловать в %@"
+          }
+        }
+      }
+    },
+    "Window": {
+      "comment": "Main menu title",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Окно"
+          }
+        }
+      }
+    },
+    "Words": {
+      "comment": "Search option tooltip",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Слова целиком"
+          }
+        }
+      }
+    },
+    "Writing files is not available": {
+      "comment": "Error when the service is not wired",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запись файлов не подключена"
+          }
+        }
+      }
+    },
+    "[Line] [:column]": {
+      "comment": "Alert text, input format",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[Строка] [:столбец]"
+          }
+        }
+      }
+    },
+    "“%@” was changed on disk, and the editor has unsaved changes.": {
+      "comment": "External change banner; %@ is a file name",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл «%@» изменён на диске, а в редакторе есть несохранённые правки."
+          }
+        }
+      }
+    },
+    "“%@” was deleted from disk, and the editor has unsaved changes.": {
+      "comment": "External change banner; %@ is a file name",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл «%@» удалён с диска, а в редакторе есть несохранённые правки."
+          }
+        }
+      }
+    },
+    "…and %lld more": {
+      "comment": "Last line of a truncated file list",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "…и ещё %lld"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

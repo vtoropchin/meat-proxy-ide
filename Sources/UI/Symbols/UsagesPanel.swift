@@ -13,7 +13,7 @@ extension PanelDescriptor {
     /// символов остаётся пустой.
     public static var usagesPanel: PanelDescriptor {
         PanelDescriptor(
-            id: .usages, title: "Usages", zone: .bottom, order: 350, symbol: "text.magnifyingglass"
+            id: .usages, title: String(localized: "Usages", table: "UIWorkspace", comment: "Tool window title"), zone: .bottom, order: 350, symbol: "text.magnifyingglass"
         ) { (context: ProjectContext) -> NSView in
             let view = NSHostingView(
                 rootView: UsagesPanelView(
@@ -50,11 +50,11 @@ struct UsagesPanelView: View {
     @ViewBuilder private var content: some View {
         switch model.state {
         case .idle:
-            message("Place the cursor on a symbol and press ⌥F7")
+            message(String(localized: "Place the cursor on a symbol and press ⌥F7", table: "UIWorkspace", comment: "Usages panel empty state"))
         case .searching:
             message("")
         case .results where model.groups.isEmpty:
-            message("No usages found")
+            message(String(localized: "No usages found", table: "UIWorkspace", comment: "Usages panel empty state"))
         case .results:
             List(selection: $selection) {
                 ForEach(model.groups) { group in

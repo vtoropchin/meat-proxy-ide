@@ -32,9 +32,9 @@ public final class FileSearchController {
     /// Команды держат контроллер сильно: он живёт, пока жив реестр команд.
     public var commands: [Command] {
         [
-            command(.searchEverywhere, "Search Everywhere", order: 100, mode: .files),
-            command(.goToFile, "Go to File…", order: 150, mode: .files, shortcut: .stroke("o", [.command, .shift])),
-            command(.recentFiles, "Recent Files", order: 200, mode: .recentFiles),
+            command(.searchEverywhere, String(localized: "Search Everywhere", table: "UIWorkspace", comment: "Menu command"), order: 100, mode: .files),
+            command(.goToFile, String(localized: "Go to File…", table: "UIWorkspace", comment: "Menu command"), order: 150, mode: .files, shortcut: .stroke("o", [.command, .shift])),
+            command(.recentFiles, String(localized: "Recent Files", table: "UIWorkspace", comment: "Menu command"), order: 200, mode: .recentFiles),
         ]
     }
 

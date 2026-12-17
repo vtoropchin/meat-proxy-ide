@@ -18,21 +18,21 @@ extension Command {
         [
             Command(
                 spec: CommandSpec(
-                    id: .goToDeclaration, title: "Go to Declaration or Usages",
+                    id: .goToDeclaration, title: String(localized: "Go to Declaration or Usages", table: "UIWorkspace", comment: "Menu command"),
                     menu: MenuPlacement(.navigate, group: 2, order: 100), defaultShortcut: .stroke("b", [.command])),
                 action: .responder(#selector(EditorPane.editorGoToDeclaration(_:)))),
             Command(
                 spec: CommandSpec(
-                    id: .findUsages, title: "Find Usages",
+                    id: .findUsages, title: String(localized: "Find Usages", table: "UIWorkspace", comment: "Menu command"),
                     menu: MenuPlacement(.navigate, group: 2, order: 200), defaultShortcut: .stroke(.function(7), [.option])),
                 action: .responder(#selector(EditorPane.editorFindUsages(_:)))),
             Command(
-                id: .goToSymbol, title: "Go to Symbol…", menu: MenuPlacement(.navigate, group: 2, order: 300),
+                id: .goToSymbol, title: String(localized: "Go to Symbol…", table: "UIWorkspace", comment: "Menu command"), menu: MenuPlacement(.navigate, group: 2, order: 300),
                 shortcut: .stroke("o", [.command, .option]),
                 isEnabled: { $0.projectWindow?.context.symbols != nil },
                 perform: { $0.projectWindow?.showGoToSymbol() }),
             Command(
-                id: .rebuildSymbolIndex, title: "Rebuild Symbol Index", menu: MenuPlacement(.navigate, group: 2, order: 400),
+                id: .rebuildSymbolIndex, title: String(localized: "Rebuild Symbol Index", table: "UIWorkspace", comment: "Menu command"), menu: MenuPlacement(.navigate, group: 2, order: 400),
                 isEnabled: { $0.projectWindow?.context.symbols != nil },
                 perform: { $0.projectWindow?.context.symbols?.rebuild() }),
         ]
@@ -50,10 +50,10 @@ struct SymbolIndexStatusView: View {
             switch index.state {
             case .indexing(let done, let total):
                 ProgressView().controlSize(.mini)
-                Text(total > 0 ? "Indexing symbols \(done)/\(total)" : "Indexing symbols…")
+                Text(total > 0 ? String(localized: "Indexing symbols \(done)/\(total)", table: "UIWorkspace", comment: "Status bar, progress done/total") : String(localized: "Indexing symbols…", table: "UIWorkspace", comment: "Status bar"))
             case .failed(let reason):
                 Image(systemName: "exclamationmark.triangle").foregroundStyle(Color.theme(.statusWarning))
-                Text("Symbol index failed").help(reason)
+                Text("Symbol index failed", tableName: "UIWorkspace").help(reason)
             case .idle, .ready:
                 EmptyView()
             }

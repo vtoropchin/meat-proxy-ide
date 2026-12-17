@@ -136,7 +136,7 @@ struct SymbolSearchView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Go to Symbol").font(.system(size: 12, weight: .semibold))
+                Text("Go to Symbol", tableName: "UIWorkspace").font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Color.theme(.textPrimary))
                 Spacer()
                 if model.isSearching { ProgressView().controlSize(.small) }
@@ -144,7 +144,7 @@ struct SymbolSearchView: View {
             }
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Color.theme(.textSecondary))
-                TextField("Type symbol name", text: $model.query)
+                TextField(String(localized: "Type symbol name", table: "UIWorkspace", comment: "Search field placeholder"), text: $model.query)
                     .textFieldStyle(.plain)
                     .font(.system(size: 14))
                     .foregroundStyle(Color.theme(.textPrimary))
@@ -177,9 +177,9 @@ struct SymbolSearchView: View {
     private var stateText: String {
         switch model.state {
         case .indexing(let done, let total):
-            total > 0 ? "Indexing \(done)/\(total) — results may be incomplete" : "Indexing — results may be incomplete"
-        case .failed: "Index unavailable"
-        case .idle: "Index is not running"
+            total > 0 ? String(localized: "Indexing \(done)/\(total) — results may be incomplete", table: "UIWorkspace", comment: "Symbol search footer, progress done/total") : String(localized: "Indexing — results may be incomplete", table: "UIWorkspace", comment: "Symbol search footer")
+        case .failed: String(localized: "Index unavailable", table: "UIWorkspace", comment: "Symbol search footer")
+        case .idle: String(localized: "Index is not running", table: "UIWorkspace", comment: "Symbol search footer")
         case .ready: model.matches.isEmpty ? "" : "\(model.matches.count)"
         }
     }
@@ -205,8 +205,8 @@ struct SymbolSearchView: View {
     }
 
     private var emptyText: String {
-        if model.query.trimmingCharacters(in: .whitespaces).isEmpty { return "Type a class, function or constant name" }
-        return model.isSearching ? "Searching…" : "Nothing found"
+        if model.query.trimmingCharacters(in: .whitespaces).isEmpty { return String(localized: "Type a class, function or constant name", table: "UIWorkspace", comment: "Symbol search empty state") }
+        return model.isSearching ? String(localized: "Searching…", table: "UIWorkspace", comment: "Search in progress") : String(localized: "Nothing found", table: "UIWorkspace", comment: "Empty search results")
     }
 
     private func row(_ match: SymbolMatch) -> some View {

@@ -85,8 +85,8 @@ struct ZoneHeaderView: View {
                     .foregroundStyle(Color.theme(.textSecondary))
             }
             .buttonStyle(.icon)
-            .help("Hide")
-            .accessibilityLabel("Hide \(title)")
+            .help(String(localized: "Hide", table: "UIWorkspace", comment: "Tool window hide button"))
+            .accessibilityLabel(String(localized: "Hide \(title)", table: "UIWorkspace", comment: "Accessibility label; %@ is a tool window title"))
         }
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -120,7 +120,7 @@ struct BranchStatusText: Equatable {
         } else if let head = branch.head {
             self.branch = "HEAD @ \(head.short())"
         } else {
-            self.branch = "HEAD (detached)"
+            self.branch = String(localized: "HEAD (detached)", table: "UIWorkspace", comment: "Status bar, detached HEAD")
         }
         if branch.upstream != nil, let ahead = branch.ahead, let behind = branch.behind {
             self.sync = "↑\(ahead) ↓\(behind)"
@@ -152,7 +152,7 @@ struct StatusBarView: View {
             if let repository, let branches {
                 BranchActivityView(branches: branches)
                 if let sync = text.sync {
-                    Text(sync).help(repository.status?.branch.upstream.map { "Compared with \($0)" } ?? "")
+                    Text(sync).help(repository.status?.branch.upstream.map { String(localized: "Compared with \($0)", table: "UIWorkspace", comment: "Status bar tooltip; %@ is the upstream branch") } ?? "")
                 }
                 BranchStatusButton(branches: branches, text: text)
             }

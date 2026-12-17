@@ -86,7 +86,7 @@ public struct Command {
     /// В любом другом окне (Welcome, диффы, аккаунты) закрывает само окно.
     static var closeTab: Command {
         var command = Command(
-            id: .closeTab, title: "Close Tab", menu: MenuPlacement(.file, group: 9, order: 100),
+            id: .closeTab, title: String(localized: "Close Tab", table: "UIWorkspace", comment: "Menu command"), menu: MenuPlacement(.file, group: 9, order: 100),
             isEnabled: { context in
                 context.projectWindow != nil || context.keyWindow?.styleMask.contains(.closable) == true
             },
@@ -97,7 +97,7 @@ public struct Command {
                     context.keyWindow?.closeAskingDelegate()
                 }
             })
-        command.contextTitle = { $0.projectWindow == nil ? "Close Window" : "Close Tab" }
+        command.contextTitle = { $0.projectWindow == nil ? String(localized: "Close Window", table: "UIWorkspace", comment: "Menu command") : String(localized: "Close Tab", table: "UIWorkspace", comment: "Menu command") }
         return command
     }
 
@@ -151,55 +151,55 @@ public struct CommandRegistry {
     public static var standard: CommandRegistry {
         var registry = CommandRegistry()
         registry.register([
-            .responder(.hideApp, "Hide {app}", MenuPlacement(.app, group: 0, order: 100), #selector(NSApplication.hide(_:))),
-            .responder(.quit, "Quit {app}", MenuPlacement(.app, group: 9, order: 100), #selector(NSApplication.terminate(_:))),
+            .responder(.hideApp, String(localized: "Hide {app}", table: "UIWorkspace", comment: "Menu command"), MenuPlacement(.app, group: 0, order: 100), #selector(NSApplication.hide(_:))),
+            .responder(.quit, String(localized: "Quit {app}", table: "UIWorkspace", comment: "Menu command"), MenuPlacement(.app, group: 9, order: 100), #selector(NSApplication.terminate(_:))),
 
-            Command(id: .openProject, title: "Open…", menu: MenuPlacement(.file, group: 0, order: 100)) {
+            Command(id: .openProject, title: String(localized: "Open…", table: "UIWorkspace", comment: "Menu command"), menu: MenuPlacement(.file, group: 0, order: 100)) {
                 $0.windows?.openDocument(nil)
             },
-            Command(id: .cloneRepository, title: "Clone Repository…", menu: MenuPlacement(.file, group: 0, order: 200)) {
+            Command(id: .cloneRepository, title: String(localized: "Clone Repository…", table: "UIWorkspace", comment: "Menu command"), menu: MenuPlacement(.file, group: 0, order: 200)) {
                 $0.windows?.cloneRepository(nil)
             },
-            Command(id: .welcomeScreen, title: "Welcome Screen", menu: MenuPlacement(.file, group: 0, order: 300)) {
+            Command(id: .welcomeScreen, title: String(localized: "Welcome Screen", table: "UIWorkspace", comment: "Menu command"), menu: MenuPlacement(.file, group: 0, order: 300)) {
                 $0.windows?.showWelcomeWindow(nil)
             },
             .closeTab,
             // Закрывает окно проекта через `windowShouldClose`: вопрос о несохранённых правках тот же,
             // что у кнопки закрытия.
-            .projectWindow(.closeProject, "Close Project", MenuPlacement(.file, group: 9, order: 200)) {
+            .projectWindow(.closeProject, String(localized: "Close Project", table: "UIWorkspace", comment: "Menu command"), MenuPlacement(.file, group: 9, order: 200)) {
                 $0.window?.closeAskingDelegate()
             },
 
-            .responder(.undo, "Undo", MenuPlacement(.edit, group: 0, order: 100), Selector(("undo:"))),
-            .responder(.redo, "Redo", MenuPlacement(.edit, group: 0, order: 200), Selector(("redo:"))),
-            .responder(.cut, "Cut", MenuPlacement(.edit, group: 1, order: 100), #selector(NSText.cut(_:))),
-            .responder(.copy, "Copy", MenuPlacement(.edit, group: 1, order: 200), #selector(NSText.copy(_:))),
-            .responder(.paste, "Paste", MenuPlacement(.edit, group: 1, order: 300), #selector(NSText.paste(_:))),
-            .responder(.selectAll, "Select All", MenuPlacement(.edit, group: 1, order: 400), #selector(NSText.selectAll(_:))),
+            .responder(.undo, String(localized: "Undo", table: "UIWorkspace", comment: "Menu command"), MenuPlacement(.edit, group: 0, order: 100), Selector(("undo:"))),
+            .responder(.redo, String(localized: "Redo", table: "UIWorkspace", comment: "Menu command"), MenuPlacement(.edit, group: 0, order: 200), Selector(("redo:"))),
+            .responder(.cut, String(localized: "Cut", table: "UIWorkspace", comment: "Menu command"), MenuPlacement(.edit, group: 1, order: 100), #selector(NSText.cut(_:))),
+            .responder(.copy, String(localized: "Copy", table: "UIWorkspace", comment: "Menu command"), MenuPlacement(.edit, group: 1, order: 200), #selector(NSText.copy(_:))),
+            .responder(.paste, String(localized: "Paste", table: "UIWorkspace", comment: "Menu command"), MenuPlacement(.edit, group: 1, order: 300), #selector(NSText.paste(_:))),
+            .responder(.selectAll, String(localized: "Select All", table: "UIWorkspace", comment: "Menu command"), MenuPlacement(.edit, group: 1, order: 400), #selector(NSText.selectAll(_:))),
             .projectWindow(
-                .findInFiles, "Find in Files…", MenuPlacement(.edit, group: 2, order: 100),
+                .findInFiles, String(localized: "Find in Files…", table: "UIWorkspace", comment: "Menu command"), MenuPlacement(.edit, group: 2, order: 100),
                 isEnabled: { $0.context.layout.zone(of: .find) != nil },
                 perform: { $0.showPanel(.find) }),
 
-            .toggleToolWindow(.projectToolWindow, "Project", panel: .project, order: 100),
-            .toggleToolWindow(.commitToolWindow, "Commit", panel: .commit, order: 200),
-            .toggleToolWindow(.findToolWindow, "Find", panel: .find, order: 300),
-            .toggleToolWindow(.gitToolWindow, "Git", panel: .gitLog, order: 400),
-            .toggleToolWindow(.terminalToolWindow, "Terminal", panel: .terminal, order: 500),
+            .toggleToolWindow(.projectToolWindow, String(localized: "Project", table: "UIWorkspace", comment: "Menu command"), panel: .project, order: 100),
+            .toggleToolWindow(.commitToolWindow, String(localized: "Commit", table: "UIWorkspace", comment: "Menu command"), panel: .commit, order: 200),
+            .toggleToolWindow(.findToolWindow, String(localized: "Find", table: "UIWorkspace", comment: "Menu command"), panel: .find, order: 300),
+            .toggleToolWindow(.gitToolWindow, String(localized: "Git", table: "UIWorkspace", comment: "Menu command"), panel: .gitLog, order: 400),
+            .toggleToolWindow(.terminalToolWindow, String(localized: "Terminal", table: "UIWorkspace", comment: "Menu command"), panel: .terminal, order: 500),
 
-            .unavailable(.searchEverywhere, "Search Everywhere", MenuPlacement(.navigate, group: 0, order: 100)),
-            .unavailable(.recentFiles, "Recent Files", MenuPlacement(.navigate, group: 0, order: 200)),
+            .unavailable(.searchEverywhere, String(localized: "Search Everywhere", table: "UIWorkspace", comment: "Menu command"), MenuPlacement(.navigate, group: 0, order: 100)),
+            .unavailable(.recentFiles, String(localized: "Recent Files", table: "UIWorkspace", comment: "Menu command"), MenuPlacement(.navigate, group: 0, order: 200)),
 
             .projectWindow(
-                .commit, "Commit…", MenuPlacement(.git, group: 0, order: 100),
+                .commit, String(localized: "Commit…", table: "UIWorkspace", comment: "Menu command"), MenuPlacement(.git, group: 0, order: 100),
                 isEnabled: { $0.context.layout.zone(of: .commit) != nil },
                 perform: { $0.showPanel(.commit) }),
-            .unavailable(.push, "Push…", MenuPlacement(.git, group: 0, order: 200)),
-            .unavailable(.updateProject, "Update Project…", MenuPlacement(.git, group: 0, order: 300)),
-            .unavailable(.showDiff, "Show Diff", MenuPlacement(.git, group: 1, order: 100)),
-            .unavailable(.rollback, "Rollback…", MenuPlacement(.git, group: 1, order: 200)),
+            .unavailable(.push, String(localized: "Push…", table: "UIWorkspace", comment: "Menu command"), MenuPlacement(.git, group: 0, order: 200)),
+            .unavailable(.updateProject, String(localized: "Update Project…", table: "UIWorkspace", comment: "Menu command"), MenuPlacement(.git, group: 0, order: 300)),
+            .unavailable(.showDiff, String(localized: "Show Diff", table: "UIWorkspace", comment: "Menu command"), MenuPlacement(.git, group: 1, order: 100)),
+            .unavailable(.rollback, String(localized: "Rollback…", table: "UIWorkspace", comment: "Menu command"), MenuPlacement(.git, group: 1, order: 200)),
 
-            .responder(.minimizeWindow, "Minimize", MenuPlacement(.window, group: 0, order: 100), #selector(NSWindow.performMiniaturize(_:))),
+            .responder(.minimizeWindow, String(localized: "Minimize", table: "UIWorkspace", comment: "Menu command"), MenuPlacement(.window, group: 0, order: 100), #selector(NSWindow.performMiniaturize(_:))),
         ])
         return registry
     }

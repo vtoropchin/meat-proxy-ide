@@ -37,7 +37,7 @@ struct ProjectsPopover: View {
     var body: some View {
         let sections = switcher.sections
         VStack(alignment: .leading, spacing: PopoverListMetrics.spacing) {
-            TextField("Search projects", text: $switcher.filter)
+            TextField(String(localized: "Search projects", table: "UIWorkspace", comment: "Search field placeholder"), text: $switcher.filter)
                 .textFieldStyle(.roundedBorder)
                 .noFocusRing()
                 .focused($searchFocused)
@@ -56,7 +56,7 @@ struct ProjectsPopover: View {
             Divider()
             PopoverScrollList(selectedID: switcher.selectedID, hoveredID: hoveredID) {
                 if sections.isEmpty {
-                    Text(switcher.filter.isEmpty ? "No projects" : "No matching projects")
+                    Text(switcher.filter.isEmpty ? String(localized: "No projects", table: "UIWorkspace", comment: "Projects popover empty state") : String(localized: "No matching projects", table: "UIWorkspace", comment: "Projects popover empty state"))
                         .foregroundStyle(Color.theme(.textSecondary))
                         .padding(PopoverListMetrics.rowHorizontalPadding)
                 }
@@ -143,7 +143,7 @@ struct ProjectPopoverRow: View {
                     if item.isCurrent {
                         Image(systemName: "checkmark")
                             .foregroundStyle(Color.theme(.accent))
-                            .accessibilityLabel("Current project")
+                            .accessibilityLabel(String(localized: "Current project", table: "UIWorkspace", comment: "Accessibility label of the checkmark"))
                     }
                 }
             }

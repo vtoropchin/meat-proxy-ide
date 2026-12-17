@@ -21,7 +21,7 @@ public struct ExternalChangeBanner: View {
                 .lineLimit(2)
             Spacer(minLength: 8)
             Button(Self.reloadTitle(for: conflict)) { resolve(.reload) }
-            Button("Оставить моё") { resolve(.keepMine) }
+            Button(String(localized: "Keep Mine", table: "UIWorkspace", comment: "External change banner button")) { resolve(.keepMine) }
                 .keyboardShortcut(.defaultAction)
         }
         .padding(.horizontal, 12)
@@ -36,16 +36,16 @@ public struct ExternalChangeBanner: View {
     static func message(for conflict: OpenFileConflict) -> String {
         switch conflict.kind {
         case .modified:
-            "Файл «\(conflict.path.fileName)» изменён на диске, а в редакторе есть несохранённые правки."
+            String(localized: "“\(conflict.path.fileName)” was changed on disk, and the editor has unsaved changes.", table: "UIWorkspace", comment: "External change banner; %@ is a file name")
         case .deleted:
-            "Файл «\(conflict.path.fileName)» удалён с диска, а в редакторе есть несохранённые правки."
+            String(localized: "“\(conflict.path.fileName)” was deleted from disk, and the editor has unsaved changes.", table: "UIWorkspace", comment: "External change banner; %@ is a file name")
         }
     }
 
     static func reloadTitle(for conflict: OpenFileConflict) -> String {
         switch conflict.kind {
-        case .modified: "Перезагрузить"
-        case .deleted: "Закрыть без сохранения"
+        case .modified: String(localized: "Reload", table: "UIWorkspace", comment: "External change banner button")
+        case .deleted: String(localized: "Close Without Saving", table: "UIWorkspace", comment: "External change banner button")
         }
     }
 }

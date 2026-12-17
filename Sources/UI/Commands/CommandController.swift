@@ -68,7 +68,7 @@ public final class CommandController: NSObject, NSMenuItemValidation {
     public func makeMainMenu(appName: String) -> NSMenu {
         let mainMenu = NSMenu()
         for section in catalog.menus {
-            let title = section.menu == .app ? appName : section.menu.rawValue
+            let title = section.menu == .app ? appName : Self.menuTitle(section.menu)
             let submenu = NSMenu(title: title)
             for (index, group) in section.groups.enumerated() {
                 if index > 0 { submenu.addItem(.separator()) }
@@ -96,6 +96,21 @@ public final class CommandController: NSObject, NSMenuItemValidation {
             mainMenu.addItem(host)
         }
         return mainMenu
+    }
+
+    /// Название меню в строке меню: `MenuID` — идентификатор, переводится только показ.
+    static func menuTitle(_ menu: MenuID) -> String {
+        switch menu {
+        case .file: String(localized: "File", table: "UIWorkspace", comment: "Main menu title")
+        case .edit: String(localized: "Edit", table: "UIWorkspace", comment: "Main menu title")
+        case .view: String(localized: "View", table: "UIWorkspace", comment: "Main menu title")
+        case .navigate: String(localized: "Navigate", table: "UIWorkspace", comment: "Main menu title")
+        case .git: String(localized: "Git", table: "UIWorkspace", comment: "Main menu title")
+        case .window: String(localized: "Window", table: "UIWorkspace", comment: "Main menu title")
+        case .help: String(localized: "Help", table: "UIWorkspace", comment: "Main menu title")
+        case MenuID("Refactor"): String(localized: "Refactor", table: "UIWorkspace", comment: "Main menu title")
+        default: menu.rawValue
+        }
     }
 
     private func makeItem(for command: ResolvedCommand, appName: String) -> NSMenuItem {
@@ -130,7 +145,7 @@ public final class CommandController: NSObject, NSMenuItemValidation {
     public func install(appName: String) {
         let menu = makeMainMenu(appName: appName)
         NSApp.mainMenu = menu
-        NSApp.windowsMenu = menu.items.first { $0.title == MenuID.window.rawValue }?.submenu
+        NSApp.windowsMenu = menu.items.first { $0.title == Self.menuTitle(.window) }?.submenu
         startDoubleTapMonitor()
     }
 

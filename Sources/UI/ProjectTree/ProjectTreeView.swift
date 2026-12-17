@@ -6,12 +6,12 @@ extension PanelDescriptor {
     /// Панель Project (слева): дерево файлов проекта. `makeTree` собирается в Main
     /// (чтение каталогов и правила игнорирования — адаптеры, UI их не видит).
     public static func projectTree(makeTree: @escaping @MainActor (ProjectContext) -> ProjectTree) -> PanelDescriptor {
-        var descriptor = PanelDescriptor(id: .project, title: "Project", zone: .left, order: 100, symbol: "folder") { context in
+        var descriptor = PanelDescriptor(id: .project, title: String(localized: "Project", table: "UIWorkspace", comment: "Tool window title"), zone: .left, order: 100, symbol: "folder") { context in
             ProjectTreeView(context: context, tree: makeTree(context))
         }
         descriptor.headerActions = [
             PanelHeaderAction(
-                id: "selectOpenedFile", symbol: "scope", title: "Select Opened File", command: .selectOpenedFile,
+                id: "selectOpenedFile", symbol: "scope", title: String(localized: "Select Opened File", table: "UIWorkspace", comment: "Command"), command: .selectOpenedFile,
                 perform: { $0.selectOpenedFile() })
         ]
         return descriptor
@@ -272,7 +272,7 @@ final class ProjectTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         let nodes = actionNodes
         if !nodes.isEmpty {
             if nodes.contains(where: { !$0.isDirectory }) {
-                menu.addItem(item("Open", #selector(openAction(_:))))
+                menu.addItem(item(String(localized: "Open", table: "UIWorkspace", comment: "Context menu item"), #selector(openAction(_:))))
                 if !htmlPaths.isEmpty {
                     menu.addItem(openInBrowserItem())
                 }
@@ -280,18 +280,18 @@ final class ProjectTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
             }
             addFileOperationItems(to: menu, hasSelection: true)
             if diffPath != nil || canRollback {
-                menu.addItem(item("Show Diff", #selector(showDiff(_:)), key: "d", modifiers: .command))
-                menu.addItem(item("Rollback…", #selector(rollbackSelected(_:)), key: "z", modifiers: [.command, .option]))
+                menu.addItem(item(String(localized: "Show Diff", table: "UIWorkspace", comment: "Context menu item"), #selector(showDiff(_:)), key: "d", modifiers: .command))
+                menu.addItem(item(String(localized: "Rollback…", table: "UIWorkspace", comment: "Context menu item"), #selector(rollbackSelected(_:)), key: "z", modifiers: [.command, .option]))
                 menu.addItem(.separator())
             }
-            menu.addItem(item("Reveal in Finder", #selector(revealInFinder(_:))))
-            menu.addItem(item("Copy Path", #selector(copyPath(_:)), key: "c", modifiers: [.command, .shift]))
-            menu.addItem(item("Copy Relative Path", #selector(copyRelativePath(_:)), key: "c", modifiers: [.command, .shift, .option]))
+            menu.addItem(item(String(localized: "Reveal in Finder", table: "UIWorkspace", comment: "Context menu item"), #selector(revealInFinder(_:))))
+            menu.addItem(item(String(localized: "Copy Path", table: "UIWorkspace", comment: "Context menu item"), #selector(copyPath(_:)), key: "c", modifiers: [.command, .shift]))
+            menu.addItem(item(String(localized: "Copy Relative Path", table: "UIWorkspace", comment: "Context menu item"), #selector(copyRelativePath(_:)), key: "c", modifiers: [.command, .shift, .option]))
             menu.addItem(.separator())
         } else {
             addFileOperationItems(to: menu, hasSelection: false)
         }
-        let ignored = item("Show Ignored Files", #selector(toggleShowIgnored(_:)))
+        let ignored = item(String(localized: "Show Ignored Files", table: "UIWorkspace", comment: "Context menu item"), #selector(toggleShowIgnored(_:)))
         ignored.state = tree.showIgnored ? .on : .off
         menu.addItem(ignored)
     }
@@ -304,7 +304,7 @@ final class ProjectTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
     private func openInBrowserItem() -> NSMenuItem {
         let submenu = NSMenu(title: Command.openInBrowserTitle)
         // Без сочетания: ⌥F2 в меню View действует на вкладку редактора, не на выделение дерева.
-        submenu.addItem(item("Default Browser", #selector(openInBrowser(_:))))
+        submenu.addItem(item(String(localized: "Default Browser", table: "UIWorkspace", comment: "Menu item"), #selector(openInBrowser(_:))))
         for browser in context.browserOpening.installedBrowsers {
             let entry = item(browser.name, #selector(openInBrowser(_:)))
             entry.representedObject = browser
@@ -384,7 +384,7 @@ final class ProjectTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         let menu = NSMenu()
         menu.delegate = self
         outlineView.menu = menu
-        outlineView.setAccessibilityLabel("Project")
+        outlineView.setAccessibilityLabel(String(localized: "Project", table: "UIWorkspace", comment: "Tool window title"))
 
         scrollView.documentView = outlineView
         scrollView.hasVerticalScroller = true
@@ -446,8 +446,8 @@ final class ProjectOutlineView: NSOutlineView {
 final class ProjectTreeCellView: NSTableCellView {
     static let identifier = NSUserInterfaceItemIdentifier("ProjectTreeCell")
 
-    private static let folderImage = NSImage(systemSymbolName: "folder.fill", accessibilityDescription: "Folder")
-    private static let fileImage = NSImage(systemSymbolName: "doc", accessibilityDescription: "File")
+    private static let folderImage = NSImage(systemSymbolName: "folder.fill", accessibilityDescription: String(localized: "Folder", table: "UIWorkspace", comment: "Accessibility description of an icon"))
+    private static let fileImage = NSImage(systemSymbolName: "doc", accessibilityDescription: String(localized: "File", table: "UIWorkspace", comment: "Accessibility description of an icon"))
 
     init() {
         super.init(frame: NSRect(x: 0, y: 0, width: 200, height: 22))

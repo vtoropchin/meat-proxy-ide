@@ -17,7 +17,7 @@ final class BrowserIconBar: NSView {
         self.open = open
         super.init(frame: .zero)
         buttons = browsers.enumerated().map { index, browser in
-            let title = "Open in \(browser.name)"
+            let title = String(localized: "Open in \(browser.name)", table: "UIWorkspace", comment: "Tooltip; %@ is a browser name")
             let button = HoverIconButton(frame: .zero)
             button.image = icon(browser)
             button.image?.accessibilityDescription = title

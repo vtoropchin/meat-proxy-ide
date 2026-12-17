@@ -2,7 +2,7 @@ import Core
 
 extension Command {
     /// Название подменю «Open in Browser» (меню View и дерево проекта).
-    static let openInBrowserTitle = "Open in Browser"
+    static let openInBrowserTitle = String(localized: "Open in Browser", table: "UIWorkspace", comment: "Submenu title")
 
     /// View ▸ Open in Browser ▸ Default Browser (⌥F2) и по пункту на каждый браузер из
     /// `browsers`; доступны, пока выбрана вкладка HTML-файла.
@@ -16,7 +16,7 @@ extension Command {
                     window.context.openInBrowser([path], in: browser)
                 })
         }
-        return [command(.openInDefaultBrowser, "Default Browser", order: 100, nil)]
+        return [command(.openInDefaultBrowser, String(localized: "Default Browser", table: "UIWorkspace", comment: "Menu item"), order: 100, nil)]
             + browsers.enumerated().map { index, browser in
                 command(CommandID(rawValue: "openInBrowser.\(browser.id)"), browser.name, order: 200 + index, browser)
             }

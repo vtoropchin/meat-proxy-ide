@@ -33,12 +33,12 @@ extension Command {
         [
             Command(
                 spec: CommandSpec(
-                    id: .diffJumpToSource, title: "Jump to Source", menu: MenuPlacement(.navigate, group: 1, order: 200),
+                    id: .diffJumpToSource, title: String(localized: "Jump to Source", table: "UIWorkspace", comment: "Menu command"), menu: MenuPlacement(.navigate, group: 1, order: 200),
                     defaultShortcut: .stroke(.function(4), [])),
                 action: .responder(#selector(DiffSourceActions.jumpToSource(_:)))),
-            .responder(.showDiff, "Show Diff", MenuPlacement(.git, group: 1, order: 100), #selector(ChangeActions.showDiff(_:))),
+            .responder(.showDiff, String(localized: "Show Diff", table: "UIWorkspace", comment: "Menu command"), MenuPlacement(.git, group: 1, order: 100), #selector(ChangeActions.showDiff(_:))),
             .responder(
-                .rollback, "Rollback…", MenuPlacement(.git, group: 1, order: 200),
+                .rollback, String(localized: "Rollback…", table: "UIWorkspace", comment: "Menu command"), MenuPlacement(.git, group: 1, order: 200),
                 #selector(ChangeActions.rollbackSelected(_:))),
         ]
     }
@@ -173,7 +173,7 @@ final class ChangeDiffWindowController: NSWindowController, NSWindowDelegate {
     }
 
     static func title(for source: DiffSource) -> String {
-        "Diff: \(source.path.rawValue)"
+        String(localized: "Diff: \(source.path.rawValue)", table: "UIWorkspace", comment: "Window title; %@ is a file path")
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -188,11 +188,11 @@ final class ChangeDiffWindowController: NSWindowController, NSWindowDelegate {
 public enum RollbackConfirmation {
     /// Текст диалога: до `limit` файлов списком, остальные — числом.
     static func message(for paths: [RepoPath], limit: Int = 10) -> (title: String, details: String) {
-        let title = paths.count == 1 ? "Rollback \(paths[0].fileName)?" : "Rollback \(paths.count) files?"
+        let title = paths.count == 1 ? String(localized: "Rollback \(paths[0].fileName)?", table: "UIWorkspace", comment: "Alert title; %@ is a file name") : String(localized: "Rollback \(paths.count) files?", table: "UIWorkspace", comment: "Alert title; number of files")
         var lines = paths.prefix(limit).map(\.rawValue)
-        if paths.count > limit { lines.append("…and \(paths.count - limit) more") }
+        if paths.count > limit { lines.append(String(localized: "…and \(paths.count - limit) more", table: "UIWorkspace", comment: "Last line of a truncated file list")) }
         let details = lines.joined(separator: "\n")
-            + "\n\nLocal changes will be lost: files return to the last commit. Unversioned files are not touched."
+            + "\n\n" + String(localized: "Local changes will be lost: files return to the last commit. Unversioned files are not touched.", table: "UIWorkspace", comment: "Rollback alert text")
         return (title, details)
     }
 
@@ -203,8 +203,8 @@ public enum RollbackConfirmation {
         alert.messageText = text.title
         alert.informativeText = text.details
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Rollback")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Rollback", table: "UIWorkspace", comment: "Alert button"))
+        alert.addButton(withTitle: String(localized: "Cancel", table: "UIWorkspace", comment: "Button"))
         guard let window else { return alert.runModal() == .alertFirstButtonReturn }
         return await withCheckedContinuation { continuation in
             alert.beginSheetModal(for: window) { response in
@@ -223,7 +223,7 @@ public enum RollbackConfirmation {
             try await RollbackChanges.run(paths, in: repository) { await confirm($0, window) }
         } catch {
             let alert = NSAlert()
-            alert.messageText = "Rollback failed"
+            alert.messageText = String(localized: "Rollback failed", table: "UIWorkspace", comment: "Alert title")
             alert.informativeText = String(describing: error)
             if let window { await alert.beginSheetModal(for: window) } else { alert.runModal() }
         }

@@ -9,7 +9,7 @@ extension PanelDescriptor {
     public static func terminalPanel(
         launch: @escaping @MainActor (ProjectLocation) -> TerminalLaunch
     ) -> PanelDescriptor {
-        PanelDescriptor(id: .terminal, title: "Terminal", zone: .bottom, order: 100, symbol: "apple.terminal") {
+        PanelDescriptor(id: .terminal, title: String(localized: "Terminal", table: "UIWorkspace", comment: "Tool window title"), zone: .bottom, order: 100, symbol: "apple.terminal") {
             context in
             TerminalPanelView(launch: launch(context.project))
         }
