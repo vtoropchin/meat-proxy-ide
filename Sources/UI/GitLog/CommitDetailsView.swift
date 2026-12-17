@@ -113,8 +113,8 @@ struct CommitDetailsView: View {
             }
         }
         .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
-            guard press.modifiers.subtracting([.numericPad, .capsLock]).isEmpty,
-                  let outcome = model.handleFileTreeArrow(press.key == .rightArrow ? .right : .left)
+            guard let direction = Self.treeArrow(press.key, modifiers: press.modifiers),
+                  let outcome = model.handleFileTreeArrow(direction)
             else { return .ignored }
             if case .select(let row) = outcome {
                 if let path = model.selectFileRow(row) { onOpenFile(details.commit.id, path) }
@@ -135,6 +135,17 @@ struct CommitDetailsView: View {
         case .directory(let path, let title, let isExpanded):
             DirectoryRow(title: title, path: path, isExpanded: isExpanded) { model.toggleDirectory(path) }
                 .padding(.leading, DirectoryRow.indent(depth: row.depth))
+        }
+    }
+
+    /// Направление ←/→ для `TreeArrowNavigation`; `nil` — нажатие не для дерева. Стрелки macOS
+    /// приходят с флагами `numericPad` и `function`: модификаторами считаются только ⌥⇧⌘⌃.
+    static func treeArrow(_ key: SwiftUI.KeyEquivalent, modifiers: EventModifiers) -> TreeArrowDirection? {
+        guard modifiers.isDisjoint(with: [.option, .shift, .command, .control]) else { return nil }
+        switch key {
+        case .leftArrow: return .left
+        case .rightArrow: return .right
+        default: return nil
         }
     }
 
