@@ -107,30 +107,80 @@ struct WelcomeView: View {
                 model.onOpenRecent(selection)
                 return .handled
             }
+            .onKeyPress(keys: Self.removeKeys) { press in
+                guard Self.isRemoveKey(press.key, modifiers: press.modifiers),
+                      let selection, model.recent.contains(selection) else { return .ignored }
+                remove(selection)
+                return .handled
+            }
         }
     }
 
+    /// ⌫ приходит как \u{7F} (`KeyEquivalent.delete` — \u{08}), ⌦ — `deleteForward`.
+    private static let removeKeys: Set<SwiftUI.KeyEquivalent> = [.delete, "\u{7F}", .deleteForward]
+
+    static func isRemoveKey(_ key: SwiftUI.KeyEquivalent, modifiers: SwiftUI.EventModifiers) -> Bool {
+        removeKeys.contains(key) && modifiers.isDisjoint(with: [.command, .option, .control, .shift])
+    }
+
     private func recentRow(_ project: ProjectLocation) -> some View {
-        HoverRow(isSelected: selection == project, selected: .hoverBackground) { _ in
-            VStack(alignment: .leading, spacing: 2) {
-                Text(project.name).font(.body.weight(.medium))
-                Text(project.path).font(.caption).foregroundStyle(Color.theme(.textSecondary))
-                    .lineLimit(1).truncationMode(.middle)
+        let isSelected = selection == project
+        return HoverRow(isSelected: isSelected, selected: .hoverBackground) { isHovered in
+            HStack(spacing: 4) {
+                // Жесты строки висят на подписи, а не на всей строке: щелчок по кнопке
+                // не выбирает строку и не считается половиной двойного щелчка.
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(project.name).font(.body.weight(.medium))
+                    Text(project.path).font(.caption).foregroundStyle(Color.theme(.textSecondary))
+                        .lineLimit(1).truncationMode(.middle)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, 16)
+                .padding(.vertical, 6)
+                .contentShape(Rectangle())
+                // Двойной щелчок открывает проект; одиночный только выбирает строку без задержки.
+                .onTapGesture(count: 2) { model.onOpenRecent(project) }
+                .simultaneousGesture(TapGesture().onEnded {
+                    selection = project
+                    listFocused = true
+                })
+                rowButtons(project, visible: isHovered || isSelected)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 6)
+            .padding(.trailing, 12)
         }
-        // Двойной щелчок открывает проект; одиночный только выбирает строку без задержки.
-        .onTapGesture(count: 2) { model.onOpenRecent(project) }
-        .simultaneousGesture(TapGesture().onEnded {
-            selection = project
-            listFocused = true
-        })
         .contextMenu {
             Button("Open") { model.onOpenRecent(project) }
-            Button("Remove from Recent Projects") { model.onRemoveRecent(project) }
+            Button("Remove from Recent Projects") { remove(project) }
         }
+    }
+
+    /// Скрытые кнопки сохраняют своё место, чтобы строка не прыгала при наведении.
+    private func rowButtons(_ project: ProjectLocation, visible: Bool) -> some View {
+        HStack(spacing: 2) {
+            Button { model.onOpenRecent(project) } label: {
+                Image(systemName: "arrow.right.circle")
+            }
+            .help("Open")
+            .accessibilityLabel("Open")
+            Button {
+                remove(project)
+                listFocused = true
+            } label: {
+                Image(systemName: "xmark")
+            }
+            .help("Remove from Recent Projects")
+            .accessibilityLabel("Remove from Recent Projects")
+        }
+        .buttonStyle(.icon)
+        .foregroundStyle(Color.theme(.textSecondary))
+        .opacity(visible ? 1 : 0)
+        .allowsHitTesting(visible)
+        .accessibilityHidden(!visible)
+    }
+
+    private func remove(_ project: ProjectLocation) {
+        selection = RecentProjectsSelection.after(removing: project, from: model.recent, selection: selection)
+        model.onRemoveRecent(project)
     }
 
     private func moveSelection(by step: Int) -> KeyPress.Result {
