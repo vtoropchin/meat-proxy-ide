@@ -43,13 +43,20 @@ struct WelcomeView: View {
         }
     }
 
+    private static let iconSize: CGFloat = 56
+    /// Доля прозрачного поля в иконке приложения (`Support/AppIcon.svg`: тело 824 из 1024 со сдвигом 100).
+    private static let iconTransparentMargin: CGFloat = 100.0 / 1024.0
+
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 10) {
                 Image(nsImage: icon)
                     .resizable()
                     .interpolation(.high)
-                    .frame(width: 48, height: 48)
+                    .frame(width: Self.iconSize, height: Self.iconSize)
+                    // В иконке приложения прозрачное поле 100/1024 со всех сторон: обрезаем его,
+                    // чтобы видимая плитка стояла на левом краю колонки вместе со значками строк.
+                    .padding(-Self.iconSize * Self.iconTransparentMargin)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(product.name).font(.title2.weight(.semibold))
