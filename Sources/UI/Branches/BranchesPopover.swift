@@ -82,14 +82,13 @@ struct BranchesPopover: View {
                 confirmDelete(entry)
             }
         }
-        .frame(width: 340)
-        .background(Color.theme(.panelBackground))
+        .popoverListFrame()
     }
 
     private var list: some View {
         let sections = model.sections
         let rows = sections.flatMap(\.rows)
-        return VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: PopoverListMetrics.spacing) {
             TextField("Search branches", text: $model.filter)
                 .textFieldStyle(.roundedBorder)
                 .noFocusRing()
@@ -123,13 +122,13 @@ struct BranchesPopover: View {
                         ForEach(sections, id: \.title) { section($0) }
                     }
                 }
-                .frame(height: 360)  // высота списка постоянна: попап не прыгает при фильтре
+                .frame(height: PopoverListMetrics.listHeight)
                 .onChange(of: selection?.selectedID) { _, id in
                     if let id { proxy.scrollTo(id) }
                 }
             }
         }
-        .padding(10)
+        .padding(PopoverListMetrics.padding)
         .onAppear {
             selection = BranchSelection(in: rows)
             searchFocused = true
@@ -167,12 +166,7 @@ struct BranchesPopover: View {
 
     @ViewBuilder
     private func section(_ section: BranchTreeSection) -> some View {
-        Text(section.title)
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(Color.theme(.textSecondary))
-            .padding(.horizontal, 6)
-            .padding(.top, 6)
-            .padding(.bottom, 2)
+        PopoverSectionHeader(title: section.title)
         ForEach(section.rows) { row in
             rowView(row)
         }
@@ -283,7 +277,8 @@ struct BranchRow: View {
     var onHoverChange: (Bool) -> Void = { _ in }
 
     var body: some View {
-        HoverRow(isSelected: isSelected, cornerRadius: 4, highlightsHover: false, onHoverChange: onHoverChange) { _ in content }
+        PopoverRow(isSelected: isSelected, indent: CGFloat(row.depth) * Self.indent, onHoverChange: onHoverChange) { content }
+            .help(row.entry?.name ?? row.title)
     }
 
     private var content: some View {
@@ -315,12 +310,6 @@ struct BranchRow: View {
                 }
             }
         }
-        .font(.system(size: 12))
-        .foregroundStyle(Color.theme(.textPrimary))
-        .padding(.leading, 6 + CGFloat(row.depth) * Self.indent)
-        .padding(.trailing, 6)
-        .padding(.vertical, 3)
-        .help(row.entry?.name ?? row.title)
     }
 
     @ViewBuilder

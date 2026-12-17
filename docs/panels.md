@@ -27,7 +27,7 @@
 | Модель раскладки (`PanelZone`, `PanelID`, `WindowLayout`, `ProjectLayout`, порт `WindowLayoutStore`) | `Sources/Core/Layout` |
 | Реестр панелей, `PanelDescriptor`, `ProjectContext`, заглушки | `Sources/UI/MainWindow/PanelRegistry.swift` |
 | Раскладка окна (split view, полосы, статус-бар) | `Sources/UI/MainWindow` |
-| Кнопки заголовка окна: меню проектов (модель `ProjectMenu`, `ProjectAvatar`) / вью и кнопка ветки | `Sources/Core/Workspace` / `Sources/UI/MainWindow/TitlebarButtons.swift`, `Sources/UI/Branches/BranchStatusViews.swift` |
+| Кнопки заголовка окна: попап проектов (модель `ProjectMenu`, `ProjectSwitcher`, `ProjectAvatar`; вью `UI/MainWindow/ProjectsPopover.swift`) / вью и кнопка ветки | `Sources/Core/Workspace` / `Sources/UI/MainWindow/TitlebarButtons.swift`, `Sources/UI/Branches/BranchStatusViews.swift` |
 | **Регистрация панелей приложения** | `Sources/MeatProxyIDE/ProjectPanels.swift` |
 | Хранилище раскладки | `Sources/MeatProxyIDE/UserDefaultsWindowLayoutStore.swift` |
 | Панель коммита: модель и вариант использования / вью | `Sources/Core/Commit` / `Sources/UI/Commit` |
