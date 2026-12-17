@@ -59,6 +59,7 @@ struct BranchesPopover: View {
     @State var mode: BranchesPopoverMode = .list
     @State private var selection: BranchSelection?
     @State private var hoveredID: String?
+    @State private var hoverGate = PopoverHoverGate()
     @State private var anchors = BranchRowAnchors()
     @FocusState private var searchFocused: Bool
 
@@ -138,6 +139,7 @@ struct BranchesPopover: View {
 
     private func arrow(_ press: KeyPress) -> KeyPress.Result {
         hoveredID = nil
+        hoverGate.noteKeyboard(pointer: NSEvent.mouseLocation)
         switch BranchSearchArrow.handle(
             press.key, modifiers: press.modifiers, searchIsEmpty: model.filter.isEmpty, rows: rows,
             selection: &selection)
@@ -170,7 +172,7 @@ struct BranchesPopover: View {
         let isSelected = selection?.selectedID == row.id
         // Курсор и стрелки двигают одну подсветку: наведение выбирает строку.
         return BranchRow(row: row, isSelected: isSelected) { inside in
-            guard inside else { return }
+            guard inside, hoverGate.allowsHover(pointer: NSEvent.mouseLocation) else { return }
             hoveredID = row.id
             selection?.select(id: row.id)
         }
@@ -197,9 +199,18 @@ struct BranchesPopover: View {
             case .show(let next): mode = next
             }
         }
-        // Меню открывается после обработки события: отслеживание меню — вложенный цикл событий.
-        DispatchQueue.main.async {
-            guard let view = anchors.view(for: entry.id), view.window != nil else { return }
+        popUp(menu, under: entry.id, attempts: 5)
+    }
+
+    /// Меню открывается после обработки события: отслеживание меню — вложенный цикл событий.
+    /// Строку, которую только что прокрутили в видимую область, список создаёт на следующем
+    /// кадре: тогда якоря в окне ещё нет, и попытка повторяется.
+    private func popUp(_ menu: NSMenu, under id: String, attempts: Int) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + (attempts < 5 ? 0.03 : 0)) {
+            guard let view = anchors.view(for: id), view.window != nil else {
+                if attempts > 1 { popUp(menu, under: id, attempts: attempts - 1) }
+                return
+            }
             menu.popUp(positioning: nil, at: NSPoint(x: 0, y: view.isFlipped ? view.bounds.maxY : 0), in: view)
         }
     }

@@ -69,17 +69,22 @@ final class ClosureMenuItem: NSMenuItem {
 }
 
 /// Представления строк попапа веток по `BranchEntry.id`: от них открывается меню действий
-/// (по клику и по Enter). Видны только строки на экране — выбранная прокручивается в видимую область.
+/// (по клику и по Enter). Ленивый список переиспользует представления строк и выгружает их из
+/// окна, поэтому якорь строки — представление, которое показывает её сейчас, и лучше то, что в окне.
 @MainActor
 final class BranchRowAnchors {
-    private var views: [String: WeakView] = [:]
+    /// Строка, которую показывает представление сейчас (последняя регистрация).
+    private var rows: [ObjectIdentifier: (id: String, view: WeakView)] = [:]
 
     func register(_ view: NSView, for id: String) {
-        views[id] = WeakView(view: view)
-        views = views.filter { $0.value.view != nil }
+        rows = rows.filter { $0.value.view.view != nil }
+        rows[ObjectIdentifier(view)] = (id, WeakView(view: view))
     }
 
-    func view(for id: String) -> NSView? { views[id]?.view }
+    func view(for id: String) -> NSView? {
+        let views = rows.values.filter { $0.id == id }.compactMap(\.view.view)
+        return views.first { $0.window != nil } ?? views.first
+    }
 
     private struct WeakView {
         weak var view: NSView?
