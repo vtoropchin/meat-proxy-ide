@@ -20,8 +20,9 @@
 - Pull request на GitHub и merge request на GitLab, включая self-hosted: создание, список, статус CI, локальный дифф.
 - Редактор с подсветкой tree-sitter для PHP, TypeScript, JavaScript, HTML, CSS, Rust, Go, Python, Swift, SQL, YAML, Markdown, Bash и `.env`.
 - Дерево проекта, поиск файлов, Find in Files, встроенный терминал.
+- Интерфейс на английском и русском: язык системный или выбирается в Settings (⌘,).
 
-Сочетания клавиш: [docs/commands.md](docs/commands.md).
+Сочетания клавиш: [docs/commands.md](docs/commands.md). Локализация: [docs/localization.md](docs/localization.md).
 
 Необязательно:
 
@@ -40,7 +41,7 @@ make install   # сборка и копирование в /Applications
 
 ```bash
 make build   # debug-сборка
-make test    # архитектурная проверка и тесты
+make test    # архитектурная проверка, проверка локализации и тесты
 make app     # release-бандл в build/MeatProxyIDE.app
 make clean   # удалить .build и build
 ```

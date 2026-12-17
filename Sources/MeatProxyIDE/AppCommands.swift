@@ -33,6 +33,9 @@ enum AppCommands {
         // PR/MR:
         var pullRequests: PullRequestComposition
 
+        // Настройки:
+        var settings: SettingsComposition
+
         // Поиск файлов:
         var fileSearch: FileSearchController
 
@@ -47,6 +50,9 @@ enum AppCommands {
     }
 
     private static func register(into registry: inout CommandRegistry, _ dependencies: Dependencies) {
+        // Настройки (меню приложения ▸ Settings… ⌘,):
+        registry.register(dependencies.settings.command)
+
         // Хостинги (Git → Remotes…):
         registry.register(dependencies.hosting.remotesCommand)
 

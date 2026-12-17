@@ -20,8 +20,9 @@ A native macOS app for reviewing changes, committing and opening pull requests, 
 - GitHub pull requests and GitLab merge requests, including self-hosted GitLab: create, list, CI status, local diff.
 - Editor with tree-sitter highlighting for PHP, TypeScript, JavaScript, HTML, CSS, Rust, Go, Python, Swift, SQL, YAML, Markdown, Bash, Makefile and `.env`.
 - Project tree, file search, Find in Files, embedded terminal.
+- English and Russian interface: follows the system language or is set in Settings (⌘,).
 
-Keymap: [docs/commands.md](docs/commands.md).
+Keymap: [docs/commands.md](docs/commands.md). Localization: [docs/localization.md](docs/localization.md).
 
 Optional tools:
 
@@ -40,7 +41,7 @@ make install   # build and copy to /Applications
 
 ```bash
 make build   # debug build
-make test    # architecture check and tests
+make test    # architecture check, localization check and tests
 make app     # release bundle in build/MeatProxyIDE.app
 make clean   # remove .build and build
 ```

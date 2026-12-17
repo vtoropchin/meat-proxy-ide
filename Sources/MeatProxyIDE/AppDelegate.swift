@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return HostingComposition(environment: environment)
     }()
     private lazy var pullRequests = PullRequestComposition(hosting: hosting)
+    private let settings = SettingsComposition()
     /// Смоук-замер бюджета (только при `MEATPROXY_SMOKE_PROJECT`, см. `BudgetSmoke`).
     private let smoke: BudgetSmoke? = BudgetSmoke.Configuration(environment: ProcessInfo.processInfo.environment)
         .map { BudgetSmoke(configuration: $0) }
@@ -76,7 +77,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let commands = CommandController(
             registry: AppCommands.registry(
                 AppCommands.Dependencies(
-                    hosting: hosting, pullRequests: pullRequests, fileSearch: FileSearchComposition.makeController(),
+                    hosting: hosting, pullRequests: pullRequests, settings: settings,
+                    fileSearch: FileSearchComposition.makeController(),
                     browsers: OpenInBrowser(browsers: webBrowsers).installedBrowsers)),
             keymap: .jetBrainsMacOS,
             context: { [weak windows] in CommandContext(windows: windows, projectWindow: windows?.keyProjectWindow) })
@@ -113,13 +115,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let decision = QuitPolicy.decide(
             hasUnsavedChanges: windowManager.hasUnsavedChanges,
             openProjects: windowManager.openProjectCount,
-            // Смоук-замер завершает приложение сам: диалог его бы остановил.
-            confirmationSuppressed: smoke != nil || !(defaults.object(forKey: Self.confirmQuitKey) as? Bool ?? true))
+            // Смоук-замер завершает приложение сам: диалог его бы остановил. Перезапуск из Settings
+            // пользователь уже подтвердил.
+            confirmationSuppressed: smoke != nil || settings.isRestartRequested
+                || !(defaults.object(forKey: Self.confirmQuitKey) as? Bool ?? true))
         switch decision {
         case .quit:
             return .terminateNow
         case .askUnsaved:
-            windowManager.confirmTermination { proceed in
+            windowManager.confirmTermination { [settings] proceed in
+                if !proceed { settings.cancelRestart() }
                 NSApp.reply(toApplicationShouldTerminate: proceed)
             }
             return .terminateLater
@@ -134,6 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         workspace?.prepareForTermination()
+        settings.relaunchIfRequested()
     }
 
     /// Суммарная длина (UTF-16) текстов, чьи деревья разбора держит подсветка редактора

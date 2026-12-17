@@ -78,6 +78,7 @@ App, File, Edit, View, Navigate, Git, Window, Help (пустые не показ
 
 | Команда | ID | Сочетание | Сейчас |
 |---|---|---|---|
+| Settings… | `settings` | ⌘, | меню приложения (первый пункт): окно настроек, одно на приложение; вкладка General — язык интерфейса (System / English / Русский), после смены — предложение перезапуска. Слот «Настройки» `AppCommands`, `Command.settings` в `Sources/UI/Settings`, [docs/localization.md](localization.md) |
 | Commit… | `commit` | ⌘K | открывает панель Commit |
 | Push | `push` | ⇧⌘K | push текущей ветки (без upstream — в `origin` с `--set-upstream`) |
 | Update Project | `updateProject` | ⌘T | fetch всех remote, затем merge upstream в текущую ветку |
