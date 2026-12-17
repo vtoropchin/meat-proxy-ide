@@ -59,7 +59,7 @@ struct WelcomeView: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Button("Open…", systemImage: "folder", action: model.onOpen)
-                Button("Clone Repository…", systemImage: "square.and.arrow.down") {
+                Button("Clone Repository…", systemImage: "arrow.down.circle") {
                     model.isCloneSheetPresented = true
                 }
                 .disabled(model.isCloning)
