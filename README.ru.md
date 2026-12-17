@@ -71,7 +71,7 @@ ASC_ISSUER_ID=00000000-0000-0000-0000-000000000000
 | `UI` | Окна AppKit и SwiftUI, терминал |
 | `MeatProxyIDE` | Точка входа |
 
-Как добавить панель: [docs/panels.md](docs/panels.md). Описание подсистем: [CLAUDE.md](CLAUDE.md).
+Как добавить панель: [docs/panels.md](docs/panels.md).
 
 ## Лицензия
 

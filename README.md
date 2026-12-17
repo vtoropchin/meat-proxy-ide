@@ -71,7 +71,7 @@ Swift Package Manager targets; dependencies point inward only.
 | `UI` | AppKit and SwiftUI windows, terminal |
 | `MeatProxyIDE` | Entry point |
 
-Adding a panel: [docs/panels.md](docs/panels.md). Subsystem notes (in Russian): [CLAUDE.md](CLAUDE.md).
+Adding a panel: [docs/panels.md](docs/panels.md).
 
 ## License
 

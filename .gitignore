@@ -12,3 +12,15 @@ xcuserdata/
 .agents/
 .claude/
 .dsh/
+.mcp.json
+agentmemory.toml
+skills-lock.json
+AGENTS.md
+CLAUDE.md
+CLAUDE.local.md
+REVIEW.md
+.cursor/
+.codex/
+.gemini/
+.windsurf/
+GEMINI.md
