@@ -89,7 +89,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     /// Цвет плашки под иконкой, как в System Settings.
     var tint: Color {
         switch self {
-        case .general: .gray
+        case .general: SettingsIconPalette.gray
         }
     }
 }
@@ -139,7 +139,7 @@ struct SettingsSidebarRow: View {
         } icon: {
             Image(systemName: section.systemImage)
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white)
+                .foregroundStyle(SettingsIconPalette.foreground)
                 .frame(width: 20, height: 20)
                 .background(section.tint.gradient, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
         }
