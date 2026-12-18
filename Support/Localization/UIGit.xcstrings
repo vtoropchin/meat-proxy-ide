@@ -1058,6 +1058,17 @@
         }
       }
     },
+    "Create %@…" : {
+      "comment" : "Link in the current branch row; argument is PR or MR",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создать %@…"
+          }
+        }
+      }
+    },
     "Create Pull Request…" : {
       "comment" : "Git menu item",
       "localizations" : {
