@@ -56,7 +56,19 @@ ASC_KEY_ID=XXXXXXXXXX
 ASC_ISSUER_ID=00000000-0000-0000-0000-000000000000
 ```
 
-`make notarize` writes `build/MeatProxyIDE-<version>.zip`. Overrides: `DEVELOPER_ID="Developer ID Application: …"`, `ASC_ENV_FILE=/path/to/asc.env`.
+`make notarize` signs and notarizes the app, staples it, then builds `build/MeatProxyIDE-<version>.dmg`, signs it with Developer ID, notarizes it, staples it and checks it with `spctl -a -t open --context context:primary-signature`. Overrides: `DEVELOPER_ID="Developer ID Application: …"`, `ASC_ENV_FILE=/path/to/asc.env`.
+
+### DMG
+
+```bash
+make app && make dmg   # build/MeatProxyIDE-<version>.dmg
+```
+
+`scripts/make-dmg.sh` uses only `hdiutil`, `tiffutil`, `osascript` and `chflags`. Volume `MeatProxyIDE`: the app, an `Applications` symlink, hidden `.background/background.tiff`; the Finder window is 660×420 pt, 128 pt icons, app at (170,200), Applications at (490,200).
+
+- Background: `Support/DMG/background.png` (660×420) and `Support/DMG/background@2x.png` (1320×840), committed; `make dmg` does not render them and fails if they are missing. `make dmg-background` re-renders both from `Support/DMG/background.svg`.
+- The window layout is written through Finder (AppleScript): needs a logged-in GUI session and the Automation permission for the calling app (System Settings → Privacy & Security → Automation → Finder). `DMG_SKIP_LAYOUT=1 make dmg` builds a DMG without background and layout.
+- `make notarize-dmg` signs, notarizes and staples an already built DMG.
 
 ## Code layout
 
