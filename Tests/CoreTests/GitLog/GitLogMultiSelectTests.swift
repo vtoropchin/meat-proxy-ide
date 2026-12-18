@@ -10,6 +10,7 @@ private actor MultiState {
     var squashError: GitError?
     var squashResult = SquashResult(squashCommit: ObjectID("s"), newHead: ObjectID("s"))
     var published = false
+    var publishedError: GitError?
 
     func set(history: [Commit], head: String?) {
         self.history = history
@@ -19,6 +20,7 @@ private actor MultiState {
     func set(operation: InProgressOperation) { self.operation = operation }
     func set(squashError: GitError?) { self.squashError = squashError }
     func set(published: Bool) { self.published = published }
+    func set(publishedError: GitError?) { self.publishedError = publishedError }
     func set(squashResult: SquashResult, history: [Commit], head: String) {
         self.squashResult = squashResult
         self.history = history
@@ -65,7 +67,10 @@ private struct MultiGit: GitClient {
     func control(_ operation: InProgressOperation, _ action: OperationControl) async throws {}
     func cherryPick(_ commit: ObjectID, mainline: Int?) async throws {}
     func revert(_ commit: ObjectID, mainline: Int?) async throws {}
-    func isPublished(_ commit: ObjectID) async throws -> Bool { await state.published }
+    func isPublished(_ commit: ObjectID) async throws -> Bool {
+        if let error = await state.publishedError { throw error }
+        return await state.published
+    }
     func squash(_ request: SquashRequest) async throws -> SquashResult { try await state.recordSquash(request) }
 }
 
@@ -267,10 +272,10 @@ private func plan(
         let (model, git, _) = await makeModel()
         model.select(ids: [ObjectID("c"), ObjectID("d")], primary: nil)
         let dialog = SquashDialogModel(plan: try model.squashPlan.get(), log: model)
-        #expect(dialog.message == "C\n\nD" && dialog.canSquash && !dialog.isPublished)
+        #expect(dialog.message == "C\n\nD" && !dialog.isLoaded && !dialog.canSquash, "до load() Squash недоступен")
         await git.state.set(published: true)
         await dialog.load()
-        #expect(dialog.isPublished)
+        #expect(dialog.isPublished && dialog.isLoaded && dialog.canSquash)
         dialog.message = "  \n "
         #expect(!dialog.canSquash)
         #expect(await dialog.squash() == false)
@@ -283,6 +288,17 @@ private func plan(
         await git.state.set(squashError: nil)
         #expect(await dialog.squash())
         #expect(dialog.failure == nil)
+    }
+
+    @Test func publishCheckErrorIsReportedAndSquashStaysAllowed() async throws {
+        let (model, git, _) = await makeModel()
+        model.select(ids: [ObjectID("c"), ObjectID("d")], primary: nil)
+        let dialog = SquashDialogModel(plan: try model.squashPlan.get(), log: model)
+        await git.state.set(publishedError: GitError(kind: .commandFailed, message: "boom"))
+        await dialog.load()
+        #expect(dialog.publishCheckFailed && !dialog.isPublished && dialog.isLoaded && dialog.canSquash)
+        await #expect(throws: GitError.self) { try await model.isPublished(dialog.plan) }
+        #expect(await dialog.squash())
     }
 }
 

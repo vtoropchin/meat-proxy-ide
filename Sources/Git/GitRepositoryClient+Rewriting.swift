@@ -21,6 +21,10 @@ extension GitRepositoryClient {
         guard !message.isEmpty else { throw Self.rewriteError("empty commit message") }
         let expected = try Self.fullHex(request.expectedHead)
 
+        // Идущий merge/rebase/cherry-pick/revert: история не должна меняться под ним.
+        let operation = try await inProgressOperation()
+        guard operation == .none else { throw Self.rewriteError("\(operation) is in progress: finish or abort it first") }
+
         // HEAD должен стоять на ветке плана, а ветка — на вершине плана.
         let symbolic = try await executor.run(["symbolic-ref", "-q", "HEAD"], acceptedExitCodes: [0, 1])
         guard symbolic.exitCode == 0, symbolic.stdout.utf8String.trimmed == request.branchRef else {

@@ -103,6 +103,22 @@ import Testing
         #expect(try repo.git(["log", "--format=%H"]) == log)
     }
 
+    @Test func operationInProgressIsRejectedWithoutChangingHistory() async throws {
+        for marker in ["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply"] {
+            let repo = try TestRepository()
+            let ids = try makeHistory(repo)
+            let path = repo.url.appendingPathComponent(".git/\(marker)")
+            if marker.hasPrefix("rebase") {
+                try FileManager.default.createDirectory(at: path, withIntermediateDirectories: true)
+            } else {
+                try ids[0].hex.write(to: path, atomically: true, encoding: .utf8)
+            }
+            let head = try repo.head()
+            await #expect(throws: GitError.self, "\(marker)") { try await repo.client.squash(try request(repo, ids, squash: 2...3)) }
+            #expect(try repo.head() == head)
+        }
+    }
+
     @Test func mergeCommitAndGapAreRejected() async throws {
         let repo = try TestRepository()
         try repo.write("a.txt", "base\n")
