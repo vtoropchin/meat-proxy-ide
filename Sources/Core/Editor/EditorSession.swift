@@ -150,7 +150,11 @@ public final class EditorSession {
     /// файл или коммит заменяет её содержимое, тот же — только выбирает её; закрытая
     /// вкладка создаётся снова.
     public func showCommitDiff(_ commit: ObjectID, _ path: RepoPath) {
-        let tab = CommitDiffTab(commit: commit, path: path)
+        showCommitDiff(CommitDiffTab(commit: commit, path: path))
+    }
+
+    /// То же для готовой вкладки (в том числе дифф нескольких коммитов).
+    public func showCommitDiff(_ tab: CommitDiffTab) {
         if commitDiff != tab { commitDiff = tab }
         selectedTab = .commitDiff
     }

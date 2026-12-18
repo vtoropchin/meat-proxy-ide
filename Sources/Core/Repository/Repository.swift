@@ -143,6 +143,17 @@ public final class Repository {
         try await mutate { try await $0.revert(commit.id, mainline: commit.isMerge ? 1 : nil) }
     }
 
+    /// Объединить коммиты текущей ветки в один (индекс и рабочее дерево не меняются).
+    @discardableResult
+    public func squash(_ request: SquashRequest) async throws -> SquashResult {
+        try await mutate { try await $0.squash(request) }
+    }
+
+    /// Достижим ли коммит из remote-веток (чтение).
+    public func isPublished(_ commit: ObjectID) async throws -> Bool {
+        try await git.isPublished(commit)
+    }
+
     /// Разрешить конфликтные файлы по одному, затем одно обновление. Ошибка на файле
     /// останавливает остальные; уже разрешённые остаются разрешёнными.
     public func resolveConflicts(_ resolutions: [(RepoPath, ConflictFileResolution)]) async throws {

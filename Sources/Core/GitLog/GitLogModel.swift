@@ -80,7 +80,14 @@ public final class GitLogModel {
     /// Лог обрезан пределом `commitLimit`.
     public private(set) var isTruncated = false
 
+    /// Основной выбранный коммит: показан в деталях; при мультивыборе — последний выбранный
+    /// пользователем (якорь действий одного коммита и контекстного меню).
     public private(set) var selection: ObjectID?
+    /// Все выбранные коммиты в порядке лога (новые выше); один коммит — как прежде.
+    public private(set) var selectedIDs: [ObjectID] = []
+    /// Границы диффа файлов при мультивыборе: у файла из объединённого списка — самый старый
+    /// и самый новый из выбранных коммитов, менявших его. Пусто при выборе одного коммита.
+    public private(set) var fileSpans: [RepoPath: CommitFileSpan] = [:]
     public private(set) var details: CommitDetails?
     /// Список файлов показанного коммита: режим, дерево, выбранный файл, свёрнутые каталоги.
     public let files: CommitFileListState
@@ -200,9 +207,10 @@ public final class GitLogModel {
         }
         refsByCommit = Dictionary(grouping: refs, by: \.commit)
         applyFilter()
-        // Выбранный коммит пропал из истории (другая ветка, reset) — выбор снимается.
-        if let selection, indexByID[selection] == nil {
-            select(nil)
+        // Выбранные коммиты, пропавшие из истории (другая ветка, reset), выпадают из выбора.
+        let remaining = selectedIDs.filter { indexByID[$0] != nil }
+        if remaining.count != selectedIDs.count {
+            select(ids: remaining, primary: selection)
         }
     }
 
@@ -262,32 +270,75 @@ public final class GitLogModel {
         HeadPosition(name: repository.status?.branch.name, commit: repository.status?.branch.head)
     }
 
+    /// Выбран ли больше чем один коммит.
+    public var hasMultipleSelection: Bool { selectedIDs.count > 1 }
+
+    /// Выбранные коммиты в порядке лога (новые выше).
+    public var selectedCommits: [Commit] { selectedIDs.compactMap { indexByID[$0].map { commits[$0] } } }
+
     /// Выбрать коммит и прочитать его файлы.
     public func select(_ id: ObjectID?) {
+        select(ids: id.map { [$0] } ?? [], primary: id)
+    }
+
+    /// Выбрать несколько коммитов (мультивыбор таблицы). Неизвестные коммиты отбрасываются;
+    /// `primary` вне набора — первый по порядку лога. Файлы — объединение файлов выбранных коммитов.
+    public func select(ids: [ObjectID], primary: ObjectID?) {
+        let known = Set(ids.filter { indexByID[$0] != nil })
+        let ordered = known.sorted { (indexByID[$0] ?? 0) < (indexByID[$1] ?? 0) }
+        let main = primary.flatMap { known.contains($0) ? $0 : nil } ?? ordered.first
+        let changedSet = ordered != selectedIDs
         detailsGeneration += 1
         let current = detailsGeneration
         // Файлы прежнего коммита больше не нужны: отмена останавливает их git.
         detailsTask?.cancel()
         detailsTask = nil
-        files.beginLoading(resetSelection: selection != id)
-        selection = id
-        guard let id, let index = indexByID[id] else {
+        files.beginLoading(resetSelection: changedSet || selection != main)
+        selection = main
+        selectedIDs = ordered
+        fileSpans = [:]
+        guard let main, let index = indexByID[main] else {
             details = nil
             return
         }
-        let commit = commits[index]
-        details = CommitDetails(commit: commit)
+        details = CommitDetails(commit: commits[index])
         let reader = repository.reader
-        detailsTask = Task {
-            let result = await Self.loadFiles(of: id, reader: reader)
-            guard current == self.detailsGeneration, let result else { return }
-            switch result {
-            case .success(let files):
-                self.files.setFiles(files)
-                self.details?.files = files
-            case .failure(let error): self.details?.filesError = error
+        if ordered.count == 1 {
+            detailsTask = Task {
+                let result = await Self.loadFiles(of: main, reader: reader)
+                guard current == self.detailsGeneration, let result else { return }
+                switch result {
+                case .success(let files):
+                    self.files.setFiles(files)
+                    self.details?.files = files
+                case .failure(let error): self.details?.filesError = error
+                }
+            }
+        } else {
+            // От старого к новому: в `selectedIDs` новые выше.
+            let oldestFirst = Array(ordered.reversed())
+            detailsTask = Task {
+                let result = await Self.loadUnion(of: oldestFirst, reader: reader)
+                guard current == self.detailsGeneration, let result else { return }
+                switch result {
+                case .success(let union):
+                    self.fileSpans = union.spans
+                    self.files.setFiles(union.files)
+                    self.details?.files = union.files
+                case .failure(let error): self.details?.filesError = error
+                }
             }
         }
+    }
+
+    /// Вкладка диффа файла из списка файлов: одного коммита или нескольких (объединённый дифф).
+    public func diffTab(for path: RepoPath) -> CommitDiffTab? {
+        if let span = fileSpans[path], selectedIDs.count > 1 {
+            return CommitDiffTab(
+                commit: span.newest, path: path, oldest: span.oldest, oldPath: span.oldPath, count: selectedIDs.count)
+        }
+        guard let id = selection else { return nil }
+        return CommitDiffTab(commit: id, path: path)
     }
 
     /// Отметить выбранный файл выбранного коммита (список файлов, переход F7 / ⇧F7).
@@ -321,7 +372,8 @@ public final class GitLogModel {
     /// Сосед файла `path` в списке файлов коммита `commit` в порядке показа; `nil` — края списка,
     /// другой коммит или файлы не прочитаны.
     public func neighborFile(of path: RepoPath, in commit: ObjectID, direction: DiffStepDirection) -> RepoPath? {
-        guard let details, details.commit.id == commit else { return nil }
+        guard let details, details.commit.id == commit || (hasMultipleSelection && selectedIDs.contains(commit))
+        else { return nil }
         return files.neighbor(of: path, direction: direction)
     }
 
@@ -349,6 +401,33 @@ public final class GitLogModel {
             actionError = GitError(kind: .commandFailed, message: String(describing: error))
         }
         await refsChanged()
+    }
+
+    // MARK: - Squash
+
+    /// Можно ли объединить выбранные коммиты (решение C3) и как; иначе — причина.
+    public var squashPlan: Result<SquashPlan, SquashUnavailability> {
+        SquashPlanner.plan(
+            selected: Set(selectedIDs), branch: repository.status?.branch.name,
+            head: repository.status?.branch.head, operation: repository.operation,
+            commit: { [indexByID, commits] id in indexByID[id].map { commits[$0] } })
+    }
+
+    /// Уже ли отправлен на remote хоть один коммит плана (старший достижим из remote-веток).
+    public func isPublished(_ plan: SquashPlan) async -> Bool {
+        guard let oldest = plan.squashed.first else { return false }
+        return (try? await repository.isPublished(oldest.id)) ?? false
+    }
+
+    /// Объединить коммиты плана с сообщением `message`. Успех: лог перечитан, выбран новый
+    /// коммит. Ошибка (в том числе устаревший HEAD) — бросается, история не меняется.
+    public func squash(_ plan: SquashPlan, message: String) async throws {
+        actionError = nil
+        isPerformingAction = true
+        defer { isPerformingAction = false }
+        let result = try await repository.squash(plan.request(message: message))
+        await reload()
+        select(result.squashCommit)
     }
 
     // MARK: - Внутреннее
@@ -394,6 +473,26 @@ public final class GitLogModel {
         do {
             let diffs = try await reader.diff(.commit(id), paths: [], contextLines: 0)
             return .success(diffs.map(CommitFile.init))
+        } catch let error as GitError {
+            return .failure(error)
+        } catch is CancellationError {
+            return nil
+        } catch {
+            return .failure(GitError(kind: .commandFailed, message: String(describing: error)))
+        }
+    }
+
+    @concurrent
+    private nonisolated static func loadUnion(
+        of oldestFirst: [ObjectID], reader: any RepositoryReading
+    ) async -> Result<CommitFileUnion.Result, GitError>? {
+        do {
+            var perCommit: [(id: ObjectID, files: [CommitFile])] = []
+            for id in oldestFirst {
+                let diffs = try await reader.diff(.commit(id), paths: [], contextLines: 0)
+                perCommit.append((id, diffs.map(CommitFile.init)))
+            }
+            return .success(CommitFileUnion.merge(perCommit))
         } catch let error as GitError {
             return .failure(error)
         } catch is CancellationError {

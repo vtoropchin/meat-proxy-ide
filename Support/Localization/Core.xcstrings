@@ -2903,6 +2903,39 @@
           }
         }
       }
+    },
+    "squash is not supported": {
+      "comment": "Error: the git adapter lacks this operation",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "squash не поддерживается"
+          }
+        }
+      }
+    },
+    "Squash": {
+      "comment": "Operation name in a failure title: squash commits",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Squash"
+          }
+        }
+      }
+    },
+    "%@ @ %lld commits": {
+      "comment": "Diff tab title: file name, number of selected commits",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ @ %lld commit"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

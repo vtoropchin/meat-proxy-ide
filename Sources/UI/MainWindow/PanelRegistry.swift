@@ -26,6 +26,8 @@ public final class ProjectContext {
     /// Показать дифф файла коммита в центральной области (лог). По умолчанию — preview-вкладка
     /// `editor.showCommitDiff`: одна на окно, следующий вызов заменяет её содержимое.
     public var openCommitDiff: @MainActor (ObjectID, RepoPath) -> Void = { _, _ in }
+    /// То же для вкладки целиком: дифф файла нескольких выбранных коммитов лога.
+    public var openCommitDiffTab: @MainActor (CommitDiffTab) -> Void = { _ in }
     /// Переход F7 / ⇧F7 к соседнему файлу из диффа коммита (коммит, файл): соседи берутся из
     /// списка файлов лога; `nil` — лог не знает этого коммита. Ставит панель Git log.
     public var commitDiffNavigation: @MainActor (ObjectID, RepoPath) -> DiffFileNavigation? = { _, _ in nil }
@@ -95,6 +97,7 @@ public final class ProjectContext {
         if let openFiles { editor.connect(to: openFiles) }
         openFile = { path in Task { await editor.open(path) } }
         openCommitDiff = { commit, path in editor.showCommitDiff(commit, path) }
+        openCommitDiffTab = { tab in editor.showCommitDiff(tab) }
         openPullRequest = { [weak self] pullRequest in
             self?.pendingPullRequest = pullRequest
             self?.layout.showPanel(.pullRequests)

@@ -10,10 +10,12 @@ public enum DiffSource: Equatable, Sendable {
     /// Файл PR/MR: `head` ↔ общая база с `base` (только просмотр). `oldPath` — прежний путь
     /// переименованного файла: без него git не увидит переименование.
     case range(base: ObjectID, head: ObjectID, RepoPath, oldPath: RepoPath? = nil)
+    /// Файл нескольких коммитов лога: от первого родителя `oldest` до `newest` (только просмотр).
+    case commitSpan(oldest: ObjectID, newest: ObjectID, RepoPath, oldPath: RepoPath? = nil)
 
     public var path: RepoPath {
         switch self {
-        case .workingTree(let path), .untracked(let path), .commit(_, let path), .range(_, _, let path, _): path
+        case .workingTree(let path), .untracked(let path), .commit(_, let path), .range(_, _, let path, _), .commitSpan(_, _, let path, _): path
         }
     }
 
@@ -21,7 +23,7 @@ public enum DiffSource: Equatable, Sendable {
     public var allowsSelection: Bool {
         switch self {
         case .workingTree, .untracked: true
-        case .commit, .range: false
+        case .commit, .range, .commitSpan: false
         }
     }
 
@@ -31,13 +33,15 @@ public enum DiffSource: Equatable, Sendable {
         case .untracked(let path): .untracked(path)
         case .commit(let id, _): .commit(id)
         case .range(let base, let head, _, _): .range(base: base, head: head)
+        case .commitSpan(let oldest, let newest, _, _): .commitSpan(oldest: oldest, newest: newest)
         }
     }
 
     var pathspec: [RepoPath] {
         switch self {
         case .workingTree(let path), .commit(_, let path): [path]
-        case .range(_, _, let path, let oldPath): [oldPath, path].compactMap { $0 }
+        case .range(_, _, let path, let oldPath), .commitSpan(_, _, let path, let oldPath):
+            [oldPath, path].compactMap { $0 }
         // Для --no-index путь передаёт сама цель.
         case .untracked: []
         }

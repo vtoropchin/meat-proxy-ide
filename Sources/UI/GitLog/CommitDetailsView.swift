@@ -13,12 +13,12 @@ import SwiftUI
 /// на родителя и первого ребёнка (`TreeArrowNavigation`).
 struct CommitDetailsView: View {
     let model: GitLogModel
-    let onOpenFile: (ObjectID, RepoPath) -> Void
+    let onOpenFile: (RepoPath) -> Void
 
     var body: some View {
         Group {
             if let details = model.details {
-                content(details)
+                if model.hasMultipleSelection { multiContent(details) } else { content(details) }
             } else {
                 Text("Select a commit", tableName: "UIGit", comment: "Empty state of commit details")
                     .font(.system(size: 12))
@@ -27,6 +27,36 @@ struct CommitDetailsView: View {
             }
         }
         .background(Color.theme(.panelBackground))
+    }
+
+    /// Несколько коммитов: сводка и объединённый список их файлов.
+    private func multiContent(_ details: CommitDetails) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(model.selectedIDs.count) commits selected", tableName: "UIGit", comment: "Commit details when several commits are selected; argument is the count")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.theme(.textPrimary))
+                    ForEach(model.selectedCommits) { commit in
+                        HStack(spacing: 6) {
+                            Text(commit.id.short())
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(Color.theme(.textSecondary))
+                            Text(commit.summaryLine)
+                                .font(.system(size: 12))
+                                .foregroundStyle(Color.theme(.textPrimary))
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(8)
+            }
+            .frame(maxHeight: 160)
+            Divider().overlay(Color.theme(.separator))
+            files(details)
+        }
     }
 
     private func content(_ details: CommitDetails) -> some View {
@@ -75,7 +105,7 @@ struct CommitDetailsView: View {
             if files.isEmpty {
                 message(String(localized: "No changed files", table: "UIGit", comment: "Commit details empty state"))
             } else {
-                CommitFilesList(state: model.files) { path in onOpenFile(details.commit.id, path) }
+                CommitFilesList(state: model.files, onOpenFile: onOpenFile)
             }
         } else {
             message(String(localized: "Loading…", table: "UIGit", comment: "Commit details loading"))

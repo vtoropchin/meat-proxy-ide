@@ -14,7 +14,7 @@ A native macOS app for reviewing changes, committing and opening pull requests, 
 
 - Commit selected lines from the diff without touching your git index.
 - Side-by-side and unified diff.
-- Git log with a commit graph and filters; checkout, cherry-pick, revert.
+- Git log with a commit graph and filters; multi-select with a combined file list and diff; checkout, cherry-pick, revert, squash of consecutive commits.
 - Branches: checkout, create, rename, delete, merge, rebase, fetch, update, push.
 - Merge and rebase conflict resolution; "Ask Agent" hands the conflict to a coding agent (`claude` by default).
 - GitHub pull requests and GitLab merge requests, including self-hosted GitLab: create, list, CI status, local diff.

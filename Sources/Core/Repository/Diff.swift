@@ -12,6 +12,9 @@ public enum DiffTarget: Equatable, Sendable {
     case commit(ObjectID)
     /// Изменения `head` относительно общей базы с `base` (`git diff base...head`, как в PR/MR).
     case range(base: ObjectID, head: ObjectID)
+    /// Изменения нескольких коммитов лога: от первого родителя `oldest` (у корневого — пустое
+    /// дерево) до `newest` (`git diff oldest^ newest`).
+    case commitSpan(oldest: ObjectID, newest: ObjectID)
 }
 
 /// Изменения одного файла.

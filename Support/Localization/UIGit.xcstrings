@@ -2668,6 +2668,233 @@
           }
         }
       }
+    },
+    "Squash Commits…" : {
+      "comment" : "Log context menu item",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Squash commits…"
+          }
+        }
+      }
+    },
+    "Squash Commits" : {
+      "comment" : "Sheet title",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Squash commits"
+          }
+        }
+      }
+    },
+    "Squash" : {
+      "comment" : "Button",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Squash"
+          }
+        }
+      }
+    },
+    "Some of these commits are already pushed. Squashing rewrites history, so you will need to force push." : {
+      "comment" : "Squash sheet warning",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Часть этих commit уже отправлена. Squash переписывает историю, потребуется force push."
+          }
+        }
+      }
+    },
+    "Select at least two commits" : {
+      "comment" : "Squash unavailable reason",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите не меньше двух commit"
+          }
+        }
+      }
+    },
+    "HEAD is detached: check out a branch first" : {
+      "comment" : "Squash unavailable reason",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HEAD отсоединён: сначала переключитесь на ветку"
+          }
+        }
+      }
+    },
+    "Finish the merge, rebase, cherry-pick or revert in progress first" : {
+      "comment" : "Squash unavailable reason",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сначала завершите идущие merge, rebase, cherry-pick или revert"
+          }
+        }
+      }
+    },
+    "The current branch tip is not in the log" : {
+      "comment" : "Squash unavailable reason",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вершины текущей ветки нет в логе"
+          }
+        }
+      }
+    },
+    "Selected commits are not on the current branch" : {
+      "comment" : "Squash unavailable reason",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбранные commit не лежат на текущей ветке"
+          }
+        }
+      }
+    },
+    "Selected commits must be consecutive" : {
+      "comment" : "Squash unavailable reason",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбранные commit должны идти подряд"
+          }
+        }
+      }
+    },
+    "Merge commits cannot be squashed" : {
+      "comment" : "Squash unavailable reason",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merge-commit нельзя объединять"
+          }
+        }
+      }
+    },
+    "%lld commits selected" : {
+      "comment" : "Commit details when several commits are selected; argument is the count",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld commit selected"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld commits selected"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Выбран %lld commit"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Выбрано %lld commit"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Выбрано %lld commit"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Выбрано %lld commit"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld commits will be combined into one" : {
+      "comment" : "Squash sheet hint: number of commits",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld commit will be combined into one"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld commits will be combined into one"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld commit будет объединён в один"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld commit будут объединены в один"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld commit будут объединены в один"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld commit будут объединены в один"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
