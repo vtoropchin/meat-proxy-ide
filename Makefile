@@ -5,9 +5,11 @@
 #   make app      — Release-сборка и упаковка build/MeatProxyIDE.app
 #   make icon     — пересобрать Support/AppIcon.icns из Support/AppIcon.svg
 #   make install  — make app + установка в /Applications
-#   make notarize — make app + подпись Developer ID, нотаризация, staple, build/MeatProxyIDE-<версия>.zip
+#   make dmg      — собрать build/MeatProxyIDE-<версия>.dmg из build/MeatProxyIDE.app (нужен make app)
+#   make notarize — make app + подпись Developer ID, нотаризация и staple .app, затем подписанный нотаризованный DMG
 #   make install-notarized — make notarize + установка в /Applications
-#   make staple   — повторить staple + проверку + zip для уже нотаризованной сборки
+#   make staple   — повторить staple + проверку + сборку DMG для уже нотаризованной сборки
+#   make notarize-dmg — подписать, нотаризовать и staple уже собранный DMG
 #   make run      — открыть установленное приложение
 #   make clean    — удалить .build и build
 
@@ -27,9 +29,9 @@ DEVELOPER_ID  ?= $(shell security find-identity -v -p codesigning | sed -n 's/.*
 ASC_ENV_FILE  ?= $(HOME)/.config/apple-developer/asc.env
 VERSION        = $(shell /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Support/Info.plist)
 NOTARY_ZIP    := $(BUILD_DIR)/$(APP_NAME)-notary.zip
-DIST_ZIP       = $(BUILD_DIR)/$(APP_NAME)-$(VERSION).zip
+DIST_DMG       = $(BUILD_DIR)/$(APP_NAME)-$(VERSION).dmg
 
-.PHONY: build test arch-check l10n-check app icon install install-notarized notarize staple sign-release copy-to-applications run clean
+.PHONY: build test arch-check l10n-check app icon install install-notarized notarize notarize-dmg staple dmg sign-release copy-to-applications run clean
 
 build: arch-check
 	swift build $(SWIFT_FLAGS)
@@ -70,8 +72,12 @@ sign-release: app
 	codesign --force --options runtime --timestamp --sign "$(DEVELOPER_ID)" "$(APP_BUNDLE)"
 	codesign --verify --strict --deep --verbose=2 "$(APP_BUNDLE)"
 
+# DMG: из build/MeatProxyIDE.app (make app). Фон и раскладка — Support/DMG, scripts/make-dmg.sh.
+dmg:
+	sh scripts/make-dmg.sh "$(APP_BUNDLE)" "$(DIST_DMG)" "$(APP_NAME)"
+
 notarize: sign-release
-	rm -f "$(NOTARY_ZIP)" "$(DIST_ZIP)"
+	rm -f "$(NOTARY_ZIP)" "$(DIST_DMG)"
 	ditto -c -k --keepParent "$(APP_BUNDLE)" "$(NOTARY_ZIP)"
 	@test -r "$(ASC_ENV_FILE)" || { echo "No App Store Connect API key config: $(ASC_ENV_FILE)"; exit 2; }
 	. "$(ASC_ENV_FILE)" && xcrun notarytool submit "$(NOTARY_ZIP)" \
@@ -87,8 +93,23 @@ staple:
 	done; exit 68
 	spctl --assess --type execute --verbose=2 "$(APP_BUNDLE)"
 	rm -f "$(NOTARY_ZIP)"
-	ditto -c -k --keepParent "$(APP_BUNDLE)" "$(DIST_ZIP)"
-	@echo "Notarized: $(APP_BUNDLE), $(DIST_ZIP)"
+	$(MAKE) dmg
+	$(MAKE) notarize-dmg
+	@echo "Notarized: $(APP_BUNDLE), $(DIST_DMG)"
+
+# Подпись DMG Developer ID, нотаризация ключом ASC, staple и проверка Gatekeeper для DMG.
+notarize-dmg:
+	@test -n "$(DEVELOPER_ID)" || { echo "No 'Developer ID Application' identity in keychain"; exit 1; }
+	@test -r "$(ASC_ENV_FILE)" || { echo "No App Store Connect API key config: $(ASC_ENV_FILE)"; exit 2; }
+	codesign --force --timestamp --sign "$(DEVELOPER_ID)" "$(DIST_DMG)"
+	codesign --verify --verbose=2 "$(DIST_DMG)"
+	. "$(ASC_ENV_FILE)" && xcrun notarytool submit "$(DIST_DMG)" \
+		--key "$$ASC_KEY_PATH" --key-id "$$ASC_KEY_ID" --issuer "$$ASC_ISSUER_ID" --wait
+	@for i in 1 2 3 4 5 6; do \
+		xcrun stapler staple "$(DIST_DMG)" && xcrun stapler validate "$(DIST_DMG)" && exit 0; \
+		echo "stapler failed (attempt $$i/6), retrying in 15 s..."; sleep 15; \
+	done; exit 68
+	spctl -a -t open --context context:primary-signature -v "$(DIST_DMG)"
 
 install: app
 	$(MAKE) copy-to-applications
