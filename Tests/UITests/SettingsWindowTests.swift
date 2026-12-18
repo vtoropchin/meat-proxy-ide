@@ -42,4 +42,20 @@ import Testing
             appName: "App", model: LanguageSettingsModel(store: Store()), restart: {})
         #expect(controller.window?.title == "Settings")
     }
+
+    @Test func sidebarListsSectionsWithIcons() {
+        #expect(SettingsSection.allCases.map(\.title) == ["General"])
+        for section in SettingsSection.allCases {
+            #expect(NSImage(systemSymbolName: section.systemImage, accessibilityDescription: nil) != nil)
+        }
+    }
+
+    @Test func windowIsResizableWithHiddenTitle() throws {
+        let controller = SettingsWindowController(
+            appName: "App", model: LanguageSettingsModel(store: Store()), restart: {})
+        let window = try #require(controller.window)
+        #expect(window.styleMask.contains(.fullSizeContentView))
+        #expect(window.styleMask.contains(.resizable))
+        #expect(window.titleVisibility == .hidden)
+    }
 }

@@ -3,7 +3,7 @@
   "version": "1.0",
   "strings": {
     "General": {
-      "comment": "Settings tab",
+      "comment": "Settings section",
       "localizations": {
         "ru": {
           "stringUnit": {

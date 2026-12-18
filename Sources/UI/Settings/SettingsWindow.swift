@@ -13,11 +13,16 @@ public final class SettingsWindowController: NSWindowController {
         self.appName = appName
         self.restart = restart
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 460, height: 200),
-            styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            contentRect: NSRect(x: 0, y: 0, width: 680, height: 420),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
+        // Заголовок нужен меню Window; виден — заголовок раздела справа, как в System Settings.
         window.title = String(localized: "Settings", table: "Settings", comment: "Settings window title")
-        window.backgroundColor = .theme(.windowBackground)
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.contentMinSize = NSSize(width: 620, height: 360)
+        window.setFrameAutosaveName("SettingsWindow")
         super.init(window: window)
         window.contentView = NSHostingView(
             rootView: SettingsView(model: model) { [weak self] in self?.askToRestart() })
@@ -61,17 +66,83 @@ public final class SettingsWindowController: NSWindowController {
     }
 }
 
+/// Раздел окна Settings: строка боковой панели с иконкой и его настройки справа.
+/// Новый раздел — случай здесь и его вью в `SettingsView.detail`.
+enum SettingsSection: String, CaseIterable, Identifiable {
+    case general
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .general: String(localized: "General", table: "Settings", comment: "Settings section")
+        }
+    }
+
+    /// SF Symbol иконки раздела.
+    var systemImage: String {
+        switch self {
+        case .general: "gearshape.fill"
+        }
+    }
+
+    /// Цвет плашки под иконкой, как в System Settings.
+    var tint: Color {
+        switch self {
+        case .general: .gray
+        }
+    }
+}
+
+/// Как System Settings: слева разделы с иконками, справа настройки выбранного раздела.
 struct SettingsView: View {
     let model: LanguageSettingsModel
     let onRestartNeeded: () -> Void
+    @State private var selection: SettingsSection? = .general
 
     var body: some View {
-        TabView {
-            Tab(String(localized: "General", table: "Settings", comment: "Settings tab"), systemImage: "gearshape") {
-                GeneralSettingsView(model: model, onRestartNeeded: onRestartNeeded)
+        NavigationSplitView {
+            List(SettingsSection.allCases, selection: $selection) { section in
+                SettingsSidebarRow(section: section).tag(section)
+            }
+            .listStyle(.sidebar)
+            .navigationSplitViewColumnWidth(min: 180, ideal: 200, max: 260)
+            .toolbar(removing: .sidebarToggle)
+        } detail: {
+            detail(for: selection ?? .general)
+        }
+        .frame(minWidth: 620, minHeight: 360)
+    }
+
+    @ViewBuilder
+    private func detail(for section: SettingsSection) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(section.title)
+                .font(.title2.weight(.semibold))
+                .padding(.horizontal, 20)
+                .padding(.top, 16)
+            switch section {
+            case .general: GeneralSettingsView(model: model, onRestartNeeded: onRestartNeeded)
             }
         }
-        .frame(width: 460, height: 200)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+/// Строка раздела: белая иконка на цветной скруглённой плашке и название.
+struct SettingsSidebarRow: View {
+    let section: SettingsSection
+
+    var body: some View {
+        Label {
+            Text(section.title)
+        } icon: {
+            Image(systemName: section.systemImage)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.white)
+                .frame(width: 20, height: 20)
+                .background(section.tint.gradient, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+        }
     }
 }
 
