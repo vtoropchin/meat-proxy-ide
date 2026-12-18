@@ -171,3 +171,33 @@ private func waitUntil(_ condition: @MainActor () -> Bool) async {
         return nil
     }
 }
+
+@MainActor
+@Suite struct PullRequestCreateButtonTests {
+    @Test func disabledWithReasonWhenBranchHasOpenPullRequest() async {
+        let model = makeModel(Repository(root: RepositoryRoot(path: "/r"), git: PanelGit()))
+        await model.load()
+        // У ветки `feature` в фейке уже есть PR #4.
+        let state = CreateButtonState(model: model)
+        #expect(!state.isEnabled)
+        #expect(state.help == "PR #4 is already open for feature")
+    }
+
+    @Test func enabledWithHostingTitleBeforeLoad() {
+        let model = makeModel(Repository(root: RepositoryRoot(path: "/r"), git: PanelGit()))
+        let state = CreateButtonState(model: model)
+        #expect(state.isEnabled)
+        #expect(state.help == "Create Pull Request…")
+    }
+
+    @Test func rendersWithAndWithoutCreateAction() async {
+        let model = makeModel(Repository(root: RepositoryRoot(path: "/r"), git: PanelGit()))
+        await model.load()
+        for action in [nil, { @MainActor () -> Void in }] as [(@MainActor () -> Void)?] {
+            let view = NSHostingView(rootView: PullRequestsView(model: model, openDiff: { _ in }, createPullRequest: action))
+            view.frame = NSRect(x: 0, y: 0, width: 360, height: 600)
+            view.layoutSubtreeIfNeeded()
+            #expect(view.fittingSize.width > 0)
+        }
+    }
+}

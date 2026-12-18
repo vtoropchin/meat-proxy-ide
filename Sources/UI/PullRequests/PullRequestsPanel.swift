@@ -7,14 +7,15 @@ extension PanelDescriptor {
     /// вариант использования для окна (Main: хостинг и клиенты API). Панель ставит
     /// `context.openPullRequest`: созданный PR/MR открывается в ней.
     public static func pullRequestsPanel(
-        makeModel: @escaping @MainActor (Repository) -> PullRequestListModel
+        makeModel: @escaping @MainActor (Repository) -> PullRequestListModel,
+        makeCreateModel: (@MainActor (Repository) -> CreatePullRequestModel)? = nil
     ) -> PanelDescriptor {
         PanelDescriptor(
             id: .pullRequests, title: String(localized: "Pull Requests", table: "UIGit", comment: "Tool window title"), zone: .left, order: 300,
             icon: .octicon(.gitPullRequest)
         ) { context in
             guard let repository = context.repository else { return NSView() }
-            return PullRequestsPanelView(context: context, model: makeModel(repository))
+            return PullRequestsPanelView(context: context, model: makeModel(repository), makeCreateModel: makeCreateModel)
         }
         .requiringRepository()
     }
@@ -29,7 +30,10 @@ final class PullRequestsPanelView: NSView {
     private var refreshTask: Task<Void, Never>?
     private var closeObserver: (any NSObjectProtocol)?
 
-    init(context: ProjectContext, model: PullRequestListModel) {
+    init(
+        context: ProjectContext, model: PullRequestListModel,
+        makeCreateModel: (@MainActor (Repository) -> CreatePullRequestModel)? = nil
+    ) {
         self.context = context
         self.model = model
         diffWindow = PullRequestDiffWindowController(reader: model.repository.reader, sourceJump: context.diffSourceJump)
@@ -48,7 +52,13 @@ final class PullRequestsPanelView: NSView {
         let hosting = NSHostingView(
             rootView: PullRequestsView(
                 model: model,
-                openDiff: { [weak self] file in self?.showDiff(of: file) }))
+                openDiff: { [weak self] file in self?.showDiff(of: file) },
+                createPullRequest: makeCreateModel.map { make in
+                    { @MainActor [weak self] in
+                        guard let self else { return }
+                        self.presentCreateSheet(make)
+                    }
+                }))
         hosting.translatesAutoresizingMaskIntoConstraints = false
         addSubview(hosting)
         NSLayoutConstraint.activate([
@@ -89,6 +99,13 @@ final class PullRequestsPanelView: NSView {
         model.openFile(file.path)
         diffWindow.show(source, number: model.selectedNumber)
         diffWindow.viewer.view.refreshFileNavigation()
+    }
+
+    /// Лист создания PR/MR над окном проекта — тот же, что у команды меню Git; модель собирает
+    /// тот же `makeCreateModel` из Main.
+    private func presentCreateSheet(_ make: @MainActor (Repository) -> CreatePullRequestModel) {
+        guard let window = window?.windowController as? MainWindowController else { return }
+        CreatePullRequestSheet.present(make(model.repository), over: window)
     }
 
     /// Открыть панель и выбрать PR/MR.
@@ -141,6 +158,8 @@ enum BrowserLink {
 struct PullRequestsView: View {
     @Bindable var model: PullRequestListModel
     let openDiff: @MainActor (PullRequestListModel.ChangedFile) -> Void
+    /// Открыть лист создания PR/MR; `nil` — создание из панели не подключено.
+    var createPullRequest: (@MainActor () -> Void)?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -164,6 +183,9 @@ struct PullRequestsView: View {
             Spacer(minLength: 0)
             if model.isRefreshing {
                 ProgressView().controlSize(.small)
+            }
+            if let createPullRequest {
+                CreateButton(model: model, action: createPullRequest)
             }
             Button {
                 Task { await model.load() }
@@ -192,7 +214,7 @@ struct PullRequestsView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .ready:
             VStack(alignment: .leading, spacing: 0) {
-                CurrentBranchCIView(model: model)
+                CurrentBranchCIView(model: model, createPullRequest: createPullRequest)
                 if let failure = model.failure {
                     Text(failure)
                         .font(.system(size: 11))
@@ -214,9 +236,39 @@ struct PullRequestsView: View {
     }
 }
 
+/// Состояние кнопки «+»: доступность и подсказка (причина недоступности или «Create … Request…»).
+struct CreateButtonState: Equatable {
+    let isEnabled: Bool
+    let help: String
+
+    @MainActor init(model: PullRequestListModel) {
+        let availability = model.createAvailability
+        isEnabled = availability.isAvailable
+        help = availability.reason ?? model.createActionTitle
+    }
+}
+
+/// Кнопка «+» тулбара: создать PR/MR; недоступна с причиной в подсказке.
+struct CreateButton: View {
+    let model: PullRequestListModel
+    let action: @MainActor () -> Void
+
+    var body: some View {
+        let state = CreateButtonState(model: model)
+        Button(action: action) {
+            Image(systemName: "plus")
+        }
+        .buttonStyle(.icon)
+        .help(state.help)
+        .accessibilityLabel(state.help)
+        .disabled(!state.isEnabled)
+    }
+}
+
 /// Статус CI текущей ветки — виден без перехода в браузер.
 struct CurrentBranchCIView: View {
     let model: PullRequestListModel
+    var createPullRequest: (@MainActor () -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -233,6 +285,13 @@ struct CurrentBranchCIView: View {
                     .buttonStyle(.link)
                     .font(.system(size: 12))
                     .help(item.pullRequest.title)
+                } else if model.currentBranch != nil, let createPullRequest {
+                    let name = model.connection?.target.kind.pullRequestAbbreviation ?? "PR"
+                    Button(String(localized: "Create \(name)…", table: "UIGit", comment: "Link in the current branch row; argument is PR or MR"), action: createPullRequest)
+                        .buttonStyle(.link)
+                        .font(.system(size: 12))
+                        .disabled(!model.createAvailability.isAvailable)
+                        .help(model.createAvailability.reason ?? model.createActionTitle)
                 }
                 Spacer(minLength: 0)
             }

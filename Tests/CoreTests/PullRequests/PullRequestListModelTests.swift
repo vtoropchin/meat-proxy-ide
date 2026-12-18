@@ -156,6 +156,54 @@ private func item(
         #expect(model.nextRefreshInterval == PullRequestListModel.idleRefreshInterval)
     }
 
+    @Test func createAvailableOnBranchWithoutPullRequest() async {
+        let model = makeModel()
+        #expect(model.createAvailability == .available)
+        await model.load()
+        #expect(model.createAvailability == .available)
+        #expect(model.createActionTitle == "Create Pull Request…")
+    }
+
+    @Test func createUnavailableWhenBranchHasOpenPullRequest() async {
+        hosting.items = [item(7, source: "feature")]
+        let model = makeModel()
+        await model.load()
+        #expect(model.createAvailability == .unavailable("PR #7 is already open for feature"))
+        #expect(!model.createAvailability.isAvailable)
+        #expect(model.createAvailability.reason == "PR #7 is already open for feature")
+    }
+
+    @Test func createUnavailableOnDetachedHead() async {
+        await state.set(branch: BranchStatus(head: ObjectID(headSHA), name: nil))
+        let model = makeModel()
+        await model.load()
+        #expect(model.createAvailability == .unavailable("Cannot create from a detached HEAD"))
+    }
+
+    @Test func createStaysAvailableWithoutToken() async {
+        let model = makeModel(connected: false)
+        await model.load()
+        guard case .unavailable = model.phase else {
+            Issue.record("expected unavailable phase")
+            return
+        }
+        #expect(model.createAvailability == .available)
+    }
+
+    @Test func createTitleNamesMergeRequestOnGitLab() async {
+        let gitlab = HostingConnection(
+            target: HostingTarget(kind: .gitlab, host: "gitlab.com", projectPath: "octo/app"),
+            token: HostingToken(value: "tok", source: .githubCLI))
+        let repository = Repository(root: RepositoryRoot(path: "/repo"), git: ListGit(state: state))
+        let model = PullRequestListModel(
+            repository: repository, connect: { _ in gitlab }, listing: hosting, accounts: hosting, sleep: { _ in })
+        await model.load()
+        #expect(model.createActionTitle == "Create Merge Request…")
+        hosting.items = [item(3, source: "feature")]
+        await model.load()
+        #expect(model.createAvailability.reason == "MR #3 is already open for feature")
+    }
+
     @Test func filtersByAuthorAndRequestedReviewer() async {
         hosting.items = [
             item(1, source: "a", author: "me"), item(2, source: "b", reviewers: ["Me"]), item(3, source: "c"),
