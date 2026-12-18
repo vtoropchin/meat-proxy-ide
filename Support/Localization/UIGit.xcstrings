@@ -1487,17 +1487,6 @@
         }
       }
     },
-    "More push options" : {
-      "comment" : "Accessibility label of the arrow next to the Push button",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Другие варианты push"
-          }
-        }
-      }
-    },
     "New" : {
       "comment" : "Push window: the target branch does not exist on the remote yet",
       "localizations" : {

@@ -51,7 +51,7 @@ struct PushDialogView: View {
             Button(String(localized: "Cancel", table: "UIGit", comment: "Button"), action: cancel)
                 .keyboardShortcut(.cancelAction)
                 .disabled(model.isPushing)
-            PushSplitButton(
+            PushButtons(
                 canPush: model.canPush, canForcePush: model.canForcePush,
                 forceBlockedReason: model.forcePushBlockedReason,
                 push: { Task { await model.push() } }, forcePush: forcePush)
@@ -268,18 +268,18 @@ struct PushFailureBar: View {
     }
 }
 
-/// Кнопка Push с меню Force Push по стрелке. На AppKit: у пункта меню нужна подсказка о причине
-/// запрета, а Push должна быть кнопкой по умолчанию (Return).
-struct PushSplitButton: NSViewRepresentable {
+/// Кнопки Force Push… и Push. На AppKit: Push — кнопка по умолчанию (Return), которая не забирает Return
+/// у списков окна (`PushDefaultButton`).
+struct PushButtons: NSViewRepresentable {
     let canPush: Bool
     let canForcePush: Bool
     let forceBlockedReason: String?
     let push: () -> Void
     let forcePush: () -> Void
 
-    func makeNSView(context: Context) -> PushSplitButtonView { PushSplitButtonView() }
+    func makeNSView(context: Context) -> PushButtonsView { PushButtonsView() }
 
-    func updateNSView(_ view: PushSplitButtonView, context: Context) {
+    func updateNSView(_ view: PushButtonsView, context: Context) {
         view.canPush = canPush
         view.canForcePush = canForcePush
         view.forceBlockedReason = forceBlockedReason
@@ -302,34 +302,33 @@ final class PushDefaultButton: NSButton {
     }
 }
 
-final class PushSplitButtonView: NSStackView {
+/// Две отдельные кнопки: Force Push… (подтверждение — у вызывающего, `onForcePush`) и Push (без подтверждения).
+/// У защищённой ветки Force Push… недоступна, подсказка — причина.
+final class PushButtonsView: NSStackView {
     let pushButton = PushDefaultButton(title: String(localized: "Push", table: "UIGit", comment: "Push window button"), target: nil, action: nil)
-    let arrowButton = NSButton(title: "", target: nil, action: nil)
+    let forceButton = NSButton(title: String(localized: "Force Push…", table: "UIGit", comment: "Push window button"), target: nil, action: nil)
     var onPush: () -> Void = {}
     var onForcePush: () -> Void = {}
-    var canPush = false { didSet { pushButton.isEnabled = canPush; arrowButton.isEnabled = canPush || canForcePush || forceBlockedReason != nil } }
-    var canForcePush = false
-    var forceBlockedReason: String?
+    var canPush = false { didSet { pushButton.isEnabled = canPush } }
+    var canForcePush = false { didSet { forceButton.isEnabled = canForcePush } }
+    var forceBlockedReason: String? { didSet { forceButton.toolTip = forceBlockedReason } }
 
     init() {
         super.init(frame: .zero)
         orientation = .horizontal
-        spacing = 0
+        spacing = 8
+        forceButton.bezelStyle = .push
+        forceButton.target = self
+        forceButton.action = #selector(forcePushClicked)
         pushButton.bezelStyle = .push
         pushButton.keyEquivalent = "\r"
         pushButton.target = self
         pushButton.action = #selector(pushClicked)
         pushButton.setAccessibilityLabel(String(localized: "Push", table: "UIGit", comment: "Push window button"))
-        arrowButton.bezelStyle = .push
-        arrowButton.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: String(localized: "More push options", table: "UIGit", comment: "Accessibility label of the arrow next to the Push button"))
-        arrowButton.imagePosition = .imageOnly
-        arrowButton.target = self
-        arrowButton.action = #selector(arrowClicked)
-        arrowButton.toolTip = String(localized: "More push options", table: "UIGit", comment: "Accessibility label of the arrow next to the Push button")
+        addArrangedSubview(forceButton)
         addArrangedSubview(pushButton)
-        addArrangedSubview(arrowButton)
         pushButton.isEnabled = false
-        arrowButton.isEnabled = false
+        forceButton.isEnabled = false
     }
 
     @available(*, unavailable)
@@ -337,24 +336,5 @@ final class PushSplitButtonView: NSStackView {
 
     @objc private func pushClicked() { onPush() }
 
-    @objc private func arrowClicked() {
-        let menu = makeMenu()
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: arrowButton.bounds.height + 2), in: arrowButton)
-    }
-
     @objc private func forcePushClicked() { onForcePush() }
-
-    /// Меню стрелки: Force Push; у защищённой ветки пункт недоступен, подсказка — причина.
-    func makeMenu() -> NSMenu {
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        let item = NSMenuItem(
-            title: String(localized: "Force Push…", table: "UIGit", comment: "Push window menu item"),
-            action: #selector(forcePushClicked), keyEquivalent: "")
-        item.target = self
-        item.isEnabled = canForcePush
-        item.toolTip = forceBlockedReason
-        menu.addItem(item)
-        return menu
-    }
 }

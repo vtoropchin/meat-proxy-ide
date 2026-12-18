@@ -269,26 +269,43 @@ private final class NoLayoutStore: WindowLayoutStore {
         #expect(alert.informativeText.contains("--force-with-lease"))
     }
 
-    @Test func splitButtonIsTheDefaultButtonAndMenuHoldsForcePush() {
-        let button = PushSplitButtonView()
-        #expect(button.pushButton.keyEquivalent == "\r" && button.pushButton.title == "Push")
-        #expect(!button.pushButton.isEnabled && !button.arrowButton.isEnabled)
-        button.canPush = true
-        button.canForcePush = true
+    @Test func pushAndForcePushAreSeparateButtons() {
+        let buttons = PushButtonsView()
+        #expect(buttons.pushButton.keyEquivalent == "\r" && buttons.pushButton.title == "Push")
+        #expect(buttons.forceButton.title == "Force Push…" && buttons.forceButton.keyEquivalent.isEmpty)
+        #expect(buttons.arrangedSubviews == [buttons.forceButton, buttons.pushButton])
+        #expect(!buttons.pushButton.isEnabled && !buttons.forceButton.isEnabled)
+        buttons.canPush = true
+        buttons.canForcePush = true
         var forced = 0
         var pushed = 0
-        button.onForcePush = { forced += 1 }
-        button.onPush = { pushed += 1 }
-        #expect(button.pushButton.isEnabled)
-        let item = button.makeMenu().items[0]
-        #expect(item.title == "Force Push…" && item.isEnabled && item.toolTip == nil)
-        _ = item.target?.perform(item.action)
-        _ = button.pushButton.target?.perform(button.pushButton.action)
+        buttons.onForcePush = { forced += 1 }
+        buttons.onPush = { pushed += 1 }
+        #expect(buttons.pushButton.isEnabled && buttons.forceButton.isEnabled && buttons.forceButton.toolTip == nil)
+        _ = buttons.forceButton.target?.perform(buttons.forceButton.action)
+        _ = buttons.pushButton.target?.perform(buttons.pushButton.action)
         #expect(forced == 1 && pushed == 1)
     }
 
+    @Test func forcePushAsksForConfirmationAndPushDoesNot() async throws {
+        let git = PushWindowGit()
+        let window = await makeWindow(git, name: "pushconfirm")
+        defer { window.close() }
+        window.context.pushSettings.protectedBranchesText = ""
+        PushWindows.show(in: window.context, projectWindow: window.window)
+        let push = try #require(pushController(window))
+        await settle { push.model.canForcePush }
+        #expect(push.model.canForcePush)
+        push.askForcePush()
+        let sheet = try #require(push.window?.attachedSheet, "Force Push… показывает подтверждение")
+        #expect(await git.state.pushes.isEmpty, "без ответа на подтверждение push не идёт")
+        push.window?.endSheet(sheet, returnCode: .alertSecondButtonReturn)
+        #expect(await git.state.pushes.isEmpty)
+        push.close()
+    }
+
     @Test func returnInAFileListDoesNotPressPush() {
-        let button = PushSplitButtonView()
+        let button = PushButtonsView()
         button.canPush = true
         let table = NSTableView(frame: NSRect(x: 0, y: 50, width: 300, height: 150))
         table.addTableColumn(NSTableColumn(identifier: NSUserInterfaceItemIdentifier("c")))
@@ -310,13 +327,12 @@ private final class NoLayoutStore: WindowLayoutStore {
     }
 
     @Test func forcePushIsDisabledWithTooltipForProtectedBranch() {
-        let button = PushSplitButtonView()
-        button.canPush = true
-        button.canForcePush = false
-        button.forceBlockedReason = "Force push to main is prohibited"
-        let item = button.makeMenu().items[0]
-        #expect(!item.isEnabled && item.toolTip == "Force push to main is prohibited")
-        #expect(button.arrowButton.isEnabled, "меню открывается, чтобы показать причину")
+        let buttons = PushButtonsView()
+        buttons.canPush = true
+        buttons.canForcePush = false
+        buttons.forceBlockedReason = "Force push to main is prohibited"
+        #expect(!buttons.forceButton.isEnabled && buttons.forceButton.toolTip == "Force push to main is prohibited")
+        #expect(buttons.pushButton.isEnabled)
     }
 
     @Test func dialogViewRendersInEveryState() async throws {
@@ -331,7 +347,7 @@ private final class NoLayoutStore: WindowLayoutStore {
         #expect(view.fittingSize.width > 0)
         push.model.select(.commit(ObjectID("c1")))
         view.layoutSubtreeIfNeeded()
-        #expect(view.descendants(of: PushSplitButtonView.self).count == 1)
+        #expect(view.descendants(of: PushButtonsView.self).count == 1)
         push.close()
     }
 }
