@@ -62,8 +62,13 @@ struct SquashView: View {
                     .font(.caption)
                     .foregroundStyle(Color.theme(.statusWarning))
             }
+            if model.publishCheckFailed {
+                Text("Could not check whether these commits are already pushed. If they are, you will need to force push.", tableName: "UIGit", comment: "Squash sheet warning: remote check failed")
+                    .font(.caption)
+                    .foregroundStyle(Color.theme(.statusWarning))
+            }
             HStack {
-                if model.isRunning { ProgressView().controlSize(.small) }
+                if model.isRunning || !model.isLoaded { ProgressView().controlSize(.small) }
                 Spacer()
                 Button(String(localized: "Cancel", table: "UIGit", comment: "Button")) { close(false) }
                     .keyboardShortcut(.cancelAction)

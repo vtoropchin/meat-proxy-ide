@@ -413,10 +413,12 @@ public final class GitLogModel {
             commit: { [indexByID, commits] id in indexByID[id].map { commits[$0] } })
     }
 
-    /// Уже ли отправлен на remote хоть один коммит плана (старший достижим из remote-веток).
-    public func isPublished(_ plan: SquashPlan) async -> Bool {
+    /// Уже ли отправлен на remote хоть один коммит плана. Достижимость из remote-веток замкнута вниз
+    /// по предкам, а старший коммит плана — предок всех остальных, поэтому «хоть один на remote»
+    /// равносильно «старший на remote». Ошибка git пробрасывается: вызывающий не должен её скрывать.
+    public func isPublished(_ plan: SquashPlan) async throws -> Bool {
         guard let oldest = plan.squashed.first else { return false }
-        return (try? await repository.isPublished(oldest.id)) ?? false
+        return try await repository.isPublished(oldest.id)
     }
 
     /// Объединить коммиты плана с сообщением `message`. Успех: лог перечитан, выбран новый

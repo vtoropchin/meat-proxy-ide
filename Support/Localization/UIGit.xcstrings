@@ -2702,6 +2702,17 @@
         }
       }
     },
+    "Could not check whether these commits are already pushed. If they are, you will need to force push." : {
+      "comment" : "Squash sheet warning: remote check failed",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось проверить, отправлены ли эти commit. Если да, потребуется force push."
+          }
+        }
+      }
+    },
     "Some of these commits are already pushed. Squashing rewrites history, so you will need to force push." : {
       "comment" : "Squash sheet warning",
       "localizations" : {

@@ -10,6 +10,10 @@ public final class SquashDialogModel {
     public var message: String
     /// Хоть один коммит плана уже на remote (после `load()`): потребуется force push.
     public private(set) var isPublished = false
+    /// Проверка «отправлено ли» не удалась: статус неизвестен, squash остаётся разрешён.
+    public private(set) var publishCheckFailed = false
+    /// `load()` завершился (успешно или нет); до этого Squash недоступен.
+    public private(set) var isLoaded = false
     public private(set) var isRunning = false
     public private(set) var failure: GitFailureMessage?
 
@@ -21,14 +25,21 @@ public final class SquashDialogModel {
         message = plan.defaultMessage
     }
 
-    /// Squash недоступен при пустом сообщении и пока идёт операция.
+    /// Squash недоступен до конца проверки, при пустом сообщении и пока идёт операция.
     public var canSquash: Bool {
-        !isRunning && message.contains(where: { !$0.isWhitespace })
+        isLoaded && !isRunning && message.contains(where: { !$0.isWhitespace })
     }
 
     /// Проверить, отправлены ли коммиты.
     public func load() async {
-        isPublished = await log.isPublished(plan)
+        do {
+            isPublished = try await log.isPublished(plan)
+            publishCheckFailed = false
+        } catch {
+            isPublished = false
+            publishCheckFailed = !(error is CancellationError)
+        }
+        isLoaded = true
     }
 
     /// Объединить коммиты. `true` — готово; иначе `failure` описывает ошибку, история не меняется.
