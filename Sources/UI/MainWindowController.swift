@@ -20,6 +20,8 @@ public struct ProjectWindowEnvironment {
     public var markdownViewMode: MarkdownViewModeModel?
     /// Режим списка файлов коммита в Git log, общий для всех окон; `nil` — у каждого окна свой, без сохранения.
     public var commitFileListMode: CommitFileListViewModeModel?
+    /// Настройки push (Main, UserDefaults), общие для всех окон и Settings; `nil` — у каждого окна свои, без сохранения.
+    public var pushSettings: PushSettingsModel?
     /// Браузеры системы (Main); `nil` — «Open in Browser» без браузеров.
     public var webBrowsers: (any WebBrowserOpening)?
     /// Индекс символов окна: Main собирает адаптеры (Syntax, SymbolStore, FileSystem) и подписывает
@@ -76,7 +78,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
             project: project, repository: repository, layout: layout, watcher: watcher, openFiles: openFiles,
             editor: environment.makeEditor?(root, repository), markdownViewMode: environment.markdownViewMode,
             commitFileListMode: environment.commitFileListMode,
-            webBrowsers: environment.webBrowsers, symbols: environment.makeSymbolIndex?(root, repository, watcher),
+            webBrowsers: environment.webBrowsers, pushSettings: environment.pushSettings, symbols: environment.makeSymbolIndex?(root, repository, watcher),
             fileOperating: environment.fileOperating)
 
         let window = NSWindow(
@@ -109,6 +111,11 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
             window?.makeKeyAndOrderFront(nil)
         }
         context.presentBrowserFailure = { [weak window] in BrowserFailureAlert.show($0, in: window) }
+        // Push (⇧⌘K, попап веток, Commit and Push) открывает окно Push Commits этого окна проекта.
+        context.branches?.presentPushWindow = { [weak self] in
+            guard let self else { return }
+            PushWindows.show(in: self.context, projectWindow: self.window)
+        }
         conflictsAutoShow = repository.map { ConflictsAutoShow(repository: $0, layout: layout) }
         startAutosave(idleDelay: environment.autosaveIdleDelay)
         refreshRepository()

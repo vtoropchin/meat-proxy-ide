@@ -179,42 +179,39 @@ private func ref(_ name: String, head: Bool = false, upstream: String? = nil, ah
         #expect(model.notice == "Updated main from origin/main: 2 commits")
     }
 
-    @Test func pushUsesUpstreamOrSetsItOnOrigin() async {
+    @Test func pushOpensPushWindowInsteadOfPushing() async {
         let model = await makeModel()
-        await model.push()
-        #expect(model.notice == "Pushed main to origin/main")
-        await state.set(branch: BranchStatus(head: ObjectID("aaa"), name: "main", upstream: "origin/main", ahead: 3, behind: 0))
-        await model.repository.refresh()
-        await model.push()
-        #expect(model.notice == "Pushed 3 commits to origin/main")
-        #expect(await state.calls == ["push origin main -u", "push - - "])
+        var opened = 0
+        model.presentPushWindow = { opened += 1 }
+        let result = await model.push()
+        #expect(result)
+        #expect(opened == 1)
+        #expect(await state.calls.isEmpty, "push выполняет окно Push Commits")
+        #expect(model.failure == nil)
     }
 
-    @Test func pushWithoutRemoteOrBranchExplainsWhy() async {
+    @Test func pushWithoutRemoteOrBranchExplainsWhyAndOpensNoWindow() async {
         let model = await makeModel()
+        var opened = 0
+        model.presentPushWindow = { opened += 1 }
         await state.set(remotes: [])
-        await model.push()
+        #expect(await model.push() == false)
         #expect(model.failure?.explanation.contains("no remotes") == true)
         await state.set(branch: BranchStatus(head: ObjectID("aaa")))
         await model.repository.refresh()
-        await model.push()
+        #expect(await model.push() == false)
         #expect(model.failure?.explanation.contains("detached") == true)
         #expect(await state.calls.isEmpty)
+        #expect(opened == 0)
     }
 
-    @Test func gitErrorsBecomeReadableFailures() async {
+    @Test func postShowsNoticeAndClearsFailure() async {
         let model = await makeModel()
-        await state.fail("push", with: GitError(
-            kind: .pushRejected, arguments: ["push"], exitCode: 1, message: "! [rejected] main -> main (fetch first)"))
-        await state.set(branch: BranchStatus(head: ObjectID("aaa"), name: "main", upstream: "origin/main", ahead: 1, behind: 1))
-        await model.repository.refresh()
+        await state.set(remotes: [])
         await model.push()
-        let failure = model.failure
-        #expect(failure?.title == "Push failed")
-        #expect(failure?.explanation.contains("Update the project") == true)
-        #expect(failure?.details.contains("[rejected]") == true)
-        #expect(model.notice == nil && !model.isBusy)
-        model.dismissFailure()
+        #expect(model.failure != nil)
+        model.post(notice: "Pushed 2 commits to origin/main")
+        #expect(model.notice == "Pushed 2 commits to origin/main")
         #expect(model.failure == nil)
     }
 }
@@ -252,15 +249,6 @@ private func ref(_ name: String, head: Bool = false, upstream: String? = nil, ah
         #expect(await state.calls == [
             "checkout -b feature team/fork/feature", "push team/fork :refs/heads/feature ", "fetch team/fork",
         ])
-    }
-
-    @Test func pushWithRenamedUpstreamPushesSameNameAndResetsUpstream() async {
-        let model = await makeModel()
-        await state.set(branch: BranchStatus(head: ObjectID("aaa"), name: "bar", upstream: "origin/foo", ahead: 0, behind: 0))
-        await model.repository.refresh()
-        await model.push()
-        #expect(await state.calls == ["push origin bar -u"])
-        #expect(model.notice == "Pushed bar to origin/bar")
     }
 
     @Test func updateWithGoneUpstreamSaysSo() async {

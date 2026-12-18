@@ -4,9 +4,8 @@ import Observation
 /// Итог последней операции панели коммита — для строки состояния панели.
 public enum CommitOutcome: Equatable, Sendable {
     case committed(ObjectID)
-    case committedAndPushed(ObjectID)
-    /// Коммит создан, push не удался.
-    case pushFailed(ObjectID, message: String)
+    /// Коммит создан по Commit and Push: push выполняет окно Push Commits, его открывает панель.
+    case committedForPush(ObjectID)
     case rolledBack(count: Int)
     case failed(message: String)
 }
@@ -47,7 +46,7 @@ public struct RollbackPlan: Equatable, Sendable {
 }
 
 /// Вариант использования панели коммита: дерево изменений, флажки файлов и строк,
-/// сообщение с историей, amend, Commit / Commit and Push, Rollback.
+/// сообщение с историей, amend, Commit / Commit and Push (после коммита панель открывает окно Push Commits), Rollback.
 ///
 /// Staging скрыт: коммит берёт выбранное из рабочего дерева через временный индекс
 /// (`Repository.commit(_:message:options:)`), индекс пользователя не портится.
@@ -205,7 +204,8 @@ public final class CommitWorkflow {
         }
     }
 
-    /// Commit или Commit and Push выбранного. Ошибка — в `outcome`.
+    /// Commit или Commit and Push выбранного: при `push` результат — `.committedForPush`, а сам push
+    /// выполняет окно Push Commits. Ошибка — в `outcome`.
     public func commit(push: Bool) async {
         guard canCommit else { return }
         isBusy = true
@@ -259,19 +259,7 @@ public final class CommitWorkflow {
         amendPrefill = nil
         sync()
 
-        guard push else {
-            outcome = .committed(id)
-            return
-        }
-        do {
-            let remotes = try await repository.reader.remotes()
-            guard let branch = repository.status?.branch else { throw PushPlan.Failure.detachedHead }
-            try await repository.push(try PushPlan.options(for: branch, remotes: remotes))
-            outcome = .committedAndPushed(id)
-        } catch {
-            outcome = .pushFailed(id, message: Self.describe(error))
-        }
-        sync()
+        outcome = push ? .committedForPush(id) : .committed(id)
     }
 
     /// Перечитать дифф файлов с частичным выбором: коммит берёт выбранные строки из
@@ -318,8 +306,6 @@ public final class CommitWorkflow {
         case let error as GitError:
             let text = error.message.isEmpty ? String(localized: "git \(error.arguments.first ?? "") failed", table: "Core", comment: "Commit error without git output; %@ is the git subcommand") : error.message
             return text
-        case let error as PushPlan.Failure:
-            return error.description
         case let error as PatchBuilder.Failure:
             return String(localized: "Cannot commit selected lines: \(String(describing: error))", table: "Core", comment: "Commit error; %@ is the technical reason")
         default:

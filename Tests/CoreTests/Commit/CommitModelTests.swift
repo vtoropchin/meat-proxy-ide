@@ -184,32 +184,6 @@ private let twoBlockDiff = FileDiff(
     }
 }
 
-@Suite struct PushPlanTests {
-    private let origin = Remote(name: "origin", fetchURL: "u", pushURL: "u")
-    private let fork = Remote(name: "fork", fetchURL: "f", pushURL: "f")
-
-    @Test func upstreamUsesConfiguredPush() throws {
-        let options = try PushPlan.options(for: BranchStatus(name: "main", upstream: "origin/main"), remotes: [origin])
-        #expect(options == PushOptions())
-    }
-
-    @Test func withoutUpstreamPrefersOriginAndSetsUpstream() throws {
-        let options = try PushPlan.options(for: BranchStatus(name: "feature"), remotes: [fork, origin])
-        #expect(options == PushOptions(remote: "origin", refspec: "feature", setUpstream: true))
-        let single = try PushPlan.options(for: BranchStatus(name: "feature"), remotes: [fork])
-        #expect(single.remote == "fork")
-    }
-
-    @Test func refusesDetachedAndAmbiguous() {
-        #expect(throws: PushPlan.Failure.detachedHead) { try PushPlan.options(for: BranchStatus(), remotes: [origin]) }
-        #expect(throws: PushPlan.Failure.noRemote) { try PushPlan.options(for: BranchStatus(name: "m"), remotes: []) }
-        let upstreamless = Remote(name: "up", fetchURL: "x", pushURL: "x")
-        #expect(throws: PushPlan.Failure.ambiguousRemote(["fork", "up"])) {
-            try PushPlan.options(for: BranchStatus(name: "m"), remotes: [fork, upstreamless])
-        }
-    }
-}
-
 @Suite struct RollbackPlanTests {
     @Test func restoresTrackedUnstagesAddedSkipsUntracked() {
         let plan = RollbackPlan(entries: [

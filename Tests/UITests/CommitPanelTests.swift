@@ -269,11 +269,15 @@ private final class NoLayoutStore: WindowLayoutStore {
         #expect(panel.workflow.message == "Message")
         #expect(commitButton.isEnabled)
 
+        var pushRequests = 0
+        panel.onPushRequested = { pushRequests += 1 }
         panel.performCommit(push: true)
-        for _ in 0..<50 where await git.state.pushes.isEmpty { await settle() }
+        for _ in 0..<50 where pushRequests == 0 { await settle() }
         let commits = await git.state.commits
         #expect(commits.map(\.0.paths) == [["src/a.txt", "src/b.txt"]])
-        #expect(await git.state.pushes == [PushOptions()])
+        // Commit and Push только коммитит и просит окно Push Commits: сам push — в нём.
+        #expect(pushRequests == 1)
+        #expect(await git.state.pushes.isEmpty)
         await settle()
         #expect(text.string.isEmpty)
         #expect(titles(outline(panel)) == ["Unversioned Files", "notes.txt"])

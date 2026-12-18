@@ -552,6 +552,17 @@
         }
       }
     },
+    "All" : {
+      "comment" : "Push tags option: all tags",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Все"
+          }
+        }
+      }
+    },
     "All branches" : {
       "comment" : "Log branch filter",
       "localizations" : {
@@ -629,6 +640,17 @@
         }
       }
     },
+    "Branch" : {
+      "comment" : "Push window: target branch field placeholder",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ветка"
+          }
+        }
+      }
+    },
     "Branch %@ is not fully merged" : {
       "comment" : "Alert title; argument is the branch name",
       "localizations" : {
@@ -647,6 +669,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Имя ветки"
+          }
+        }
+      }
+    },
+    "Branch on the remote to push to" : {
+      "comment" : "Tooltip of the target branch field",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ветка на remote, в которую выполняется push"
           }
         }
       }
@@ -926,6 +959,17 @@
         }
       }
     },
+    "Commits on the remote branch that are not in your local branch will be overwritten. The push is rejected if the remote branch changed since your last fetch (--force-with-lease)." : {
+      "comment" : "Force push alert text",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commit на remote-ветке, которых нет в вашей локальной ветке, будут перезаписаны. Push отклоняется, если remote-ветка изменилась после последнего fetch (--force-with-lease)."
+          }
+        }
+      }
+    },
     "Committed %@" : {
       "comment" : "Status line, argument is a short commit hash",
       "localizations" : {
@@ -933,28 +977,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Commit %@ создан"
-          }
-        }
-      }
-    },
-    "Committed %@, push failed: %@" : {
-      "comment" : "Status line: short commit hash, git error",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Commit %@ создан, не удалось выполнить push: %@"
-          }
-        }
-      }
-    },
-    "Committed and pushed %@" : {
-      "comment" : "Status line, argument is a short commit hash",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Commit %@ создан, push выполнен"
           }
         }
       }
@@ -1058,6 +1080,17 @@
         }
       }
     },
+    "Current Branch" : {
+      "comment" : "Push tags option: tags of the pushed commits",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Текущая ветка"
+          }
+        }
+      }
+    },
     "Current branch CI" : {
       "comment" : "Accessibility label",
       "localizations" : {
@@ -1157,6 +1190,17 @@
         }
       }
     },
+    "Dismiss" : {
+      "comment" : "Accessibility label of the close button of an error bar",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрыть"
+          }
+        }
+      }
+    },
     "Done" : {
       "comment" : "Button",
       "localizations" : {
@@ -1252,6 +1296,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Фильтр"
+          }
+        }
+      }
+    },
+    "Force Push" : {
+      "comment" : "Alert button",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Force Push"
+          }
+        }
+      }
+    },
+    "Force Push…" : {
+      "comment" : "Push window menu item",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Force Push…"
+          }
+        }
+      }
+    },
+    "Force push to %@?" : {
+      "comment" : "Alert title; argument is the remote branch",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выполнить force push в %@?"
           }
         }
       }
@@ -1406,6 +1483,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Merge выполнен"
+          }
+        }
+      }
+    },
+    "More push options" : {
+      "comment" : "Accessibility label of the arrow next to the Push button",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Другие варианты push"
+          }
+        }
+      }
+    },
+    "New" : {
+      "comment" : "Push window: the target branch does not exist on the remote yet",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новая"
           }
         }
       }
@@ -1630,6 +1729,17 @@
         }
       }
     },
+    "Nothing to push" : {
+      "comment" : "Push window empty state",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет commit для push"
+          }
+        }
+      }
+    },
     "OK" : {
       "comment" : "Alert button",
       "localizations" : {
@@ -1844,6 +1954,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Сначала выполните push 1 локального commit"
+          }
+        }
+      }
+    },
+    "Push Commits to %@" : {
+      "comment" : "Push window title; argument is the project name",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Push commit в %@"
+          }
+        }
+      }
+    },
+    "Push tags" : {
+      "comment" : "Push window checkbox",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Push tags"
+          }
+        }
+      }
+    },
+    "Push…" : {
+      "comment" : "Git menu item",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Push…"
           }
         }
       }
@@ -2183,6 +2326,59 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Показать diff"
+          }
+        }
+      }
+    },
+    "Showing the first %lld commits" : {
+      "comment" : "Push window note; argument is the commit limit (plural)",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Showing the first %lld commit"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Showing the first %lld commits"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Показаны первые %lld commit"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Показаны первые %lld commit"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Показаны первые %lld commit"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Показаны первые %lld commit"
+                }
+              }
+            }
           }
         }
       }

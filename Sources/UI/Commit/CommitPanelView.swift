@@ -27,6 +27,8 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
     /// Окно диффа создаётся при первом показе.
     private(set) var diffWindowController: CommitDiffWindowController?
     private let sourceJump: DiffSourceJumpAction?
+    /// Открыть окно Push Commits: Commit and Push после успешного коммита (ставит панель окна проекта).
+    var onPushRequested: @MainActor () -> Void = {}
     private var observedTree: [ChangeTreeNode] = []
     private var observedInclusion = CommitInclusion()
     private var observedRevision = -1
@@ -67,7 +69,11 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
             saveAndRefresh()
             return
         }
-        Task { await workflow.commit(push: push) }
+        Task {
+            await workflow.commit(push: push)
+            // Commit and Push: после коммита push выбирает пользователь в окне Push Commits.
+            if case .committedForPush? = workflow.outcome { onPushRequested() }
+        }
     }
 
     // MARK: Наблюдение за моделью
@@ -133,8 +139,7 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
         let (text, token): (String, ThemeToken) = switch workflow.outcome {
         case nil: ("", .textSecondary)
         case .committed(let id)?: (String(localized: "Committed \(id.short())", table: "UIGit", comment: "Status line, argument is a short commit hash"), .statusSuccess)
-        case .committedAndPushed(let id)?: (String(localized: "Committed and pushed \(id.short())", table: "UIGit", comment: "Status line, argument is a short commit hash"), .statusSuccess)
-        case .pushFailed(let id, let message)?: (String(localized: "Committed \(id.short()), push failed: \(message)", table: "UIGit", comment: "Status line: short commit hash, git error"), .statusError)
+        case .committedForPush(let id)?: (String(localized: "Committed \(id.short())", table: "UIGit", comment: "Status line, argument is a short commit hash"), .statusSuccess)
         case .rolledBack(let count)?: (count == 1 ? String(localized: "Rolled back 1 file", table: "UIGit", comment: "Status line after rollback of one file") : String(localized: "Rolled back \(count) files", table: "UIGit", comment: "Status line after rollback"), .statusInfo)
         case .failed(let message)?: (message, .statusError)
         }

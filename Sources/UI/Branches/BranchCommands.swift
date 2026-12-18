@@ -1,3 +1,4 @@
+import AppKit
 import Core
 
 extension CommandID {
@@ -5,12 +6,15 @@ extension CommandID {
 }
 
 extension Command {
-    /// Команды синхронизации окна проекта: Update Project (⌘T), Push (⇧⌘K), Fetch.
+    /// Команды синхронизации окна проекта: Update Project (⌘T), Push… (⇧⌘K, окно Push Commits), Fetch.
     /// Заменяют заглушки `push` и `updateProject` из `CommandRegistry.standard`.
     public static var branchSyncCommands: [Command] {
         [
             sync(.updateProject, String(localized: "Update Project", table: "UIGit", comment: "Git menu item"), order: 300) { await $0.updateProject() },
-            sync(.push, String(localized: "Push", table: "UIGit", comment: "Git menu item"), order: 200) { await $0.push() },
+            // Открывает окно Push Commits; в detached HEAD и без remote — сообщение и сигнал.
+            sync(.push, String(localized: "Push…", table: "UIGit", comment: "Git menu item"), order: 200) {
+                if !(await $0.push()) { NSSound.beep() }
+            },
             sync(.branchesFetch, String(localized: "Fetch", table: "UIGit", comment: "Git menu item"), order: 400) { await $0.fetch() },
         ]
     }

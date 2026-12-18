@@ -78,9 +78,10 @@ App, File, Edit, View, Navigate, Git, Window, Help (пустые не показ
 
 | Команда | ID | Сочетание | Сейчас |
 |---|---|---|---|
-| Settings… | `settings` | ⌘, | меню приложения (первый пункт): окно настроек, одно на приложение; вкладка General — язык интерфейса (System / English / Русский), после смены — предложение перезапуска. Слот «Настройки» `AppCommands`, `Command.settings` в `Sources/UI/Settings`, [docs/localization.md](localization.md) |
+| Settings… | `settings` | ⌘, | меню приложения (первый пункт): окно настроек, одно на приложение; вкладка General — язык интерфейса (System / English / Русский), после смены — предложение перезапуска; вкладка Git — защищённые ветки для Force Push (по умолчанию `main, master`, через запятую, `*` — любые символы; `PushSettingsModel`). Слот «Настройки» `AppCommands`, `Command.settings` в `Sources/UI/Settings`, [docs/localization.md](localization.md) |
 | Commit… | `commit` | ⌘K | открывает панель Commit |
-| Push | `push` | ⇧⌘K | push текущей ветки (без upstream — в `origin` с `--set-upstream`) |
+| Commit and Push… | `commitAndPush` | ⌥⌘K | коммит, затем окно Push Commits (пуш не выполняется сразу) |
+| Push… | `push` | ⇧⌘K | окно «Push Commits to <проект>»: отдельное окно на окно проекта, повторный вызов выводит его вперёд. Слева ветка → remote : ветка назначения (поле редактируется; «New» — на remote её нет) и исходящие коммиты (до 1000), справа файлы выбранного коммита (дерево/список, как в Git log) и полное сообщение; строка ветки — файлы всего диапазона. Двойной щелчок или Enter по файлу — окно диффа (F7/⇧F7 идут к соседним файлам). Push (Return) отправляет `<ветка>:<назначение>`, у ветки без upstream ставит его; стрелка рядом — Force Push (`--force-with-lease`, после подтверждения; для защищённой ветки недоступен). Флажок «Push tags»: All (`--tags`) или Current Branch (`--follow-tags`), выбор запоминается. Отказ git показывается в окне, успех закрывает окно и пишет в статус-баре «Pushed N commits to …». Detached HEAD и отсутствие remote — окно не открывается (сообщение и сигнал). Create Pull Request и удаление remote-ветки пушат без окна. `Sources/Core/Push`, `Sources/UI/Push` |
 | Update Project | `updateProject` | ⌘T | fetch всех remote, затем merge upstream в текущую ветку |
 | Fetch | `branchesFetch` | — | fetch всех remote |
 | Create Pull Request… | `createPullRequest` | — | лист создания PR (GitHub) / MR (GitLab) из текущей ветки |

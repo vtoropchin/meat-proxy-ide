@@ -22,11 +22,11 @@ enum BranchesPopoverAction {
     case update
     case push
 
-    /// Закрывает ли действие попап. Update, Push и Fetch выполняются при открытом попапе
-    /// (ход операции виден в нём); действия над веткой и формы закрывают его.
+    /// Закрывает ли действие попап. Update и Fetch выполняются при открытом попапе
+    /// (ход операции виден в нём); действия над веткой, формы и Push (открывает окно) закрывают его.
     var closesPopover: Bool {
         switch self {
-        case .fetch, .update, .push: false
+        case .fetch, .update: false
         default: true
         }
     }
@@ -42,7 +42,7 @@ enum BranchesPopoverAction {
         case .rebase(let entry): await model.rebaseCurrent(onto: entry)
         case .fetch: await model.fetch()
         case .update: await model.updateProject()
-        case .push: await model.push()
+        case .push: if !(await model.push()) { NSSound.beep() }
         }
     }
 }

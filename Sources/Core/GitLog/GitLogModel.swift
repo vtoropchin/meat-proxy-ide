@@ -13,6 +13,13 @@ public struct CommitFile: Equatable, Sendable, Identifiable {
         self.change = change
     }
 
+    /// Файл из диффа: у переименования и копии — прежний путь.
+    public init(_ diff: FileDiff) {
+        self.init(
+            path: diff.path, oldPath: diff.newPath == nil || diff.oldPath == diff.newPath ? nil : diff.oldPath,
+            change: diff.change)
+    }
+
     public var id: RepoPath { path }
 }
 
@@ -75,17 +82,15 @@ public final class GitLogModel {
 
     public private(set) var selection: ObjectID?
     public private(set) var details: CommitDetails?
+    /// Список файлов показанного коммита: режим, дерево, выбранный файл, свёрнутые каталоги.
+    public let files: CommitFileListState
+    /// Режим списка файлов (дерево или плоский), общий для всех окон.
+    public var fileListMode: CommitFileListViewModeModel { files.mode }
     /// Выбранный файл коммита (его дифф открыт в центральной области); сбрасывается сменой коммита.
     /// Меняется списком файлов и переходом F7 / ⇧F7 на границе диффа.
-    public private(set) var selectedFile: RepoPath?
-    /// Режим списка файлов (дерево или плоский), общий для всех окон.
-    public let fileListMode: CommitFileListViewModeModel
-    /// Дерево файлов показанного коммита; пусто, пока файлы читаются.
-    public private(set) var fileTree: [CommitFileTree.Node] = []
+    public var selectedFile: RepoPath? { files.selectedFile }
     /// Свёрнутые каталоги дерева; у другого коммита все каталоги раскрыты.
-    public private(set) var collapsedDirectories: Set<String> = []
-    /// Каталог, выделенный в дереве; открытый файл (`selectedFile`) при этом не меняется.
-    private var selectedDirectory: String?
+    public var collapsedDirectories: Set<String> { files.collapsedDirectories }
     /// Ошибка последнего действия; сбрасывается следующим действием.
     public private(set) var actionError: GitError?
     public private(set) var isPerformingAction = false
@@ -132,8 +137,7 @@ public final class GitLogModel {
     ) {
         self.repository = repository
         self.limit = limit
-        self.fileListMode = fileListMode ?? CommitFileListViewModeModel()
-        self.fileListMode.observeChanges(by: self) { [weak self] in self?.fileListModeChanged() }
+        files = CommitFileListState(mode: fileListMode ?? CommitFileListViewModeModel())
     }
 
     /// Строка таблицы → коммит.
@@ -265,13 +269,8 @@ public final class GitLogModel {
         // Файлы прежнего коммита больше не нужны: отмена останавливает их git.
         detailsTask?.cancel()
         detailsTask = nil
-        if selection != id {
-            selectedFile = nil
-            selectedDirectory = nil
-            collapsedDirectories = []
-        }
+        files.beginLoading(resetSelection: selection != id)
         selection = id
-        fileTree = []
         guard let id, let index = indexByID[id] else {
             details = nil
             return
@@ -284,7 +283,7 @@ public final class GitLogModel {
             guard current == self.detailsGeneration, let result else { return }
             switch result {
             case .success(let files):
-                self.fileTree = CommitFileTree.build(files)
+                self.files.setFiles(files)
                 self.details?.files = files
             case .failure(let error): self.details?.filesError = error
             }
@@ -292,87 +291,26 @@ public final class GitLogModel {
     }
 
     /// Отметить выбранный файл выбранного коммита (список файлов, переход F7 / ⇧F7).
-    public func selectFile(_ path: RepoPath?) {
-        selectedFile = path
-        selectedDirectory = nil
-    }
+    public func selectFile(_ path: RepoPath?) { files.selectFile(path) }
 
     /// Строки списка файлов в текущем режиме, сверху вниз; пусто, пока файлы не прочитаны.
-    public var fileRows: [CommitFileRow] {
-        switch fileListMode.mode {
-        case .list: (details?.files ?? []).map { CommitFileRow(kind: .file($0)) }
-        case .tree: CommitFileTree.rows(fileTree, collapsed: collapsedDirectories)
-        }
-    }
+    public var fileRows: [CommitFileRow] { files.rows }
 
     /// Выделенная строка списка файлов: в дереве — выделенный каталог, иначе выбранный файл.
-    public var selectedFileRow: CommitFileRow.ID? {
-        if fileListMode.mode == .tree, let selectedDirectory { return .directory(selectedDirectory) }
-        return selectedFile.map(CommitFileRow.ID.file)
-    }
+    public var selectedFileRow: CommitFileRow.ID? { files.selectedRow }
 
     /// Выбор строки списком. Возвращает файл, дифф которого нужно открыть; у каталога — `nil`.
     @discardableResult
-    public func selectFileRow(_ row: CommitFileRow.ID?) -> RepoPath? {
-        switch row {
-        case .directory(let path):
-            selectedDirectory = path
-            return nil
-        case .file(let path):
-            selectFile(path)
-            return path
-        case nil:
-            selectFile(nil)
-            return nil
-        }
-    }
+    public func selectFileRow(_ row: CommitFileRow.ID?) -> RepoPath? { files.selectRow(row) }
 
-    /// Свернуть или раскрыть каталог дерева. Свёрнутый каталог, внутри которого выбранный файл
-    /// или выделенный каталог, выделяется сам: выделение не остаётся на скрытой строке.
-    public func setDirectory(_ path: String, expanded: Bool) {
-        if expanded {
-            collapsedDirectories.remove(path)
-        } else {
-            collapsedDirectories.insert(path)
-            let inside = path + "/"
-            if selectedFile?.rawValue.hasPrefix(inside) == true || selectedDirectory?.hasPrefix(inside) == true {
-                selectedDirectory = path
-            }
-        }
-    }
+    /// Свернуть или раскрыть каталог дерева (см. `CommitFileListState.setDirectory`).
+    public func setDirectory(_ path: String, expanded: Bool) { files.setDirectory(path, expanded: expanded) }
 
-    public func toggleDirectory(_ path: String) {
-        setDirectory(path, expanded: collapsedDirectories.contains(path))
-    }
+    public func toggleDirectory(_ path: String) { files.toggleDirectory(path) }
 
-    /// ← / → в дереве файлов (`TreeArrowNavigation`); `nil` — плоский список или нет выделенной строки,
-    /// клавиша не обработана. Свернуть и раскрыть модель делает сама, переход выделения выполняет
-    /// список — как выбор строки, с открытием диффа файла.
+    /// ← / → в дереве файлов; `nil` — плоский список или нет выделенной строки.
     public func handleFileTreeArrow(_ direction: TreeArrowDirection) -> FileTreeArrowOutcome? {
-        guard fileListMode.mode == .tree else { return nil }
-        let rows = fileRows
-        guard let index = rows.firstIndex(where: { $0.id == selectedFileRow }) else { return nil }
-        let row = rows[index]
-        var directory: (path: String, isExpanded: Bool)?
-        if case .directory(let path, _, let isExpanded) = row.kind { directory = (path, isExpanded) }
-        let child = index + 1 < rows.count && rows[index + 1].depth > row.depth ? rows[index + 1].id : nil
-        let parent = rows[..<index].last { $0.depth < row.depth }?.id
-        let action = TreeArrowNavigation.action(
-            for: direction, isDirectory: directory != nil, isExpanded: directory?.isExpanded ?? false,
-            hasChildren: child != nil, hasParent: parent != nil)
-        switch action {
-        case .expand, .collapse:
-            if let directory { setDirectory(directory.path, expanded: action == .expand) }
-        case .selectFirstChild:
-            if let child { return .select(child) }
-        case .selectParent:
-            if let parent { return .select(parent) }
-        case .selectNext:
-            if index + 1 < rows.count { return .select(rows[index + 1].id) }
-        case .nothing:
-            break
-        }
-        return .handled
+        files.handleTreeArrow(direction)
     }
 
     /// Переключить дерево и плоский список (во всех окнах).
@@ -380,22 +318,11 @@ public final class GitLogModel {
         fileListMode.toggle()
     }
 
-    /// Режим сменился — в этом окне или в другом: выбранный файл сохраняется и в дереве виден.
-    private func fileListModeChanged() {
-        selectedDirectory = nil
-        guard fileListMode.mode == .tree, let selectedFile else { return }
-        collapsedDirectories = collapsedDirectories.filter { !selectedFile.rawValue.hasPrefix($0 + "/") }
-    }
-
     /// Сосед файла `path` в списке файлов коммита `commit` в порядке показа; `nil` — края списка,
     /// другой коммит или файлы не прочитаны.
     public func neighborFile(of path: RepoPath, in commit: ObjectID, direction: DiffStepDirection) -> RepoPath? {
-        guard let details, details.commit.id == commit, let files = details.files else { return nil }
-        switch fileListMode.mode {
-        case .list: return DiffFileStepping.neighbor(of: path, in: files.map(\.path), direction: direction)
-        case .tree:
-            return CommitFileTree.neighbor(of: path, in: fileTree, collapsed: collapsedDirectories, direction: direction)
-        }
+        guard let details, details.commit.id == commit else { return nil }
+        return files.neighbor(of: path, direction: direction)
     }
 
     /// Ожидание чтения файлов выбранного коммита.
@@ -466,7 +393,7 @@ public final class GitLogModel {
     ) async -> Result<[CommitFile], GitError>? {
         do {
             let diffs = try await reader.diff(.commit(id), paths: [], contextLines: 0)
-            return .success(diffs.map { CommitFile(path: $0.path, oldPath: $0.newPath == nil || $0.oldPath == $0.newPath ? nil : $0.oldPath, change: $0.change) })
+            return .success(diffs.map(CommitFile.init))
         } catch let error as GitError {
             return .failure(error)
         } catch is CancellationError {

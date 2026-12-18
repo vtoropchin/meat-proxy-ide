@@ -60,17 +60,21 @@ public struct PushOptions: Equatable, Sendable {
     public var setUpstream: Bool
     /// `--force-with-lease`; безусловный `--force` не поддерживается.
     public var forceWithLease: Bool
+    /// Все теги (`--tags`).
     public var tags: Bool
+    /// Аннотированные теги, указывающие на отправляемые коммиты (`--follow-tags`).
+    public var followTags: Bool
 
     public init(
         remote: String? = nil, refspec: String? = nil, setUpstream: Bool = false,
-        forceWithLease: Bool = false, tags: Bool = false
+        forceWithLease: Bool = false, tags: Bool = false, followTags: Bool = false
     ) {
         self.remote = remote
         self.refspec = refspec
         self.setUpstream = setUpstream
         self.forceWithLease = forceWithLease
         self.tags = tags
+        self.followTags = followTags
     }
 }
 

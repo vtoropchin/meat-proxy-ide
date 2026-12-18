@@ -8,6 +8,11 @@ final class SettingsComposition {
     /// Пользователь выбрал «Restart Now»: после завершения открыть новый экземпляр.
     private(set) var isRestartRequested = false
     private var controller: SettingsWindowController?
+    private let pushSettings: PushSettingsModel
+
+    init(pushSettings: PushSettingsModel) {
+        self.pushSettings = pushSettings
+    }
 
     var command: Command {
         .settings { [weak self] in self?.show() }
@@ -42,7 +47,7 @@ final class SettingsComposition {
     private func makeController() -> SettingsWindowController {
         SettingsWindowController(
             appName: AppDelegate.productInfo(from: .main).name,
-            model: LanguageSettingsModel(store: UserDefaultsAppLanguageStore())
+            model: LanguageSettingsModel(store: UserDefaultsAppLanguageStore()), pushSettings: pushSettings
         ) { [weak self] in
             self?.isRestartRequested = true
             NSApp.terminate(nil)

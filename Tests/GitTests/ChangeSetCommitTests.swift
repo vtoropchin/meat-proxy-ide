@@ -242,7 +242,16 @@ import Testing
         await workflow.commit(push: true)
 
         let head = try repo.head()
-        #expect(workflow.outcome == .committedAndPushed(ObjectID(head)))
+        #expect(workflow.outcome == .committedForPush(ObjectID(head)))
+        // Commit and Push только коммитит: push выполняет окно Push Commits.
+        #expect(try remote.git(["branch", "--list"]).isEmpty)
+        let push = PushDialogModel(
+            repository: repository, projectName: "p", settings: PushSettingsModel(),
+            fileListMode: CommitFileListViewModeModel())
+        await push.load()
+        #expect(push.commits.first?.id == ObjectID(head))
+        await push.push()
+        #expect(push.failure == nil)
         #expect(try remote.git(["rev-parse", "refs/heads/main"]).trimmingCharacters(in: .whitespacesAndNewlines) == head)
         let pushed = try remote.git(["show", "main:f.txt"])
         #expect(pushed.contains("line three") && !pushed.contains("added"))
@@ -256,6 +265,14 @@ import Testing
         // Второй коммит: upstream уже есть.
         workflow.message = "Rest"
         await workflow.commit(push: true)
+        // Окно после успешного push закрывается: второй push — новое окно.
+        let second = PushDialogModel(
+            repository: repository, projectName: "p", settings: PushSettingsModel(),
+            fileListMode: CommitFileListViewModeModel())
+        await second.load()
+        #expect(second.commits.count == 1)
+        await second.push()
+        #expect(second.failure == nil)
         #expect(try remote.git(["show", "main:f.txt"]) == Self.edited)
         #expect(try repo.git(["status", "--porcelain"]) == "M  s.txt\n?? u.txt\n")
         #expect(workflow.history.messages == ["Rest", "Partial change"])

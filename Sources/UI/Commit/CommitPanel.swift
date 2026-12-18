@@ -13,6 +13,10 @@ extension PanelDescriptor {
                     repository: repository, historyStore: historyStore,
                     saveOpenFiles: { await editor.saveAllFailures() }),
                 sourceJump: context.diffSourceJump)
+            view.onPushRequested = { [weak context] in
+                guard let branches = context?.branches else { return }
+                Task { if await !branches.push() { NSSound.beep() } }
+            }
             CommitPanels.register(view, for: context)
             return view
         }

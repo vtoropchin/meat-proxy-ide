@@ -2,6 +2,17 @@
   "sourceLanguage": "en",
   "version": "1.0",
   "strings": {
+    "Comma-separated names; * matches any characters, for example release/*. Force Push to these branches is prohibited.": {
+      "comment": "Hint under the protected branches field",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имена через запятую; * заменяет любые символы, например release/*. Force Push в эти ветки запрещён."
+          }
+        }
+      }
+    },
     "General": {
       "comment": "Settings section",
       "localizations": {
@@ -9,6 +20,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Основные"
+          }
+        }
+      }
+    },
+    "Git": {
+      "comment": "Settings section",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Git"
           }
         }
       }
@@ -31,6 +53,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Позже"
+          }
+        }
+      }
+    },
+    "Protected branches": {
+      "comment": "Settings field: branches where force push is prohibited",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Защищённые ветки"
+          }
+        }
+      }
+    },
+    "Reset": {
+      "comment": "Button: restore the default protected branches",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сбросить"
           }
         }
       }

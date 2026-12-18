@@ -20,7 +20,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return HostingComposition(environment: environment)
     }()
     private lazy var pullRequests = PullRequestComposition(hosting: hosting)
-    private let settings = SettingsComposition()
+    /// Защищённые ветки и выбор тегов push: одна модель на окна Push и Settings ▸ Git.
+    private let pushSettings = PushSettingsModel(store: UserDefaultsPushSettingsStore())
+    private lazy var settings = SettingsComposition(pushSettings: pushSettings)
     /// Смоук-замер бюджета (только при `MEATPROXY_SMOKE_PROJECT`, см. `BudgetSmoke`).
     private let smoke: BudgetSmoke? = BudgetSmoke.Configuration(environment: ProcessInfo.processInfo.environment)
         .map { BudgetSmoke(configuration: $0) }
@@ -56,6 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Режим Markdown-вкладок общий для всех окон и переживает перезапуск.
         projectEnvironment.markdownViewMode = MarkdownViewModeModel(store: UserDefaultsMarkdownViewModeStore())
         projectEnvironment.commitFileListMode = CommitFileListViewModeModel(store: UserDefaultsCommitFileListViewModeStore())
+        projectEnvironment.pushSettings = pushSettings
         let webBrowsers = WorkspaceWebBrowsers()
         projectEnvironment.webBrowsers = webBrowsers
         projectEnvironment.fileOperating = DiskFileOperations()

@@ -34,6 +34,59 @@
         }
       }
     },
+    "%lld commits on the remote are not in the local branch": {
+      "comment": "Push window warning; number of commits (plural)",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld commit on the remote is not in the local branch"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld commits on the remote are not in the local branch"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "На remote есть commit, которых нет в локальной ветке: %lld"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "На remote есть commit, которых нет в локальной ветке: %lld"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "На remote есть commit, которых нет в локальной ветке: %lld"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "На remote есть commit, которых нет в локальной ветке: %lld"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld files resolved": {
       "comment": "Notice; plural",
       "localizations": {
@@ -94,6 +147,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "«HEAD» — недопустимое имя ветки"
+          }
+        }
+      }
+    },
+    "1 commit on the remote is not in the local branch": {
+      "comment": "Push window warning; exactly one commit",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На remote есть 1 commit, которого нет в локальной ветке"
           }
         }
       }
@@ -501,39 +565,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Не удалось загрузить %@: %@"
-          }
-        }
-      }
-    },
-    "Cannot push: HEAD is detached": {
-      "comment": "Push error",
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Нельзя выполнить push: detached HEAD"
-          }
-        }
-      }
-    },
-    "Cannot push: no upstream, choose a remote (%@)": {
-      "comment": "Push error; %@ is a list of remote names",
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Нельзя выполнить push: upstream не задан, выберите remote (%@)"
-          }
-        }
-      }
-    },
-    "Cannot push: the repository has no remotes": {
-      "comment": "Push error",
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Нельзя выполнить push: у репозитория нет remote"
           }
         }
       }
@@ -1216,6 +1247,17 @@
         }
       }
     },
+    "Force push to %@ is prohibited": {
+      "comment": "Tooltip of the disabled Force Push item; %@ is the target branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Force push в %@ запрещён"
+          }
+        }
+      }
+    },
     "Git reported an error.": {
       "comment": "Explanation of a failed git operation",
       "localizations": {
@@ -1792,17 +1834,6 @@
         }
       }
     },
-    "Pushed %@ to %@": {
-      "comment": "Notice; branch, then the destination",
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Выполнен push %@ в %@"
-          }
-        }
-      }
-    },
     "Pushed %lld commits to %@": {
       "comment": "Notice; number of commits (plural), then the upstream",
       "localizations": {
@@ -1839,6 +1870,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Push в %@ выполнен (commit: 1)"
+          }
+        }
+      }
+    },
+    "Pushed to %@": {
+      "comment": "Notice; %@ is the destination",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Push в %@ выполнен"
           }
         }
       }

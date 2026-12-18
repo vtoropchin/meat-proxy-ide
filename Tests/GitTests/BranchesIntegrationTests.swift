@@ -6,6 +6,19 @@ import Testing
 /// Попап веток поверх настоящего git: remote — локальный bare-репозиторий во временной папке.
 @MainActor
 @Suite struct BranchesIntegrationTests {
+    /// Push как в окне Push Commits: диалог с настройками по умолчанию, сообщение уходит в статус-бар модели веток.
+    @discardableResult
+    private func push(_ model: BranchesModel, configure: (PushDialogModel) -> Void = { _ in }) async -> PushDialogModel {
+        let dialog = PushDialogModel(
+            repository: model.repository, projectName: "p", settings: PushSettingsModel(),
+            fileListMode: CommitFileListViewModeModel(), onPushed: { model.post(notice: $0) })
+        await dialog.load()
+        configure(dialog)
+        await dialog.waitUntilLoaded()
+        await dialog.push()
+        return dialog
+    }
+
     /// Репозиторий с коммитом в main, запушенным в bare-remote `origin` с upstream,
     /// и второй клон того же remote для «чужих» коммитов.
     private func makeSetup() async throws -> (repo: TestRepository, remote: TestRepository, other: URL, model: BranchesModel) {
@@ -17,8 +30,8 @@ import Testing
         let repository = Repository(root: repo.root, git: repo.client)
         let model = BranchesModel(repository: repository)
         await repository.refresh()
-        await model.push()
-        #expect(model.failure == nil && model.notice == "Pushed main to origin/main")
+        let first = await push(model)
+        #expect(first.failure == nil && model.notice == "Pushed 1 commit to origin/main")
         let other = repo.url.deletingLastPathComponent().appendingPathComponent("other")
         try repo.git(["clone", "-q", remote.url.path, other.path], in: repo.url.deletingLastPathComponent())
         return (repo, remote, other, model)
@@ -50,8 +63,8 @@ import Testing
         try repo.write("c.txt", "c\n")
         try repo.commitAll("local")
         await repository.refresh()
-        await model.push()
-        #expect(model.failure == nil && model.notice == "Pushed 1 commit to origin/topic")
+        let dialog = await push(model)
+        #expect(dialog.failure == nil && model.notice == "Pushed 1 commit to origin/topic")
 
         // Удаление remote-ветки.
         let remoteTopic = try #require(model.list.remote.first { $0.name == "origin/topic" })
@@ -74,14 +87,18 @@ import Testing
         await model.rename(feature, to: "feature-2")
         #expect(model.failure == nil && repository.status?.branch.name == "feature-2")
 
-        // Ветка с upstream после переименования пушится под новым именем и с новым upstream.
+        // Новая ветка без upstream пушится с --set-upstream; после переименования окно Push по
+        // умолчанию идёт в ветку upstream.
         await model.createBranch("pushed")
-        await model.push()
-        #expect(repository.status?.branch.upstream == "origin/pushed")
+        let created = await push(model)
+        #expect(created.failure == nil && repository.status?.branch.upstream == "origin/pushed")
         let pushed = try #require(model.list.localBranch(named: "pushed"))
         await model.rename(pushed, to: "pushed-2")
-        await model.push()
-        #expect(model.failure == nil && repository.status?.branch.upstream == "origin/pushed-2")
+        let afterRename = PushDialogModel(
+            repository: repository, projectName: "p", settings: PushSettingsModel(),
+            fileListMode: CommitFileListViewModeModel())
+        await afterRename.load()
+        #expect(afterRename.targetBranch == "pushed" && afterRename.targetExists && afterRename.nothingToPush)
 
         // Ветка от remote-ветки не отслеживает её.
         let originMain = try #require(model.list.remote.first { $0.name == "origin/main" })
@@ -109,10 +126,12 @@ import Testing
         try repo.git(["push", "-q"], in: other)
         try repo.write("a.txt", "mine\n")
         try repo.commitAll("mine")
+        try repo.git(["fetch", "-q"])
         await model.repository.refresh()
-        await model.push()
-        #expect(model.failure?.kind == .pushRejected)
-        #expect(model.failure?.explanation.contains("Update the project") == true)
+        let rejected = await push(model)
+        #expect(rejected.failure?.kind == .pushRejected)
+        #expect(rejected.failure?.explanation.contains("Update the project") == true)
+        #expect(!rejected.isFinished && rejected.behindWarning != nil)
 
         // Update Project упирается в конфликт.
         await model.updateProject()

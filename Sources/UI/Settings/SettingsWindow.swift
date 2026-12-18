@@ -9,7 +9,10 @@ public final class SettingsWindowController: NSWindowController {
     private let appName: String
     private let restart: @MainActor () -> Void
 
-    public init(appName: String, model: LanguageSettingsModel, restart: @escaping @MainActor () -> Void) {
+    public init(
+        appName: String, model: LanguageSettingsModel, pushSettings: PushSettingsModel = PushSettingsModel(),
+        restart: @escaping @MainActor () -> Void
+    ) {
         self.appName = appName
         self.restart = restart
         let window = NSWindow(
@@ -25,7 +28,7 @@ public final class SettingsWindowController: NSWindowController {
         window.setFrameAutosaveName("SettingsWindow")
         super.init(window: window)
         window.contentView = NSHostingView(
-            rootView: SettingsView(model: model) { [weak self] in self?.askToRestart() })
+            rootView: SettingsView(model: model, pushSettings: pushSettings) { [weak self] in self?.askToRestart() })
         window.center()
     }
 
@@ -70,12 +73,14 @@ public final class SettingsWindowController: NSWindowController {
 /// Новый раздел — случай здесь и его вью в `SettingsView.detail`.
 enum SettingsSection: String, CaseIterable, Identifiable {
     case general
+    case git
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .general: String(localized: "General", table: "Settings", comment: "Settings section")
+        case .git: String(localized: "Git", table: "Settings", comment: "Settings section")
         }
     }
 
@@ -83,6 +88,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     var systemImage: String {
         switch self {
         case .general: "gearshape.fill"
+        case .git: "arrow.triangle.branch"
         }
     }
 
@@ -90,6 +96,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     var tint: Color {
         switch self {
         case .general: SettingsIconPalette.gray
+        case .git: SettingsIconPalette.orange
         }
     }
 }
@@ -97,6 +104,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 /// Как System Settings: слева разделы с иконками, справа настройки выбранного раздела.
 struct SettingsView: View {
     let model: LanguageSettingsModel
+    let pushSettings: PushSettingsModel
     let onRestartNeeded: () -> Void
     @State private var selection: SettingsSection? = .general
 
@@ -123,6 +131,7 @@ struct SettingsView: View {
                 .padding(.top, 16)
             switch section {
             case .general: GeneralSettingsView(model: model, onRestartNeeded: onRestartNeeded)
+            case .git: GitSettingsView(settings: pushSettings)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -143,6 +152,34 @@ struct SettingsSidebarRow: View {
                 .frame(width: 20, height: 20)
                 .background(section.tint.gradient, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
         }
+    }
+}
+
+/// Settings ▸ Git: защищённые ветки — в них Force Push запрещён.
+struct GitSettingsView: View {
+    @Bindable var settings: PushSettingsModel
+
+    var body: some View {
+        Form {
+            Section {
+                TextField(text: $settings.protectedBranchesText, prompt: Text(verbatim: ProtectedBranches.defaultText)) {
+                    Text("Protected branches", tableName: "Settings", comment: "Settings field: branches where force push is prohibited")
+                }
+                .noFocusRing()
+                .accessibilityIdentifier("protectedBranches")
+                HStack {
+                    Text("Comma-separated names; * matches any characters, for example release/*. Force Push to these branches is prohibited.", tableName: "Settings", comment: "Hint under the protected branches field")
+                        .font(.caption)
+                        .foregroundStyle(Color.theme(.textSecondary))
+                    Spacer()
+                    Button(String(localized: "Reset", table: "Settings", comment: "Button: restore the default protected branches")) {
+                        settings.resetProtectedBranches()
+                    }
+                    .disabled(settings.protectedBranchesText == ProtectedBranches.defaultText)
+                }
+            }
+        }
+        .formStyle(.grouped)
     }
 }
 

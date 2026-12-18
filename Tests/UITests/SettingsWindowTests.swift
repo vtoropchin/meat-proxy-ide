@@ -44,7 +44,7 @@ import Testing
     }
 
     @Test func sidebarListsSectionsWithIcons() {
-        #expect(SettingsSection.allCases.map(\.title) == ["General"])
+        #expect(SettingsSection.allCases.map(\.title) == ["General", "Git"])
         for section in SettingsSection.allCases {
             #expect(NSImage(systemSymbolName: section.systemImage, accessibilityDescription: nil) != nil)
         }

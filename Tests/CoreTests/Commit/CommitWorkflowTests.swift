@@ -225,20 +225,13 @@ private struct CommitGit: GitClient {
         #expect(!workflow.isBusy)
     }
 
-    @Test func commitAndPushWithoutUpstreamSetsIt() async {
+    @Test func commitAndPushOnlyCommitsAndAsksForPushWindow() async {
         let (git, workflow) = await makeWorkflow(entries, upstream: nil)
         workflow.message = "Ship"
         await workflow.commit(push: true)
-        #expect(await git.state.pushes == [PushOptions(remote: "origin", refspec: "main", setUpstream: true)])
-        #expect(workflow.outcome == .committedAndPushed(ObjectID("c1")))
-    }
-
-    @Test func pushFailureStillReportsCommit() async {
-        let (git, workflow) = await makeWorkflow(entries)
-        await git.state.setPushError(GitError(kind: .pushRejected, message: "rejected"))
-        workflow.message = "Ship"
-        await workflow.commit(push: true)
-        #expect(workflow.outcome == .pushFailed(ObjectID("c1"), message: "rejected"))
+        // Push выполняет окно Push Commits, не рабочий процесс панели.
+        #expect(await git.state.pushes.isEmpty)
+        #expect(workflow.outcome == .committedForPush(ObjectID("c1")))
         #expect(workflow.message.isEmpty)
     }
 

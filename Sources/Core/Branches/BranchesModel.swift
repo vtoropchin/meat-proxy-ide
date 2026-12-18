@@ -3,7 +3,7 @@ import Observation
 
 /// Попап веток и синхронизация с remote (как Git Branches в JetBrains): список веток,
 /// checkout, создание, переименование, удаление, merge в текущую, rebase текущей,
-/// fetch, Update Project (⌘T), Push (⇧⌘K).
+/// fetch, Update Project (⌘T) и вызов окна Push (⇧⌘K).
 ///
 /// Одна модель на окно проекта: команды меню и статус-бар видят одно и то же состояние.
 /// Одновременно идёт одна операция; результат — `notice` (успех) или `failure` (диалог).
@@ -26,6 +26,8 @@ public final class BranchesModel {
     public private(set) var failure: GitFailureMessage?
     /// Ветка не слита и не удалилась: диалог предлагает удалить принудительно.
     public private(set) var unmergedBranch: BranchEntry?
+    /// Показать окно Push Commits окна проекта (ставит окно проекта; Push не бывает без него).
+    @ObservationIgnored public var presentPushWindow: (@MainActor () -> Void)?
 
     public init(repository: Repository) {
         self.repository = repository
@@ -183,36 +185,42 @@ public final class BranchesModel {
         }
     }
 
-    /// Push (⇧⌘K) текущей ветки в upstream; без upstream — в `origin` (или единственный
-    /// remote) с установкой upstream.
-    public func push() async {
-        await perform(String(localized: "Push", table: "Core", comment: "Operation name in a failure title: push"), activity: String(localized: "Pushing…", table: "Core", comment: "Activity")) { repository in
-            if repository.status == nil { await repository.refresh() }
-            guard let branch = repository.status?.branch, let name = branch.name else {
-                throw GitError(kind: .commandFailed, message: String(localized: "HEAD is detached: check out a branch to push.", table: "Core", comment: "Push error"))
-            }
-            let remotes = try await repository.reader.remotes()
-            if let upstream = branch.upstream, let remote = Self.remote(of: upstream, among: remotes) {
-                let ahead = branch.ahead ?? 0
-                if upstream == "\(remote)/\(name)" {
-                    try await repository.push()
-                    switch ahead {
-                    case 1: return String(localized: "Pushed 1 commit to \(upstream)", table: "Core", comment: "Notice; %@ is the upstream; exactly one commit")
-                    case 2...: return String(localized: "Pushed \(ahead) commits to \(upstream)", table: "Core", comment: "Notice; number of commits (plural), then the upstream")
-                    default: return String(localized: "Pushed \(name) to \(upstream)", table: "Core", comment: "Notice; branch, then the destination")
-                    }
-                }
-                // Upstream с другим именем (ветку переименовали): push.default=simple отказал бы,
-                // а upstream=… отправил бы в чужую ветку — пушим одноимённую и переводим upstream на неё.
-                try await repository.push(PushOptions(remote: remote, refspec: name, setUpstream: true))
-                return String(localized: "Pushed \(name) to \(remote + "/" + name)", table: "Core", comment: "Notice; branch, then the destination")
-            }
-            guard let remote = remotes.first(where: { $0.name == "origin" }) ?? remotes.first else {
-                throw GitError(kind: .commandFailed, message: String(localized: "The repository has no remotes. Add one with git remote add.", table: "Core", comment: "Error: no remotes configured"))
-            }
-            try await repository.push(PushOptions(remote: remote.name, refspec: name, setUpstream: true))
-            return String(localized: "Pushed \(name) to \(remote.name + "/" + name)", table: "Core", comment: "Notice; branch, then the destination")
+    /// Push (⇧⌘K, кнопка попапа, Commit and Push): открывает окно Push Commits (`presentPushWindow`).
+    /// В detached HEAD и без remote окна нет: причина — в `failure`, результат `false` (вызывающий
+    /// подаёт сигнал).
+    @discardableResult
+    public func push() async -> Bool {
+        if repository.status == nil { await repository.refresh() }
+        guard repository.status?.branch.name != nil else {
+            reportPushUnavailable(String(localized: "HEAD is detached: check out a branch to push.", table: "Core", comment: "Push error"))
+            return false
         }
+        do {
+            guard !(try await repository.reader.remotes()).isEmpty else {
+                reportPushUnavailable(String(localized: "The repository has no remotes. Add one with git remote add.", table: "Core", comment: "Error: no remotes configured"))
+                return false
+            }
+        } catch {
+            notice = nil
+            failure = GitFailureMessage(operation: String(localized: "Push", table: "Core", comment: "Operation name in a failure title: push"), error: error)
+            return false
+        }
+        guard let presentPushWindow else { return false }
+        presentPushWindow()
+        return true
+    }
+
+    /// Сообщение статус-бара от операции вне модели (окно Push: «Pushed 2 commits to origin/main»).
+    public func post(notice message: String) {
+        failure = nil
+        notice = message
+    }
+
+    private func reportPushUnavailable(_ message: String) {
+        notice = nil
+        failure = GitFailureMessage(
+            operation: String(localized: "Push", table: "Core", comment: "Operation name in a failure title: push"),
+            error: GitError(kind: .commandFailed, message: message))
     }
 
     // MARK: - Внутреннее

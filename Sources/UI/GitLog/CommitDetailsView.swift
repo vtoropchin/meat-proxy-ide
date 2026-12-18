@@ -7,7 +7,8 @@ import SwiftUI
 /// выбор не меняет: закрытую вкладку того же файла открывают двойной щелчок или Enter.
 /// Фокус списку по щелчку отдаёт `FileListFocusRecognizer` (подключает панель).
 /// Файлы показаны деревом каталогов или плоским списком (`GitLogModel.fileListMode`, кнопка над
-/// списком); в обоих режимах это один `List` из строк `GitLogModel.fileRows`. Каталог
+/// списком); сам список — `CommitFilesList`, общий с окном Push; в обоих режимах это один `List`
+/// из строк `GitLogModel.files`. Каталог
 /// сворачивают шеврон, ←/→, Enter и двойной щелчок; дифф он не открывает. ←/→ переводят выделение
 /// на родителя и первого ребёнка (`TreeArrowNavigation`).
 struct CommitDetailsView: View {
@@ -74,32 +75,51 @@ struct CommitDetailsView: View {
             if files.isEmpty {
                 message(String(localized: "No changed files", table: "UIGit", comment: "Commit details empty state"))
             } else {
-                VStack(spacing: 0) {
-                    FileListModeBar(mode: model.fileListMode.mode) { model.toggleFileListMode() }
-                    fileList(details)
-                }
+                CommitFilesList(state: model.files) { path in onOpenFile(details.commit.id, path) }
             }
         } else {
             message(String(localized: "Loading…", table: "UIGit", comment: "Commit details loading"))
         }
     }
 
-    private func fileList(_ details: CommitDetails) -> some View {
-        let isTree = model.fileListMode.mode == .tree
-        return ScrollViewReader { scroll in
-            list(details, isTree: isTree, scroll: scroll)
+    /// Направление ←/→ для `TreeArrowNavigation`; см. `CommitFilesList.treeArrow`.
+    static func treeArrow(_ key: SwiftUI.KeyEquivalent, modifiers: EventModifiers) -> TreeArrowDirection? {
+        CommitFilesList.treeArrow(key, modifiers: modifiers)
+    }
+
+    private func message(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 12))
+            .foregroundStyle(Color.theme(.textDisabled))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Список файлов набора изменений: переключатель дерево / список и сам список. Общий для деталей
+/// коммита в Git log и окна Push; состояние — `CommitFileListState`. Выбор строки, двойной щелчок и
+/// Enter по файлу вызывают `onOpenFile`; каталог сворачивают шеврон, ←/→, Enter и двойной щелчок.
+struct CommitFilesList: View {
+    let state: CommitFileListState
+    let onOpenFile: (RepoPath) -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            FileListModeBar(mode: state.mode.mode) { state.mode.toggle() }
+            ScrollViewReader { scroll in
+                list(isTree: state.mode.mode == .tree, scroll: scroll)
+            }
         }
     }
 
-    private func list(_ details: CommitDetails, isTree: Bool, scroll: ScrollViewProxy) -> some View {
-        List(model.fileRows, selection: Binding(
-            get: { model.selectedFileRow },
+    private func list(isTree: Bool, scroll: ScrollViewProxy) -> some View {
+        List(state.rows, selection: Binding(
+            get: { state.selectedRow },
             set: { row in
-                if let path = model.selectFileRow(row) { onOpenFile(details.commit.id, path) }
+                if let path = state.selectRow(row) { onOpenFile(path) }
             }
         )) { row in
             rowView(row, isTree: isTree)
-                .hoverListRow(isSelected: model.selectedFileRow == row.id)
+                .hoverListRow(isSelected: state.selectedRow == row.id)
                 .tag(row.id)
         }
         .contextMenu(forSelectionType: CommitFileRow.ID.self) { _ in
@@ -107,17 +127,17 @@ struct CommitDetailsView: View {
         } primaryAction: { rows in
             // Двойной щелчок и Enter: одна строка (выбор одиночный).
             switch rows.first {
-            case .file(let path): onOpenFile(details.commit.id, path)
-            case .directory(let path): model.toggleDirectory(path)
+            case .file(let path): onOpenFile(path)
+            case .directory(let path): state.toggleDirectory(path)
             case nil: break
             }
         }
         .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
             guard let direction = Self.treeArrow(press.key, modifiers: press.modifiers),
-                  let outcome = model.handleFileTreeArrow(direction)
+                  let outcome = state.handleTreeArrow(direction)
             else { return .ignored }
             if case .select(let row) = outcome {
-                if let path = model.selectFileRow(row) { onOpenFile(details.commit.id, path) }
+                if let path = state.selectRow(row) { onOpenFile(path) }
                 scroll.scrollTo(row)
             }
             return .handled
@@ -133,7 +153,7 @@ struct CommitDetailsView: View {
             FileRow(file: file, showsDirectory: !isTree)
                 .padding(.leading, isTree ? DirectoryRow.indent(depth: row.depth) + DirectoryRow.chevronWidth : 0)
         case .directory(let path, let title, let isExpanded):
-            DirectoryRow(title: title, path: path, isExpanded: isExpanded) { model.toggleDirectory(path) }
+            DirectoryRow(title: title, path: path, isExpanded: isExpanded) { state.toggleDirectory(path) }
                 .padding(.leading, DirectoryRow.indent(depth: row.depth))
         }
     }
@@ -147,13 +167,6 @@ struct CommitDetailsView: View {
         case .rightArrow: return .right
         default: return nil
         }
-    }
-
-    private func message(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 12))
-            .foregroundStyle(Color.theme(.textDisabled))
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

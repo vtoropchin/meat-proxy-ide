@@ -91,12 +91,12 @@ import Testing
     @Test func syncButtonsKeepPopoverOpen() {
         let entry = BranchEntry(
             ref: Ref(fullName: "refs/heads/topic", kind: .localBranch, target: ObjectID("a")), kind: .local)
-        let open: [BranchesPopoverAction] = [.fetch, .update, .push]
+        let open: [BranchesPopoverAction] = [.fetch, .update]
         let closing: [BranchesPopoverAction] = [
             .checkout(entry), .merge(entry), .rebase(entry), .delete(entry), .rename(entry, to: "x"),
-            .create(name: "x", startPoint: nil, checkout: true),
+            .create(name: "x", startPoint: nil, checkout: true), .push,
         ]
-        #expect(open.map(\.closesPopover) == [false, false, false])
+        #expect(open.map(\.closesPopover) == [false, false])
         #expect(closing.map(\.closesPopover) == Array(repeating: true, count: closing.count))
     }
 

@@ -197,6 +197,7 @@ public struct GitRepositoryClient: GitClient {
         if options.setUpstream { arguments.append("--set-upstream") }
         if options.forceWithLease { arguments.append("--force-with-lease") }
         if options.tags { arguments.append("--tags") }
+        if options.followTags { arguments.append("--follow-tags") }
         if let remote = options.remote {
             arguments += ["--", remote]
             if let refspec = options.refspec { arguments.append(refspec) }
