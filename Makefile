@@ -6,6 +6,7 @@
 #   make icon     — пересобрать Support/AppIcon.icns из Support/AppIcon.svg
 #   make install  — make app + установка в /Applications
 #   make dmg      — собрать build/MeatProxyIDE-<версия>.dmg из build/MeatProxyIDE.app (нужен make app)
+#   make dmg-background — пересобрать Support/DMG/background*.png из background.svg
 #   make notarize — make app + подпись Developer ID, нотаризация и staple .app, затем подписанный нотаризованный DMG
 #   make install-notarized — make notarize + установка в /Applications
 #   make staple   — повторить staple + проверку + сборку DMG для уже нотаризованной сборки
@@ -31,7 +32,7 @@ VERSION        = $(shell /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersion
 NOTARY_ZIP    := $(BUILD_DIR)/$(APP_NAME)-notary.zip
 DIST_DMG       = $(BUILD_DIR)/$(APP_NAME)-$(VERSION).dmg
 
-.PHONY: build test arch-check l10n-check app icon install install-notarized notarize notarize-dmg staple dmg sign-release copy-to-applications run clean
+.PHONY: build test arch-check l10n-check app icon install install-notarized notarize notarize-dmg staple dmg dmg-background sign-release copy-to-applications run clean
 
 build: arch-check
 	swift build $(SWIFT_FLAGS)
@@ -71,6 +72,10 @@ sign-release: app
 	@test -n "$(DEVELOPER_ID)" || { echo "No 'Developer ID Application' identity in keychain"; exit 1; }
 	codesign --force --options runtime --timestamp --sign "$(DEVELOPER_ID)" "$(APP_BUNDLE)"
 	codesign --verify --strict --deep --verbose=2 "$(APP_BUNDLE)"
+
+# Фон DMG: исходник Support/DMG/background.svg, PNG коммитятся.
+dmg-background:
+	sh scripts/make-dmg-background.sh
 
 # DMG: из build/MeatProxyIDE.app (make app). Фон и раскладка — Support/DMG, scripts/make-dmg.sh.
 dmg:

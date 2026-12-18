@@ -55,7 +55,7 @@ ln -s /Applications "$STAGE/Applications"
 
 if [ "${DMG_SKIP_LAYOUT:-0}" != 1 ]; then
     for f in "$BG1" "$BG2"; do
-        [ -f "$f" ] || { echo "make-dmg: missing $f" >&2; exit 1; }
+        [ -f "$f" ] || { echo "make-dmg: missing $f (run: make dmg-background)" >&2; exit 1; }
     done
     mkdir "$STAGE/.background"
     tiffutil -cathidpicheck "$BG1" "$BG2" -out "$STAGE/.background/background.tiff"
