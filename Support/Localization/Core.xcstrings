@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ #%lld is already open for %@": {
+      "comment": "Reason the create button is disabled; arguments are PR or MR, number, branch",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ #%lld уже открыт для %@"
+          }
+        }
+      }
+    },
     "%@ failed": {
       "comment": "Alert title; %@ is the name of the failed operation (Push, Checkout, Rename…)",
       "localizations": {
@@ -525,6 +536,17 @@
         }
       }
     },
+    "Cannot create from a detached HEAD": {
+      "comment": "Reason the create button is disabled",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нельзя создать при отсоединённом HEAD"
+          }
+        }
+      }
+    },
     "Cannot create the %@: %@": {
       "comment": "Create error; PR or MR, then the technical reason",
       "localizations": {
@@ -992,6 +1014,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Не удалось запустить поиск: %@"
+          }
+        }
+      }
+    },
+    "Create %@…": {
+      "comment": "Create button tooltip; argument is Pull Request or Merge Request",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать %@…"
           }
         }
       }

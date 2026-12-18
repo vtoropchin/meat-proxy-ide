@@ -130,6 +130,26 @@ public final class PullRequestListModel {
         return items.first { $0.isFromSameRepository && $0.pullRequest.sourceBranch == currentBranch }
     }
 
+    /// «Create Pull Request…» / «Create Merge Request…» по виду хостинга. До подключения к
+    /// хостингу (нет токена, нет remote) — общее «Pull Request».
+    public var createActionTitle: String {
+        let name = connection?.target.kind.pullRequestName ?? String(localized: "Pull Request", table: "Core", comment: "Hosting term")
+        return String(localized: "Create \(name)…", table: "Core", comment: "Create button tooltip; argument is Pull Request or Merge Request")
+    }
+
+    /// Можно ли создать PR/MR из панели. Нельзя при detached HEAD и когда у текущей ветки
+    /// уже есть открытый PR/MR. Нет токена или remote (`.unavailable`) — можно: лист сам
+    /// покажет причину. Пока список не загружен, ветка неизвестна — можно.
+    public var createAvailability: CreatePullRequestAvailability {
+        guard phase != .idle, phase != .loading else { return .available }
+        guard let currentBranch else { return .unavailable(String(localized: "Cannot create from a detached HEAD", table: "Core", comment: "Reason the create button is disabled")) }
+        if let item = currentBranchItem {
+            let name = connection?.target.kind.pullRequestAbbreviation ?? "PR"
+            return .unavailable(String(localized: "\(name) #\(item.pullRequest.number) is already open for \(currentBranch)", table: "Core", comment: "Reason the create button is disabled; arguments are PR or MR, number, branch"))
+        }
+        return .available
+    }
+
     /// Пауза до следующего автообновления: короче, пока какой-то показанный CI идёт.
     public var nextRefreshInterval: Duration {
         let states = [currentBranchCI?.state, selectedCI?.state].compactMap { $0 }
@@ -434,5 +454,17 @@ public final class PullRequestListModel {
                 path: diff.path, oldPath: diff.change == .renamed || diff.change == .copied ? diff.oldPath : nil,
                 change: diff.change)
         }
+    }
+}
+
+/// Доступность создания PR/MR из панели.
+public enum CreatePullRequestAvailability: Equatable, Sendable {
+    case available
+    /// Причина для подсказки.
+    case unavailable(String)
+
+    public var isAvailable: Bool { self == .available }
+    public var reason: String? {
+        if case .unavailable(let reason) = self { reason } else { nil }
     }
 }

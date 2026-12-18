@@ -26,7 +26,9 @@ final class PullRequestComposition {
 
     /// Панель Pull Requests / Merge Requests.
     var listPanel: PanelDescriptor {
-        .pullRequestsPanel { [self] repository in makeListModel(for: repository) }
+        .pullRequestsPanel(
+            makeModel: { [self] repository in makeListModel(for: repository) },
+            makeCreateModel: { [self] repository in makeCreateModel(for: repository) })
     }
 
     func makeCreateModel(for repository: Repository) -> CreatePullRequestModel {
