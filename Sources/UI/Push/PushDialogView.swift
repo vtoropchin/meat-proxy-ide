@@ -220,7 +220,7 @@ struct PushFilesPane: View {
             if files.isEmpty {
                 placeholder(String(localized: "No changed files", table: "UIGit", comment: "Commit details empty state"))
             } else {
-                CommitFilesList(state: model.files, onOpenFile: openFile)
+                CommitFilesList(state: model.files, opensOnSelection: false, onOpenFile: openFile)
             }
         } else {
             placeholder(String(localized: "Loading…", table: "UIGit", comment: "Commit details loading"))

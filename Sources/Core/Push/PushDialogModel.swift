@@ -176,7 +176,7 @@ public final class PushDialogModel {
             await load()
             return
         }
-        isLoading = true
+        // Без индикатора загрузки: возврат в окно (в том числе после закрытия окна диффа) не должен мигать.
         await runReload()
     }
 
@@ -256,6 +256,9 @@ public final class PushDialogModel {
         switch result {
         case .success(let loaded):
             let previous = selection
+            // Коммиты и база диапазона прежние — файлы не перечитываются, дерево не мигает.
+            let unchanged = files.files != nil && filesError == nil
+                && commits.map(\.id) == loaded.commits.map(\.id) && targetRefCommit == targetRef?.commit
             isTruncated = truncated
             commits = loaded.commits
             behindCount = loaded.behind
@@ -263,7 +266,9 @@ public final class PushDialogModel {
             targetRefCommit = targetRef?.commit
             loadFailure = nil
             if case .commit(let id) = previous, !loaded.commits.contains(where: { $0.id == id }) { selection = .branch }
-            loadFiles(resetSelection: previous != selection || files.files == nil)
+            if previous != selection || !unchanged {
+                loadFiles(resetSelection: previous != selection || files.files == nil)
+            }
         case .failure(let error):
             commits = []
             behindCount = 0

@@ -42,7 +42,7 @@ public enum PushWindows {
     }
 }
 
-/// Окно с Esc = закрыть: нажатие Esc — `cancelOperation`, вложенного цикла событий нет.
+/// Окно с Esc = закрыть (окно Push и его окно диффа): нажатие Esc — `cancelOperation`, вложенного цикла событий нет.
 final class PushWindow: NSWindow {
     override func cancelOperation(_ sender: Any?) {
         close()
@@ -192,7 +192,7 @@ final class PushDiffWindowController: NSWindowController, NSWindowDelegate {
     init(model: PushDialogModel, context: ProjectContext, pushWindow: NSWindow?) {
         self.model = model
         viewer = DiffViewerController(reader: model.repository.reader)
-        let window = NSWindow(
+        let window = PushWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
             styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

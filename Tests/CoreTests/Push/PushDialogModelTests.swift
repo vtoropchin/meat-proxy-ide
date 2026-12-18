@@ -350,6 +350,26 @@ private func remoteRef(_ name: String, at id: String = "r1") -> Ref {
         await model.reload()
         #expect(model.selection == .branch)
     }
+
+    @Test func reloadWithoutChangesKeepsTheFileListWithoutReloadingIt() async {
+        let model = await makeModel()
+        await state.set(diffResult: [FileDiff(oldPath: "a.txt", newPath: "a.txt", change: .modified)])
+        await model.load()
+        await model.waitUntilLoaded()
+        model.files.selectFile("a.txt")
+        let diffCount = await state.diffs.count
+        // Возврат в окно (например, после закрытия окна диффа): коммиты те же — дерево не перечитывается.
+        await model.reload()
+        #expect(model.files.files?.map(\.path) == ["a.txt"])
+        #expect(model.files.selectedFile == "a.txt")
+        #expect(!model.isLoading)
+        #expect(await state.diffs.count == diffCount)
+        // Новый исходящий коммит — файлы перечитываются.
+        await state.set(log: [commit("c3", parent: "c2"), commit("c2", parent: "c1"), commit("c1", parent: "r1")], for: "origin/main..HEAD")
+        await model.reload()
+        await model.waitUntilLoaded()
+        #expect(await state.diffs.count == diffCount + 1)
+    }
 }
 
 @MainActor

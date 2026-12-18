@@ -96,10 +96,12 @@ struct CommitDetailsView: View {
 }
 
 /// Список файлов набора изменений: переключатель дерево / список и сам список. Общий для деталей
-/// коммита в Git log и окна Push; состояние — `CommitFileListState`. Выбор строки, двойной щелчок и
-/// Enter по файлу вызывают `onOpenFile`; каталог сворачивают шеврон, ←/→, Enter и двойной щелчок.
+/// коммита в Git log и окна Push; состояние — `CommitFileListState`. Двойной щелчок и Enter по файлу
+/// вызывают `onOpenFile`, выбор строки — тоже, если `opensOnSelection` (Git log: preview-вкладка);
+/// каталог сворачивают шеврон, ←/→, Enter и двойной щелчок.
 struct CommitFilesList: View {
     let state: CommitFileListState
+    var opensOnSelection = true
     let onOpenFile: (RepoPath) -> Void
 
     var body: some View {
@@ -115,7 +117,7 @@ struct CommitFilesList: View {
         List(state.rows, selection: Binding(
             get: { state.selectedRow },
             set: { row in
-                if let path = state.selectRow(row) { onOpenFile(path) }
+                if let path = state.selectRow(row), opensOnSelection { onOpenFile(path) }
             }
         )) { row in
             rowView(row, isTree: isTree)
@@ -137,7 +139,7 @@ struct CommitFilesList: View {
                   let outcome = state.handleTreeArrow(direction)
             else { return .ignored }
             if case .select(let row) = outcome {
-                if let path = state.selectRow(row) { onOpenFile(path) }
+                if let path = state.selectRow(row), opensOnSelection { onOpenFile(path) }
                 scroll.scrollTo(row)
             }
             return .handled

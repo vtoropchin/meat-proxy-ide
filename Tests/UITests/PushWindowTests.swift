@@ -253,6 +253,8 @@ private final class NoLayoutStore: WindowLayoutStore {
         #expect(navigation.neighborName(.backward) == nil && navigation.neighborName(.forward) == "b.txt")
         navigation.open(.forward)
         #expect(diff.viewer.source?.path == "b.txt" && push.model.files.selectedFile == "b.txt")
+        diff.window?.cancelOperation(nil)
+        #expect(diff.window?.isVisible == false, "Esc закрывает окно диффа")
         push.close()
         #expect(diff.window?.isVisible == false, "дифф закрывается вместе с окном Push")
     }
