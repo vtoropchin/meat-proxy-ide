@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- DMG window background, 660x420 pt. Git graph: the install path is a branch merging into Applications.
+  Layout contract L1: Finder icons (128 pt) at (170,200) and (490,200); keep +-80 pt calm. Label plates hold black and white Finder labels.
+  Text: Menlo (monospace system font; CoreSVG does not resolve SF Mono by name). No version numbers. Rendered by scripts/make-dmg-background.sh. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="420" viewBox="0 0 660 420">
+  <defs>
+    <linearGradient id="m" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#21D4FD"/><stop offset="0.55" stop-color="#7B2FF7"/><stop offset="1" stop-color="#FF2E63"/></linearGradient>
+  </defs>
+  <rect width="660" height="420" fill="#14151B"/>
+  <!-- lanes -->
+  <path d="M0 52 H660 M0 368 H660" stroke="#2A2C38" stroke-width="2"/>
+  <path d="M258 200 C 300 200, 300 200, 330 200 S 360 200, 400 200" stroke="url(#m)" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M330 52 C 330 110, 330 150, 330 200 M330 200 C 330 250, 330 320, 330 368" stroke="#2F3140" stroke-width="2" fill="none" stroke-dasharray="3 5"/>
+  <g fill="#14151B" stroke-width="2.5">
+    <circle cx="60" cy="52" r="5" stroke="#4A4D60"/><circle cx="150" cy="52" r="5" stroke="#4A4D60"/>
+    <circle cx="240" cy="52" r="5" stroke="#4A4D60"/><circle cx="330" cy="52" r="6" stroke="#21D4FD"/>
+    <circle cx="420" cy="52" r="5" stroke="#4A4D60"/><circle cx="510" cy="52" r="5" stroke="#4A4D60"/><circle cx="600" cy="52" r="5" stroke="#4A4D60"/>
+    <circle cx="60" cy="368" r="5" stroke="#4A4D60"/><circle cx="150" cy="368" r="5" stroke="#4A4D60"/>
+    <circle cx="330" cy="368" r="6" stroke="#FF2E63"/><circle cx="510" cy="368" r="5" stroke="#4A4D60"/><circle cx="600" cy="368" r="5" stroke="#4A4D60"/>
+    <circle cx="330" cy="200" r="6" stroke="#7B2FF7"/>
+  </g>
+  <path d="M390 191 L402 200 L390 209" fill="none" stroke="#FF2E63" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <g font-family="Menlo" font-size="10" fill="#555869" text-anchor="middle">
+    <text x="60" y="36">a3f9c1d</text><text x="150" y="36">7be02a4</text><text x="240" y="36">c81d5f0</text>
+    <text x="330" y="36" fill="#21D4FD">main</text><text x="420" y="36">e49b7a2</text><text x="510" y="36">0f6d3c8</text><text x="600" y="36">5a21e9b</text>
+    <text x="330" y="394" fill="#FF2E63">release</text><text x="60" y="394">1c0ffee</text><text x="150" y="394">9d4b2e7</text><text x="510" y="394">b7a60d3</text><text x="600" y="394">3e8f14a</text>
+  </g>
+  <text x="330" y="176" font-family="Menlo" font-size="11" text-anchor="middle" fill="#9A9CB0">merge into Applications</text>
+  <rect x="96" y="268" width="148" height="26" rx="13" fill="#777A87"/>
+  <rect x="416" y="268" width="148" height="26" rx="13" fill="#777A87"/>
+</svg>
