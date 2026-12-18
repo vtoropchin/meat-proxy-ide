@@ -13,6 +13,7 @@
 # plain DMG without background and layout.
 #
 # Usage (from the repository root): sh scripts/make-dmg.sh [APP [OUTPUT.dmg [VOLUME_NAME]]]
+#        sh scripts/make-dmg.sh --preflight   (only check that the DMG can be built; no files written)
 #   defaults: build/MeatProxyIDE.app  build/MeatProxyIDE-<version>.dmg  MeatProxyIDE
 set -eu
 
@@ -31,6 +32,27 @@ TITLEBAR=28   # Finder window bounds include the title bar; content area is WIN_
 ICON_SIZE=128
 APP_X=170; APP_Y=200
 APPS_X=490; APPS_Y=200
+
+if [ "${1:-}" = "--preflight" ]; then
+    [ "${DMG_SKIP_LAYOUT:-0}" = 1 ] && exit 0
+    for f in "$BG1" "$BG2"; do
+        [ -f "$f" ] || { echo "make-dmg: missing $f (run: make dmg-background)" >&2; exit 1; }
+    done
+    if [ -e "/Volumes/$VOL" ]; then
+        echo "make-dmg: /Volumes/$VOL is already mounted; eject it first" >&2
+        exit 1
+    fi
+    if ! osascript -e 'tell application "Finder" to get name of startup disk' >/dev/null 2>&1; then
+        cat >&2 <<MSG
+make-dmg: cannot control Finder, so the DMG window layout cannot be written.
+  Allow it in System Settings > Privacy & Security > Automation (this terminal/app > Finder)
+  and run from a logged-in GUI session, or build a plain DMG without background and layout:
+  DMG_SKIP_LAYOUT=1 make ...
+MSG
+        exit 1
+    fi
+    exit 0
+fi
 
 [ -d "$APP" ] || { echo "make-dmg: no app bundle at $APP (run make app)" >&2; exit 1; }
 APP_NAME=$(basename "$APP")

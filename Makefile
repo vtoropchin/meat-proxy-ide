@@ -10,6 +10,7 @@
 #   make notarize — make app + подпись Developer ID, нотаризация и staple .app, затем подписанный нотаризованный DMG
 #   make install-notarized — make notarize + установка в /Applications
 #   make staple   — повторить staple + проверку + сборку DMG для уже нотаризованной сборки
+#   make dmg-preflight — проверить доступ к Finder (Automation) для раскладки DMG; DMG_SKIP_LAYOUT=1 пропускает
 #   make notarize-dmg — подписать, нотаризовать и staple уже собранный DMG
 #   make run      — открыть установленное приложение
 #   make clean    — удалить .build и build
@@ -32,7 +33,7 @@ VERSION        = $(shell /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersion
 NOTARY_ZIP    := $(BUILD_DIR)/$(APP_NAME)-notary.zip
 DIST_DMG       = $(BUILD_DIR)/$(APP_NAME)-$(VERSION).dmg
 
-.PHONY: build test arch-check l10n-check app icon install install-notarized notarize notarize-dmg staple dmg dmg-background sign-release copy-to-applications run clean
+.PHONY: build test arch-check l10n-check app icon install install-notarized notarize notarize-dmg staple dmg dmg-preflight dmg-background sign-release copy-to-applications run clean
 
 build: arch-check
 	swift build $(SWIFT_FLAGS)
@@ -77,11 +78,15 @@ sign-release: app
 dmg-background:
 	sh scripts/make-dmg-background.sh
 
+# Ранняя проверка до подписи и нотаризации: раскладка окна пишется через Finder.
+dmg-preflight:
+	sh scripts/make-dmg.sh --preflight
+
 # DMG: из build/MeatProxyIDE.app (make app). Фон и раскладка — Support/DMG, scripts/make-dmg.sh.
-dmg:
+dmg: dmg-preflight
 	sh scripts/make-dmg.sh "$(APP_BUNDLE)" "$(DIST_DMG)" "$(APP_NAME)"
 
-notarize: sign-release
+notarize: dmg-preflight sign-release
 	rm -f "$(NOTARY_ZIP)" "$(DIST_DMG)"
 	ditto -c -k --keepParent "$(APP_BUNDLE)" "$(NOTARY_ZIP)"
 	@test -r "$(ASC_ENV_FILE)" || { echo "No App Store Connect API key config: $(ASC_ENV_FILE)"; exit 2; }

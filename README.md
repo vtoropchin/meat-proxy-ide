@@ -67,7 +67,7 @@ make app && make dmg   # build/MeatProxyIDE-<version>.dmg
 `scripts/make-dmg.sh` uses only `hdiutil`, `tiffutil`, `osascript` and `chflags`. Volume `MeatProxyIDE`: the app, an `Applications` symlink, hidden `.background/background.tiff`; the Finder window is 660×420 pt, 128 pt icons, app at (170,200), Applications at (490,200).
 
 - Background: `Support/DMG/background.png` (660×420) and `Support/DMG/background@2x.png` (1320×840), committed; `make dmg` does not render them and fails if they are missing. `make dmg-background` re-renders both from `Support/DMG/background.svg`.
-- The window layout is written through Finder (AppleScript): needs a logged-in GUI session and the Automation permission for the calling app (System Settings → Privacy & Security → Automation → Finder). `DMG_SKIP_LAYOUT=1 make dmg` builds a DMG without background and layout.
+- The window layout is written through Finder (AppleScript): needs a logged-in GUI session and the Automation permission for the calling app (System Settings → Privacy & Security → Automation → Finder). `make dmg-preflight` checks this up front; `make notarize` and `make dmg` run it before any signing or notarization. `DMG_SKIP_LAYOUT=1 make dmg` builds a DMG without background and layout.
 - `make notarize-dmg` signs, notarizes and staples an already built DMG.
 
 ## Code layout
