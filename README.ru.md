@@ -56,7 +56,19 @@ ASC_KEY_ID=XXXXXXXXXX
 ASC_ISSUER_ID=00000000-0000-0000-0000-000000000000
 ```
 
-`make notarize` пишет `build/MeatProxyIDE-<версия>.zip`. Переопределения: `DEVELOPER_ID="Developer ID Application: …"`, `ASC_ENV_FILE=/path/to/asc.env`.
+`make notarize` подписывает и нотаризует приложение, делает staple, затем собирает `build/MeatProxyIDE-<версия>.dmg`, подписывает его Developer ID, нотаризует, делает staple и проверяет через `spctl -a -t open --context context:primary-signature`. Переопределения: `DEVELOPER_ID="Developer ID Application: …"`, `ASC_ENV_FILE=/path/to/asc.env`.
+
+### DMG
+
+```bash
+make app && make dmg   # build/MeatProxyIDE-<версия>.dmg
+```
+
+`scripts/make-dmg.sh` использует только `hdiutil`, `tiffutil`, `osascript` и `chflags`. Том `MeatProxyIDE`: приложение, симлинк `Applications`, скрытый `.background/background.tiff`; окно Finder 660×420 pt, иконки 128 pt, приложение в (170,200), Applications в (490,200).
+
+- Фон: `Support/DMG/background.png` (660×420) и `Support/DMG/background@2x.png` (1320×840) лежат в репозитории; `make dmg` их не рендерит и падает, если файлов нет. `make dmg-background` пересобирает оба из `Support/DMG/background.svg`.
+- Раскладка окна пишется через Finder (AppleScript): нужны залогиненный GUI-сеанс и разрешение Automation для вызывающего приложения (System Settings → Privacy & Security → Automation → Finder). `make dmg-preflight` проверяет это заранее; `make notarize` и `make dmg` запускают его до подписи и нотаризации. `DMG_SKIP_LAYOUT=1 make dmg` собирает DMG без фона и раскладки.
+- `make notarize-dmg` подписывает, нотаризует и делает staple для уже собранного DMG.
 
 ## Устройство кода
 
