@@ -140,7 +140,7 @@ public typealias RepositoryReading = RepositoryStatusReading & DiffReading & His
 
 /// Полный клиент git одного репозитория.
 public typealias GitClient = RepositoryReading & IndexWriting & CommitWriting & RemoteSyncing & BranchOperating
-    & CommitApplying & ConflictResolving
+    & CommitApplying & ConflictResolving & CommitRewriting
 
 /// Поиск репозитория и создание клиента для него.
 public protocol RepositoryLocating: Sendable {

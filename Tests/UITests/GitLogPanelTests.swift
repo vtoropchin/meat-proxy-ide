@@ -237,6 +237,66 @@ private final class NoLayoutStore: WindowLayoutStore {
         #expect(pasteboard.string(forType: .string) == panel.model.commit(atRow: 1).id.hex)
     }
 
+    @Test func shiftAndCommandClickSelectSeveralCommits() async {
+        let (window, panel) = await makePanel(count: 20)
+        defer { window.close() }
+        #expect(panel.tableView.allowsMultipleSelection)
+
+        panel.tableView.selectRowIndexes([1], byExtendingSelection: false)
+        panel.tableView.selectRowIndexes([3], byExtendingSelection: true)
+        panel.tableView.selectRowIndexes([2], byExtendingSelection: true)
+        #expect(Set(panel.model.selectedIDs) == Set([1, 2, 3].map { panel.model.commit(atRow: $0).id }))
+        #expect(panel.model.selectedIDs == [1, 2, 3].map { panel.model.commit(atRow: $0).id }, "порядок лога")
+        #expect(panel.model.hasMultipleSelection)
+        await panel.model.waitForDetails()
+        #expect(panel.model.details?.files?.map(\.path) == ["a.txt"], "объединение файлов")
+
+        // Фильтр прячет часть выбранных строк, но модель выбор не теряет.
+        panel.tableView.selectRowIndexes([2], byExtendingSelection: false)
+        #expect(panel.model.selectedIDs == [panel.model.commit(atRow: 2).id])
+    }
+
+    @Test func multiSelectionMenuCopiesAllHashesAndDisablesSingleCommitActions() async {
+        let (window, panel) = await makePanel(count: 20)
+        defer { window.close() }
+        panel.tableView.selectRowIndexes([1, 2], byExtendingSelection: false)
+        let pasteboard = NSPasteboard.general
+        let saved = pasteboard.string(forType: .string)
+        defer {
+            pasteboard.clearContents()
+            if let saved { pasteboard.setString(saved, forType: .string) }
+        }
+        panel.copyHash(nil)
+        #expect(pasteboard.string(forType: .string) == [1, 2].map { panel.model.commit(atRow: $0).id.hex }.joined(separator: "\n"))
+
+        let menu = panel.tableView.menu
+        menu?.delegate?.menuNeedsUpdate?(menu!)
+        let enabled = Dictionary(uniqueKeysWithValues: (menu?.items ?? []).filter { !$0.isSeparatorItem }.map { ($0.title, $0.isEnabled) })
+        #expect(enabled["Copy Revision Number"] == true)
+        #expect(enabled["Checkout Revision"] == false && enabled["Cherry-Pick"] == false && enabled["Revert Commit"] == false)
+        // Тестовый репозиторий не знает вершины ветки: Squash недоступен с подсказкой-причиной.
+        #expect(enabled["Squash Commits…"] == false)
+        #expect(menu?.items.first { $0.title == "Squash Commits…" }?.toolTip == SquashUnavailability.headNotInHistory.explanation)
+
+        panel.tableView.selectRowIndexes([1], byExtendingSelection: false)
+        menu?.delegate?.menuNeedsUpdate?(menu!)
+        #expect(menu?.items.first { $0.title == "Cherry-Pick" }?.isEnabled == true)
+    }
+
+    @Test func multiSelectionFileOpensSpanDiffTab() async {
+        let context = makeContext()
+        let (window, panel) = await makePanel(count: 6, context: context)
+        defer { window.close() }
+        panel.tableView.selectRowIndexes([1, 2, 3], byExtendingSelection: false)
+        await panel.model.waitForDetails()
+        let ids = [1, 2, 3].map { panel.model.commit(atRow: $0).id }
+
+        panel.openDiff(path: "a.txt")
+        #expect(context.editor.commitDiff == CommitDiffTab(commit: ids[0], path: "a.txt", oldest: ids[2], count: 3))
+        #expect(context.editor.commitDiff?.title == "a.txt @ 3 commits")
+        #expect(context.editor.selectedTab == .commitDiff)
+    }
+
     /// Приёмка «50k листается плавно»: таблица виртуализирована (создаются вью только видимых
     /// строк), а строка готовится за микросекунды — прокрутка по всей истории укладывается
     /// в бюджет кадра на каждом шаге. Бюджет кадра (50 мс) печатается для замера на машине

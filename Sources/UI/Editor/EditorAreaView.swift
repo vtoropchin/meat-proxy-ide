@@ -484,7 +484,7 @@ final class CommitDiffPane: NSView {
     /// Показать дифф вкладки; тот же файл коммита не перечитывается.
     func show(_ tab: CommitDiffTab, navigation: DiffFileNavigation? = nil) {
         viewer.view.fileNavigation = navigation
-        let source = DiffSource.commit(tab.commit, tab.path)
+        let source = tab.source
         guard viewer.source != source else { return }
         viewer.show(source)
     }

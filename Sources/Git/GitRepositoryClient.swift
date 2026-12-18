@@ -75,6 +75,20 @@ public struct GitRepositoryClient: GitClient {
                 throw GitError(kind: .commandFailed, arguments: ["diff"], message: "diff range needs full object ids")
             }
             output = try await executor.run(["diff", "-M"] + common + ["\(base.hex)...\(head.hex)"] + pathspec)
+        case .commitSpan(let oldest, let newest):
+            guard ObjectID.fullHex(oldest.hex) != nil, ObjectID.fullHex(newest.hex) != nil else {
+                throw GitError(kind: .commandFailed, arguments: ["diff"], message: "diff span needs full object ids")
+            }
+            // От первого родителя старшего коммита; у корневого — от пустого дерева.
+            let parent = try await executor.run(["rev-parse", "--verify", "-q", "\(oldest.hex)^"], acceptedExitCodes: [0, 1])
+            let base: String
+            if parent.exitCode == 0 {
+                base = parent.stdout.utf8String.trimmingCharacters(in: .whitespacesAndNewlines)
+            } else {
+                base = try await executor.run(["hash-object", "-t", "tree", "--stdin"], stdin: []).stdout.utf8String
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            output = try await executor.run(["diff", "-M"] + common + [base, newest.hex] + pathspec)
         }
         return try DiffParser.parse(output.stdout)
     }

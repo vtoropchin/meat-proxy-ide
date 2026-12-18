@@ -98,6 +98,8 @@ public final class GitLogViewController: NSObject {
     }
 
     static let rowHeight: CGFloat = 22
+    /// Выбор таблицы ставит модель (перестройка таблицы): это не выбор пользователя.
+    private var isRestoringSelection = false
 
     public init(repository: Repository, context: ProjectContext? = nil) {
         model = GitLogModel(repository: repository, fileListMode: context?.commitFileListMode)
@@ -165,7 +167,7 @@ public final class GitLogViewController: NSObject {
 
         let details = NSHostingView(rootView: CommitDetailsView(
             model: model,
-            onOpenFile: { [weak self] id, path in self?.openDiff(commit: id, path: path) }))
+            onOpenFile: { [weak self] path in self?.openDiff(path: path) }))
         // Без ограничений от содержимого SwiftUI: идеальная ширина длинных путей не должна
         // задавать ширину деталей — её задаёт разделитель. Минимум — своё ограничение ниже.
         details.sizingOptions = []
@@ -224,7 +226,7 @@ public final class GitLogViewController: NSObject {
         tableView.style = .plain
         tableView.backgroundColor = .theme(.panelBackground)
         tableView.gridStyleMask = []
-        tableView.allowsMultipleSelection = false
+        tableView.allowsMultipleSelection = true
         tableView.dataSource = self
         tableView.delegate = self
         tableView.menu = makeMenu()
@@ -248,13 +250,16 @@ public final class GitLogViewController: NSObject {
     }
 
     private func reloadTable() {
+        isRestoringSelection = true
+        defer { isRestoringSelection = false }
         tableView.reloadData()
-        // reloadData сохраняет номер выбранной строки, а не коммит: выбор ставится заново.
+        // reloadData сохраняет номера выбранных строк, а не коммиты: выбор ставится заново.
         // Отфильтрованный коммит остаётся в деталях, но чужая строка не подсвечивается.
-        if let selection = model.selection, let row = model.row(of: selection) {
-            tableView.selectRowIndexes([row], byExtendingSelection: false)
-        } else {
+        let rows = IndexSet(model.selectedIDs.compactMap { model.row(of: $0) })
+        if rows.isEmpty {
             tableView.deselectAll(nil)
+        } else {
+            tableView.selectRowIndexes(rows, byExtendingSelection: false)
         }
     }
 
@@ -331,10 +336,20 @@ public final class GitLogViewController: NSObject {
         context?.openCommitDiff(commit, path)
     }
 
+    /// Дифф файла из списка файлов выбранных коммитов: одного коммита или объединённый.
+    func openDiff(path: RepoPath) {
+        guard let tab = model.diffTab(for: path) else { return }
+        if tab.oldest == nil {
+            openDiff(commit: tab.commit, path: path)
+        } else {
+            context?.openCommitDiffTab(tab)
+        }
+    }
+
     /// F7 / ⇧F7 на краю диффа коммита: соседний файл из списка файлов. Открытие выделяет его в
     /// списке (`selectedFile`) и показывает дифф; фокус остаётся в диффе.
     func fileNavigation(commit: ObjectID, path: RepoPath) -> DiffFileNavigation? {
-        guard model.details?.commit.id == commit else { return nil }
+        guard model.details?.commit.id == commit || model.selectedIDs.contains(commit) else { return nil }
         return DiffFileNavigation(
             neighborName: { [weak self] direction in
                 self?.model.neighborFile(of: path, in: commit, direction: direction)?.fileName
@@ -346,7 +361,7 @@ public final class GitLogViewController: NSObject {
                 guard let self, let next = self.model.neighborFile(of: path, in: commit, direction: direction)
                 else { return }
                 self.model.selectFile(next)
-                self.openDiff(commit: commit, path: next)
+                self.openDiff(path: next)
             })
     }
 
@@ -358,6 +373,8 @@ public final class GitLogViewController: NSObject {
         menu.addItem(withTitle: String(localized: "Checkout Revision", table: "UIGit", comment: "Log context menu item"), action: #selector(checkoutRevision(_:)), keyEquivalent: "").target = self
         menu.addItem(withTitle: String(localized: "Cherry-Pick", table: "UIGit", comment: "Log context menu item"), action: #selector(cherryPick(_:)), keyEquivalent: "").target = self
         menu.addItem(withTitle: String(localized: "Revert Commit", table: "UIGit", comment: "Log context menu item"), action: #selector(revertCommit(_:)), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: String(localized: "Squash Commits…", table: "UIGit", comment: "Log context menu item"), action: #selector(squashCommits(_:)), keyEquivalent: "").target = self
         return menu
     }
 
@@ -369,9 +386,25 @@ public final class GitLogViewController: NSObject {
     }
 
     @objc func copyHash(_ sender: Any?) {
-        guard let commit = targetCommit else { return }
+        // Мультивыбор: все хэши, по одному в строке, в порядке лога.
+        let text: String
+        if model.hasMultipleSelection {
+            text = model.selectedIDs.map(\.hex).joined(separator: "\n")
+        } else if let commit = targetCommit {
+            text = commit.id.hex
+        } else {
+            return
+        }
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(commit.id.hex, forType: .string)
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+
+    /// Лист Squash Commits для выбранных коммитов; недоступное правило (C3) — ничего не делает.
+    @objc func squashCommits(_ sender: Any?) {
+        guard !model.isPerformingAction, case .success(let plan) = model.squashPlan,
+            let window = container?.window
+        else { return }
+        SquashSheet.present(SquashDialogModel(plan: plan, log: model), over: window)
     }
 
     @objc func checkoutRevision(_ sender: Any?) { perform(.checkout) }
@@ -412,17 +445,34 @@ extension GitLogViewController: NSTableViewDataSource, NSTableViewDelegate, NSMe
     }
 
     public func tableViewSelectionDidChange(_ notification: Notification) {
+        // Выбор, который ставит перестройка таблицы, — не выбор пользователя.
+        guard !isRestoringSelection else { return }
+        let count = model.visible.count
+        let ids = tableView.selectedRowIndexes.filter { $0 < count }.map { model.commit(atRow: $0).id }
         let row = tableView.selectedRow
-        // Снятие подсветки при перестройке таблицы — не выбор пользователя.
-        if row < 0, let selection = model.selection, model.row(of: selection) == nil { return }
-        let id = row >= 0 && row < model.visible.count ? model.commit(atRow: row).id : nil
-        guard id != model.selection else { return }
-        model.select(id)
+        let primary = row >= 0 && row < count ? model.commit(atRow: row).id : nil
+        guard Set(ids) != Set(model.selectedIDs) || primary != model.selection else { return }
+        model.select(ids: ids, primary: primary)
     }
 
     public func menuNeedsUpdate(_ menu: NSMenu) {
         let enabled = targetCommit != nil && !model.isPerformingAction
-        for item in menu.items { item.isEnabled = enabled }
+        let single = enabled && !model.hasMultipleSelection
+        for item in menu.items {
+            switch item.action {
+            case #selector(copyHash(_:)): item.isEnabled = enabled
+            case #selector(squashCommits(_:)):
+                switch model.squashPlan {
+                case .success:
+                    item.isEnabled = enabled
+                    item.toolTip = nil
+                case .failure(let reason):
+                    item.isEnabled = false
+                    item.toolTip = reason.explanation
+                }
+            default: item.isEnabled = single
+            }
+        }
     }
 }
 

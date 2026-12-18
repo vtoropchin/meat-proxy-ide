@@ -14,7 +14,7 @@
 
 - Коммит выбранных строк из диффа без изменения индекса git.
 - Дифф бок о бок и единым списком.
-- Git log с графом коммитов и фильтрами; checkout, cherry-pick, revert.
+- Git log с графом коммитов и фильтрами; мультивыбор с общим списком файлов и диффом; checkout, cherry-pick, revert, squash подряд идущих коммитов.
 - Ветки: checkout, создание, переименование, удаление, merge, rebase, fetch, update, push.
 - Разрешение конфликтов merge и rebase; «Ask Agent» передаёт конфликт агенту (по умолчанию `claude`).
 - Pull request на GitHub и merge request на GitLab, включая self-hosted: создание, список, статус CI, локальный дифф.
