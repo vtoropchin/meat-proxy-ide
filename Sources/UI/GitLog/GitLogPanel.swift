@@ -351,17 +351,12 @@ public final class GitLogViewController: NSObject {
     func fileNavigation(commit: ObjectID, path: RepoPath) -> DiffFileNavigation? {
         guard model.details?.commit.id == commit || model.selectedIDs.contains(commit) else { return nil }
         return DiffFileNavigation(
-            neighborName: { [weak self] direction in
-                self?.model.neighborFile(of: path, in: commit, direction: direction)?.fileName
+            neighbor: { [weak self] direction in
+                self?.model.neighborFile(of: path, in: commit, direction: direction)
             },
-            neighborID: { [weak self] direction in
-                self?.model.neighborFile(of: path, in: commit, direction: direction)?.rawValue
-            },
-            open: { [weak self] direction in
-                guard let self, let next = self.model.neighborFile(of: path, in: commit, direction: direction)
-                else { return }
-                self.model.selectFile(next)
-                self.openDiff(path: next)
+            open: { [weak self] next in
+                self?.model.selectFile(next)
+                self?.openDiff(path: next)
             })
     }
 

@@ -454,8 +454,8 @@ final class EditorPanesContainer: NSView {
     }
 }
 
-/// Панель preview-вкладки диффа файла коммита: встроенный `DiffViewerController`
-/// (`DiffSource.commit`, только просмотр). F7/⇧F7 обрабатывает вьюер; ⌘W закрывает
+/// Панель preview-вкладки диффа файла коммита или PR/MR: встроенный `DiffViewerController`
+/// (`CommitDiffTab.source`, только просмотр). F7/⇧F7 обрабатывает вьюер; ⌘W закрывает
 /// выбранную вкладку окна проекта (`MainWindowController.closeSelectedTab`), фокус не важен.
 @MainActor
 final class CommitDiffPane: NSView {

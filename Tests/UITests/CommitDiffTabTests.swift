@@ -103,6 +103,20 @@ private final class FileOrder {
         #expect(viewer.currentChange == 0)
     }
 
+    /// Общая сборка перехода по списку файлов (лог, PR/MR, Push).
+    @Test func fileListNavigationNamesTheNeighbourAndOpensIt() {
+        var opened: [RepoPath] = []
+        let navigation = DiffFileNavigation(
+            neighbor: { $0 == .forward ? "src/b.swift" : nil },
+            open: { opened.append($0) })
+        #expect(navigation.neighborName(.forward) == "b.swift")
+        #expect(navigation.neighborID(.forward) == "src/b.swift")
+        #expect(navigation.neighborName(.backward) == nil)
+        navigation.open(.backward)
+        navigation.open(.forward)
+        #expect(opened == ["src/b.swift"])
+    }
+
     /// F7 на последнем изменении: подсказка, второе нажатие открывает следующий файл коммита
     /// (встраивание отдаёт соседа), вход — на первом изменении.
     @Test func f7AtTheEdgeOpensTheNextFileOfTheCommit() async throws {

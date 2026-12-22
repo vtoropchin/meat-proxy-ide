@@ -291,18 +291,18 @@ private func item(
         #expect(model.diffTab(for: "a.swift") == nil)  // файлы не загружены
         await model.select(7)
         let tab = try #require(model.diffTab(for: "a.swift"))
-        #expect(model.neighborFile(of: "a.swift", in: tab, direction: .forward) == "new.swift")
-        #expect(model.neighborFile(of: "new.swift", in: tab, direction: .backward) == "a.swift")
-        #expect(model.neighborFile(of: "a.swift", in: tab, direction: .backward) == nil)
-        #expect(model.neighborFile(of: "added.swift", in: tab, direction: .forward) == nil)
+        #expect(model.neighborFile(in: tab, direction: .forward) == "new.swift")
+        #expect(model.neighborFile(in: try #require(model.diffTab(for: "new.swift")), direction: .backward) == "a.swift")
+        #expect(model.neighborFile(in: tab, direction: .backward) == nil)
+        #expect(model.neighborFile(in: try #require(model.diffTab(for: "added.swift")), direction: .forward) == nil)
         mode.toggle()  // дерево: тот же общий порядок, что у коммита
         #expect(
-            model.neighborFile(of: "a.swift", in: tab, direction: .forward)
+            model.neighborFile(in: tab, direction: .forward)
                 == model.fileList.neighbor(of: "a.swift", direction: .forward))
         // Вкладка коммита лога и вкладка другого PR соседей из этого списка не получают.
-        #expect(model.neighborFile(of: "a.swift", in: CommitDiffTab(commit: ObjectID(headSHA), path: "a.swift"), direction: .forward) == nil)
+        #expect(model.neighborFile(in: CommitDiffTab(commit: ObjectID(headSHA), path: "a.swift"), direction: .forward) == nil)
         await model.select(8)
-        #expect(model.neighborFile(of: "a.swift", in: tab, direction: .forward) == nil)
+        #expect(model.neighborFile(in: tab, direction: .forward) == nil)
     }
 
     @Test func selectionAndCollapsedDirectoriesSurviveRefreshWithTheSameHead() async {
@@ -327,6 +327,49 @@ private func item(
         #expect(model.fileList.collapsedDirectories.isEmpty)
         await model.select(nil)
         #expect(model.fileList.files == nil)
+    }
+
+    /// PR перенацелен: голова та же, base другой — список и вкладки должны быть по новой базе.
+    @Test func changedBaseRereadsFilesOnRefresh() async {
+        await state.setObjectsPresent()
+        hosting.items = [item(7, source: "other")]
+        let model = makeModel()
+        await model.load()
+        await model.select(7)
+        model.fileList.selectFile("a.swift")
+        model.fileList.setDirectory("dir", expanded: false)
+        let tab = model.diffTab(for: "a.swift")
+        hosting.items = [item(7, source: "other", base: upstreamSHA)]
+        await model.load()
+        #expect(
+            await state.diffTargets.last == .range(base: ObjectID(upstreamSHA), head: ObjectID(headSHA)))
+        #expect(model.diffTab(for: "a.swift")?.pullRequest?.base == ObjectID(upstreamSHA))
+        #expect(model.fileList.selectedFile == nil, "прежний дифф уже не тот")
+        #expect(model.fileList.collapsedDirectories == ["dir"])
+        #expect(tab.map(model.shows) == false)
+        await model.load()
+        #expect(await state.diffTargets.count == 2, "те же base и head не перечитываются")
+    }
+
+    /// GitLab не сообщает base в списке: смену цели видно по имени ветки.
+    @Test func changedTargetBranchWithoutBaseRereadsFiles() async {
+        await state.set(refs: [
+            Ref(fullName: "refs/remotes/origin/main", kind: .remoteBranch, target: ObjectID(baseSHA)),
+            Ref(fullName: "refs/remotes/origin/release", kind: .remoteBranch, target: ObjectID(upstreamSHA)),
+        ])
+        await state.setObjectsPresent()
+        hosting.items = [item(3, source: "other", base: nil)]
+        let model = makeModel()
+        await model.load()
+        await model.select(3)
+        await model.load()
+        #expect(await state.fetches.count == 1)
+        var retargeted = item(3, source: "other", base: nil)
+        retargeted.pullRequest.targetBranch = "release"
+        hosting.items = [retargeted]
+        await model.load()
+        #expect(await state.fetches.count == 2)
+        #expect(model.diffTab(for: "a.swift")?.pullRequest?.base == ObjectID(upstreamSHA))
     }
 
     @Test func gitLabTabTitleNamesTheMergeRequest() async {

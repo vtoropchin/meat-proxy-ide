@@ -20,13 +20,13 @@ public struct EditorOpenFailure: Equatable, Sendable {
 /// Вкладки редактора окна проекта: открытие, выбор, закрытие, сохранение и сверка с HEAD.
 ///
 /// Панели (дерево проекта, Find in Files, коммит) открывают файлы через `open(_:at:)`;
-/// лог — дифф файла коммита в preview-вкладке через `showCommitDiff(_:_:)`.
+/// лог и панель Pull Requests — дифф файла коммита или PR/MR в preview-вкладке через `showCommitDiff`.
 @MainActor
 @Observable
 public final class EditorSession {
     /// Вкладки файлов в порядке показа.
     public private(set) var documents: [EditorDocument] = []
-    /// Preview-вкладка диффа файла коммита; показывается после вкладок файлов.
+    /// Preview-вкладка диффа файла коммита или PR/MR; показывается после вкладок файлов.
     public private(set) var commitDiff: CommitDiffTab?
     /// Выбранная вкладка: файл или дифф коммита.
     public private(set) var selectedTab: EditorTab?
@@ -144,16 +144,16 @@ public final class EditorSession {
         observer?.editorDidClose(path)
     }
 
-    // MARK: - Дифф файла коммита
+    // MARK: - Дифф файла коммита или PR/MR
 
-    /// Показать дифф файла коммита в preview-вкладке и выбрать её. Вкладка одна: другой
+    /// Показать дифф файла коммита или PR/MR в preview-вкладке и выбрать её. Вкладка одна: другой
     /// файл или коммит заменяет её содержимое, тот же — только выбирает её; закрытая
     /// вкладка создаётся снова.
     public func showCommitDiff(_ commit: ObjectID, _ path: RepoPath) {
         showCommitDiff(CommitDiffTab(commit: commit, path: path))
     }
 
-    /// То же для готовой вкладки (в том числе дифф нескольких коммитов).
+    /// То же для готовой вкладки (в том числе дифф нескольких коммитов и PR/MR).
     public func showCommitDiff(_ tab: CommitDiffTab) {
         if commitDiff != tab { commitDiff = tab }
         selectedTab = .commitDiff

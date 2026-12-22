@@ -68,9 +68,9 @@ public final class PullRequestListModel {
     /// Номер выбора: устаревшие загрузки выбора не применяются.
     @ObservationIgnored private var selectionGeneration = 0
     @ObservationIgnored private var loadGeneration = 0
-    /// Голова PR/MR, для которой последний раз загружались файлы выбора (удачно или нет):
-    /// автообновление перечитывает файлы, только когда голова сменилась.
-    @ObservationIgnored private var attemptedHead: ObjectID?
+    /// Версия PR/MR, для которой последний раз загружались файлы выбора (удачно или нет):
+    /// автообновление перечитывает файлы, только когда она сменилась.
+    @ObservationIgnored private var attempted: Revision?
 
     /// Интервал автообновления, пока CI идёт, и без идущего CI.
     public static let activeRefreshInterval: Duration = .seconds(30)
@@ -231,19 +231,19 @@ public final class PullRequestListModel {
         selectionGeneration += 1
         let generation = selectionGeneration
         let samePullRequest = selectedNumber == number
-        let previousHead = attemptedHead
+        let previous = attempted
         selectedNumber = number
         selectedCI = nil
         diffRange = nil
-        attemptedHead = nil
+        attempted = nil
         fileList.beginLoading(resetSelection: !samePullRequest)
         guard let item = selectedItem, let connection, let remote else {
             files = nil
             return
         }
-        attemptedHead = item.headSHA.flatMap(ObjectID.fullHex)
-        // Новая голова: выделенный файл показывал бы прежний дифф.
-        if samePullRequest, previousHead != attemptedHead { fileList.selectFile(nil) }
+        attempted = Revision(item)
+        // Новые base или head: выделенный файл показывал бы прежний дифф.
+        if samePullRequest, previous != attempted { fileList.selectFile(nil) }
         files = .loading
         async let ci = Self.readCI(item.headSHA, listing: listing, connection: connection)
         let filesResult = await loadFiles(item, remote: remote, kind: connection.target.kind)
@@ -277,10 +277,10 @@ public final class PullRequestListModel {
         return origin.number == selectedNumber && origin.base == diffRange.base && tab.commit == diffRange.head
     }
 
-    /// Сосед файла `path` в порядке показа списка; `nil` — край списка или вкладка не из этого
+    /// Сосед файла вкладки в порядке показа списка; `nil` — край списка или вкладка не из этого
     /// списка (`shows`).
-    public func neighborFile(of path: RepoPath, in tab: CommitDiffTab, direction: DiffStepDirection) -> RepoPath? {
-        shows(tab) ? fileList.neighbor(of: path, direction: direction) : nil
+    public func neighborFile(in tab: CommitDiffTab, direction: DiffStepDirection) -> RepoPath? {
+        shows(tab) ? fileList.neighbor(of: tab.path, direction: direction) : nil
     }
 
     // MARK: - Правила
@@ -330,7 +330,7 @@ public final class PullRequestListModel {
     private func resetForNewProject() {
         // Загрузка выбора старого проекта, если идёт, не применится.
         selectionGeneration += 1
-        attemptedHead = nil
+        attempted = nil
         items = []
         user = nil
         userServer = nil
@@ -369,7 +369,7 @@ public final class PullRequestListModel {
     }
 
     /// После обновления списка: выбранный PR/MR закрыт — выбор снимается; иначе CI
-    /// перечитывается, а файлы — если сменилась голова PR/MR.
+    /// перечитывается, а файлы — если сменились head, base или цель PR/MR.
     private func refreshSelection(generation: Int) async {
         guard let number = selectedNumber else { return }
         guard let item = items.first(where: { $0.pullRequest.number == number }) else {
@@ -377,7 +377,7 @@ public final class PullRequestListModel {
             return
         }
         guard let connection else { return }
-        if item.headSHA.flatMap(ObjectID.fullHex) != attemptedHead {
+        if Revision(item) != attempted {
             await select(number)
             return
         }
@@ -393,6 +393,19 @@ public final class PullRequestListModel {
     ) async -> CIStatus? {
         guard let sha = sha.flatMap(ObjectID.fullHex) else { return nil }
         return try? await listing.ciStatus(forCommit: sha.hex, on: connection)
+    }
+
+    /// Что определяет дифф PR/MR. Имя цели — для хостинга, не сообщающего base (GitLab).
+    private struct Revision: Equatable {
+        var head: ObjectID?
+        var base: ObjectID?
+        var targetBranch: String
+
+        init(_ item: PullRequestListItem) {
+            head = item.headSHA.flatMap(ObjectID.fullHex)
+            base = item.baseSHA.flatMap(ObjectID.fullHex)
+            targetBranch = item.pullRequest.targetBranch
+        }
     }
 
     private struct FilesFailure: Error {

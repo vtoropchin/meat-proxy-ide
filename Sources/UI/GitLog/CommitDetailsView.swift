@@ -126,8 +126,8 @@ struct CommitDetailsView: View {
 }
 
 /// Список файлов набора изменений: переключатель дерево / список и сам список. Общий для деталей
-/// коммита в Git log и окна Push; состояние — `CommitFileListState`. Двойной щелчок и Enter по файлу
-/// вызывают `onOpenFile`, выбор строки — тоже, если `opensOnSelection` (Git log: preview-вкладка);
+/// коммита в Git log, окна Push и панели Pull Requests; состояние — `CommitFileListState`. Двойной щелчок и Enter по файлу
+/// вызывают `onOpenFile`, выбор строки — тоже, если `opensOnSelection` (Git log и PR/MR: preview-вкладка);
 /// каталог сворачивают шеврон, ←/→, Enter и двойной щелчок.
 struct CommitFilesList: View {
     let state: CommitFileListState

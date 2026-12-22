@@ -22,3 +22,20 @@ public struct DiffFileNavigation {
         self.open = open
     }
 }
+
+extension DiffFileNavigation {
+    /// Переход по списку файлов (лог, PR/MR, Push): `neighbor` — сосед открытого файла, `open` —
+    /// выделить его в списке и показать дифф. `identity` отличает соседей друг от друга.
+    init(
+        neighbor: @escaping @MainActor (DiffStepDirection) -> RepoPath?,
+        identity: @escaping @MainActor (RepoPath) -> String = { $0.rawValue },
+        open: @escaping @MainActor (RepoPath) -> Void
+    ) {
+        self.init(
+            neighborName: { neighbor($0)?.fileName },
+            neighborID: { neighbor($0).map(identity) },
+            open: { direction in
+                if let next = neighbor(direction) { open(next) }
+            })
+    }
+}

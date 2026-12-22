@@ -203,10 +203,12 @@ final class PushDiffWindowController: NSWindowController, NSWindowDelegate {
         viewer.view.sourceJump = context.diffSourceJump
         super.init(window: window)
         window.delegate = self
+        // Соседи различаются по имени файла, как и раньше в этом окне.
         viewer.view.fileNavigation = DiffFileNavigation(
-            neighborName: { [weak self] direction in self?.neighbor(direction)?.fileName },
-            open: { [weak self] direction in
-                guard let self, let next = self.neighbor(direction), let source = self.model.diffSource(for: next) else { return }
+            neighbor: { [weak self] direction in self?.neighbor(direction) },
+            identity: { $0.fileName },
+            open: { [weak self] next in
+                guard let self, let source = self.model.diffSource(for: next) else { return }
                 self.model.files.selectFile(next)
                 self.show(source)
             })

@@ -97,17 +97,10 @@ final class PullRequestsPanelView: NSView {
     func fileNavigation(tab: CommitDiffTab) -> DiffFileNavigation? {
         guard model.shows(tab) else { return nil }
         return DiffFileNavigation(
-            neighborName: { [weak self] direction in
-                self?.model.neighborFile(of: tab.path, in: tab, direction: direction)?.fileName
-            },
-            neighborID: { [weak self] direction in
-                self?.model.neighborFile(of: tab.path, in: tab, direction: direction)?.rawValue
-            },
-            open: { [weak self] direction in
-                guard let self, let next = self.model.neighborFile(of: tab.path, in: tab, direction: direction)
-                else { return }
-                self.model.fileList.selectFile(next)
-                self.openDiff(path: next)
+            neighbor: { [weak self] direction in self?.model.neighborFile(in: tab, direction: direction) },
+            open: { [weak self] next in
+                self?.model.fileList.selectFile(next)
+                self?.openDiff(path: next)
             })
     }
 
