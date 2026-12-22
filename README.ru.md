@@ -41,7 +41,7 @@ make install   # сборка и копирование в /Applications
 
 ```bash
 make build   # debug-сборка
-make test    # архитектурная проверка, проверка локализации и тесты
+make test    # архитектурная проверка, проверка локализации и тесты; запускаются локально, CI нет
 make app     # release-бандл в build/MeatProxyIDE.app
 make clean   # удалить .build и build
 ```

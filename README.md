@@ -41,7 +41,7 @@ make install   # build and copy to /Applications
 
 ```bash
 make build   # debug build
-make test    # architecture check, localization check and tests
+make test    # architecture check, localization check and tests; run locally, there is no CI
 make app     # release bundle in build/MeatProxyIDE.app
 make clean   # remove .build and build
 ```
