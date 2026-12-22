@@ -332,13 +332,14 @@ public final class GitLogModel {
     }
 
     /// Вкладка диффа файла из списка файлов: одного коммита или нескольких (объединённый дифф).
-    public func diffTab(for path: RepoPath) -> CommitDiffTab? {
+    public func diffTab(for path: RepoPath) -> DiffTab? {
         if let span = fileSpans[path], selectedIDs.count > 1 {
-            return CommitDiffTab(
-                commit: span.newest, path: path, oldest: span.oldest, oldPath: span.oldPath, count: selectedIDs.count)
+            return DiffTab(
+                .commits(oldest: span.oldest, newest: span.newest, count: selectedIDs.count), path: path,
+                oldPath: span.oldPath, list: .log)
         }
         guard let id = selection else { return nil }
-        return CommitDiffTab(commit: id, path: path)
+        return .commit(id, path)
     }
 
     /// Отметить выбранный файл выбранного коммита (список файлов, переход F7 / ⇧F7).

@@ -11,6 +11,12 @@ private actor PanelGitState {
     ]
     var commits: [(CommitChangeSet, String, CommitOptions)] = []
     var pushes: [PushOptions] = []
+    /// В начало файлов добавлена строка: номера строк диффа сдвинуты.
+    var isShifted = false
+    func shift() { isShifted = true }
+    /// Правка в конце файлов (второй блок) откачена.
+    var isTailReverted = false
+    func revertTail() { isTailReverted = true }
 
     func commit(_ changes: CommitChangeSet, _ message: String, _ options: CommitOptions) -> ObjectID {
         commits.append((changes, message, options))
@@ -53,7 +59,19 @@ private struct PanelGit: GitClient {
             entries: await state.entries)
     }
     func inProgressOperation() async throws -> InProgressOperation { .none }
-    func diff(_ target: DiffTarget, paths: [RepoPath], contextLines: Int) async throws -> [FileDiff] { [] }
+    /// Два блока: замена строки b и добавление f.
+    func diff(_ target: DiffTarget, paths: [RepoPath], contextLines: Int) async throws -> [FileDiff] {
+        let top = await state.isShifted ? [DiffLine(.context, "top")] : []
+        let tail = await state.isTailReverted ? [] : [DiffLine(.added, "f")]
+        return paths.map { path in
+            FileDiff(
+                oldPath: path, newPath: path, change: .modified, oldMode: "100644", newMode: "100644",
+                hunks: [DiffHunk(oldStart: 1, oldCount: 5 + top.count, newStart: 1, newCount: 5 + tail.count + top.count, lines: top + [
+                    DiffLine(.context, "a"), DiffLine(.removed, "b"), DiffLine(.added, "B"), DiffLine(.context, "c"),
+                    DiffLine(.context, "d"), DiffLine(.context, "e"),
+                ] + tail)])
+        }
+    }
     func content(of path: RepoPath, at version: FileVersion) async throws -> [UInt8] { [] }
     func log(_ query: LogQuery) async throws -> [Commit] { [] }
     func refs() async throws -> [Ref] { [] }
@@ -92,77 +110,243 @@ private final class NoLayoutStore: WindowLayoutStore {
         for _ in 0..<20 { await Task.yield() }
     }
 
-    private func makePanel() async -> (PanelGit, CommitPanelView, NSWindow) {
+    /// Панель в окне и контекст, дифф которого она открывает.
+    private func makePanel() async throws -> (PanelGit, CommitPanelView, NSWindow, ProjectContext) {
         let git = PanelGit()
-        let repository = Repository(root: RepositoryRoot(path: "/tmp/commit-panel"), git: git)
+        let project = ProjectLocation(path: "/tmp/commit-panel")
+        let repository = Repository(root: RepositoryRoot(path: project.path), git: git)
         await repository.refresh()
-        let panel = CommitPanelView(
-            workflow: CommitWorkflow(repository: repository, historyStore: InMemoryCommitMessageHistoryStore()))
+        let context = ProjectContext(
+            project: project, repository: repository,
+            layout: ProjectLayout(project: project, panels: PanelRegistry.standard.panelIDsByZone, store: NoLayoutStore()))
+        let panel = CommitPanelView(workflow: try #require(context.commitWorkflow), context: context)
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 360, height: 640), styleMask: [.titled], backing: .buffered,
             defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = panel
         panel.layoutSubtreeIfNeeded()
-        return (git, panel, window)
+        return (git, panel, window, context)
     }
 
-    private func outline(_ panel: CommitPanelView) -> NSOutlineView {
-        panel.descendants(of: ChangeOutlineView.self).first!
+    private func pause() async throws { try await Task.sleep(for: .milliseconds(100)) }
+
+    /// Таблица списка файлов (SwiftUI `List`), когда в ней `rows` строк.
+    private func list(_ panel: CommitPanelView, rows: Int) async throws -> NSTableView {
+        for _ in 0..<200 {
+            panel.layoutSubtreeIfNeeded()
+            if let table = panel.descendants(of: NSTableView.self).first, table.numberOfRows == rows { return table }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        Issue.record("список файлов не построен")
+        throw CancellationError()
     }
 
-    private func titles(_ outline: NSOutlineView) -> [String] {
-        (0..<outline.numberOfRows).compactMap { (outline.item(atRow: $0) as? ChangeTreeItem)?.node.title }
+    private func checkboxes(_ panel: CommitPanelView) -> [NSButton] {
+        panel.descendants(of: NSButton.self).filter { $0.toolTip == "Include in Commit" }
+            .sorted { $0.convert($0.bounds, to: nil).midY > $1.convert($1.bounds, to: nil).midY }
     }
 
-    @Test func diffWindowStepsToNeighborFilesOfTheTreeAndSelectsThem() async throws {
-        let (_, panel, _) = await makePanel()
-        let outline = outline(panel)
-        outline.selectRowIndexes(IndexSet(integer: 2), byExtendingSelection: false)  // src/a.txt
-        panel.showDiff(nil)
-        let window = try #require(panel.diffWindowController)
+    private func press(_ characters: String, keyCode: UInt16, in window: NSWindow) async throws {
+        window.sendEvent(try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+            context: nil, characters: characters, charactersIgnoringModifiers: characters, isARepeat: false,
+            keyCode: keyCode)))
+        try await pause()
+    }
+
+    // MARK: Список и дифф в главном окне
+
+    @Test func selectingAFileOpensItsDiffInTheMainWindowTab() async throws {
+        let (_, panel, window, context) = try await makePanel()
         defer { window.close() }
-        let navigation = try #require(window.viewer.view.fileNavigation)
-        #expect(window.shownPath == "src/a.txt")
-        #expect(navigation.neighborName(.backward) == nil)
-        #expect(navigation.neighborName(.forward) == "b.txt")
-        navigation.open(.forward)
-        #expect(window.shownPath == "src/b.txt")
-        #expect(outline.selectedRow == 3)
-        // Строки групп не файлы: следующий после b.txt — notes.txt.
-        #expect(navigation.neighborName(.forward) == "notes.txt")
-        navigation.open(.forward)
-        #expect(window.shownPath == "notes.txt")
-        #expect(outline.selectedRow == 5)
-        #expect(navigation.neighborName(.forward) == nil)
-        navigation.open(.backward)
-        #expect(window.shownPath == "src/b.txt")
+        let list = try await list(panel, rows: 6)
+        #expect(context.editor.diff == nil)
+        window.makeFirstResponder(list)
+        list.selectRowIndexes([1], byExtendingSelection: false)
+        try await pause()
+        #expect(context.editor.diff == nil, "каталог дифф не открывает")
+        list.selectRowIndexes([2], byExtendingSelection: false)
+        try await pause()
+        #expect(context.editor.diff == .localChanges("src/a.txt"))
+        #expect(context.editor.diffFocusRequests == 0 && window.firstResponder === list, "фокус остаётся в списке")
+        list.selectRowIndexes([2, 3], byExtendingSelection: false)
+        try await pause()
+        #expect(panel.workflow.files.selectedFiles == ["src/a.txt", "src/b.txt"])
+        #expect(context.editor.diff == .localChanges("src/a.txt"), "несколько строк дифф не меняют")
+        list.selectRowIndexes([3], byExtendingSelection: false)
+        try await pause()
+        panel.showDiff(nil)
+        #expect(context.editor.diff == .localChanges("src/b.txt") && context.editor.diffFocusRequests == 1)
+        #expect(context.editor.tabs == [.diff], "одна вкладка")
     }
 
-    @Test func messageFieldHasNoFocusRing() async {
-        let (_, panel, _) = await makePanel()
+    @Test func diffTabStepsToNeighborFilesOfTheListAndSelectsThem() async throws {
+        let (_, panel, window, context) = try await makePanel()
+        defer { window.close() }
+        panel.openDiff("src/b.txt")
+        // Строки групп не файлы: следующий после b.txt — notes.txt.
+        let navigation = try #require(context.diffNavigation(for: .localChanges("src/b.txt")))
+        #expect(navigation.neighborName(.backward) == "a.txt" && navigation.neighborName(.forward) == "notes.txt")
+        navigation.open(.forward)
+        #expect(context.editor.diff == .localChanges("notes.txt"))
+        #expect(panel.workflow.files.selectedRow == .file("notes.txt"))
+        #expect(context.diffNavigation(for: .localChanges("notes.txt"))?.neighborName(.forward) == nil)
+    }
+
+    @Test func modeButtonIsSharedAndFlatListKeepsCheckboxes() async throws {
+        let (_, panel, window, context) = try await makePanel()
+        defer { window.close() }
+        _ = try await list(panel, rows: 6)
+        #expect(panel.workflow.files.mode === context.commitFileListMode)
+        context.commitFileListMode.toggle()
+        _ = try await list(panel, rows: 5)
+        try await pause()
+        #expect(checkboxes(panel).map(\.state) == [.on, .on, .on, .off, .off])
+    }
+
+    /// Флажки списка и блоков диффа — один выбор в обе стороны.
+    @Test func diffTabAndListShareTheSelection() async throws {
+        let (_, _, panelWindow, context) = try await makePanel()
+        defer { panelWindow.close() }
+        let workflow = try #require(context.commitWorkflow)
+        let reader = try #require(context.repository?.reader)
+        let container = EditorPanesContainer(session: context.editor, reader: reader, commitWorkflow: workflow)
+        context.openDiff(.localChanges("src/a.txt"))
+        await settle()
+        let viewer = try #require(container.diffPane).viewer
+        await viewer.waitUntilLoaded()
+        let document = try #require(viewer.view.document)
+        #expect(viewer.view.isSelectionEnabled && viewer.view.selection == .all(in: document))
+
+        var partial = DiffSelection.all(in: document)
+        partial.toggle(block: 0, in: document)
+        viewer.view.selection = partial
+        viewer.view.onSelectionChange?(partial)
+        #expect(workflow.state(of: .file("src/a.txt")) == .mixed)
+        await settle()
+        #expect(viewer.view.selection == partial)
+
+        workflow.setIncluded(["src/a.txt"], false)
+        await settle()
+        #expect(viewer.view.selection.isEmpty, "флажок файла снят в списке")
+        // Перечитывание репозитория выбор не возвращает.
+        await context.repository?.refresh()
+        await settle()
+        await viewer.waitUntilLoaded()
+        #expect(workflow.state(of: .file("src/a.txt")) == .off)
+
+        // Флажок переключён, пока дифф другого файла читается.
+        context.openDiff(.localChanges("src/b.txt"))
+        await settle()
+        workflow.setIncluded(["src/b.txt"], false)
+        await viewer.waitUntilLoaded()
+        await settle()
+        #expect(workflow.state(of: .file("src/b.txt")) == .off && viewer.view.selection.isEmpty)
+    }
+
+    /// Репозиторий обновился, пока дифф читается: снятый файл и часть строк остаются как выбраны.
+    @Test func reloadDuringLoadingKeepsTheSelection() async throws {
+        let (_, _, window, context) = try await makePanel()
+        defer { window.close() }
+        let workflow = try #require(context.commitWorkflow)
+        let pane = DiffPane(reader: try #require(context.repository?.reader), workflow: workflow)
+        workflow.setIncluded(["src/a.txt"], false)
+        pane.show(.localChanges("src/a.txt"))
+        pane.viewer.reload()
+        await pane.viewer.waitUntilLoaded()
+        #expect(workflow.state(of: .file("src/a.txt")) == .off && pane.viewer.view.selection.isEmpty)
+
+        let document = try #require(pane.viewer.view.document)
+        let partial = DiffSelection(lines: Set(document.blocks[1].lines))
+        workflow.applyDiffSelection(.lines(partial), document: document, for: "src/b.txt")
+        pane.show(.localChanges("src/b.txt"))
+        pane.viewer.reload()
+        await pane.viewer.waitUntilLoaded()
+        #expect(workflow.state(of: .file("src/b.txt")) == .mixed && pane.viewer.view.selection == partial)
+    }
+
+    /// Файл изменился после частичного выбора: выбраны те же блоки, а не те же номера строк.
+    @Test func partialSelectionFollowsTheBlocksWhenTheFileChanges() async throws {
+        let (git, _, window, context) = try await makePanel()
+        defer { window.close() }
+        let workflow = try #require(context.commitWorkflow)
+        let repository = try #require(context.repository)
+        let pane = DiffPane(reader: repository.reader, workflow: workflow)
+        pane.show(.localChanges("src/a.txt"))
+        await pane.viewer.waitUntilLoaded()
+        let old = try #require(pane.viewer.view.document)
+        let partial = DiffSelection(lines: Set(old.blocks[1].lines))
+        pane.viewer.view.selection = partial
+        pane.viewer.view.onSelectionChange?(partial)
+
+        // Другой файл в той же вкладке, правка первого, возврат к нему.
+        pane.show(.localChanges("src/b.txt"))
+        await pane.viewer.waitUntilLoaded()
+        await git.state.shift()
+        pane.show(.localChanges("src/a.txt"))
+        await pane.viewer.waitUntilLoaded()
+        let new = try #require(pane.viewer.view.document)
+        #expect(new != old)
+        #expect(pane.viewer.view.selection == DiffSelection(lines: Set(new.blocks[1].lines)))
+
+        // Коммит перечитал файл раньше вкладки: выбор по новому документу, показан ещё старый.
+        let stale = DiffPane(reader: PanelGit(), workflow: workflow)
+        stale.show(.localChanges("src/a.txt"))
+        await stale.viewer.waitUntilLoaded()
+        workflow.applyDiffSelection(
+            .lines(DiffSelection(lines: Set(new.blocks[1].lines))), document: new, for: "src/a.txt")
+        stale.show(.localChanges("src/a.txt"))
+        #expect(stale.viewer.view.selection == partial)
+        #expect(workflow.inclusion.partial["src/a.txt"]?.document == new, "показ модель не меняет")
+    }
+
+    /// Блок откатили в редакторе: снятый — файл выбран целиком, выбранный — файл выключен.
+    @Test func fileCheckboxFollowsTheReloadedDiff() async throws {
+        let (git, _, window, context) = try await makePanel()
+        defer { window.close() }
+        let workflow = try #require(context.commitWorkflow)
+        let pane = DiffPane(reader: try #require(context.repository?.reader), workflow: workflow)
+        pane.show(.localChanges("src/a.txt"))
+        await pane.viewer.waitUntilLoaded()
+        let document = try #require(pane.viewer.view.document)
+        for (path, block) in [("src/a.txt", 0), ("src/b.txt", 1)] as [(RepoPath, Int)] {
+            workflow.applyDiffSelection(
+                .lines(DiffSelection(lines: Set(document.blocks[block].lines))), document: document, for: path)
+            #expect(workflow.state(of: .file(path)) == .mixed)
+        }
+        await git.state.revertTail()
+        pane.viewer.reload()
+        await pane.viewer.waitUntilLoaded()
+        #expect(workflow.state(of: .file("src/a.txt")) == .on)
+        pane.show(.localChanges("src/b.txt"))
+        await pane.viewer.waitUntilLoaded()
+        #expect(workflow.state(of: .file("src/b.txt")) == .off)
+    }
+
+    @Test func messageFieldHasNoFocusRing() async throws {
+        let (_, panel, _, _) = try await makePanel()
         #expect(!panel.descendants(of: CommitMessageTextView.self).isEmpty)
         #expect(panel.inputViewsWithFocusRing().isEmpty)
     }
 
-    @Test func showsExpandedTreeWithDefaultSelection() async {
-        let (_, panel, _) = await makePanel()
-        let outline = outline(panel)
-        #expect(titles(outline) == ["Changes", "src", "a.txt", "b.txt", "Unversioned Files", "notes.txt"])
-        let states = (0..<outline.numberOfRows).compactMap {
-            (outline.view(atColumn: 0, row: $0, makeIfNecessary: true) as? ChangeTreeCellView)?.checkbox.state
-        }
-        #expect(states == [.on, .on, .on, .on, .off, .off])
+    @Test func showsExpandedTreeWithDefaultSelection() async throws {
+        let (_, panel, window, _) = try await makePanel()
+        defer { window.close() }
+        _ = try await list(panel, rows: 6)
+        #expect(panel.workflow.files.rows.map(\.id) == [
+            .group(.changes), .directory("src", group: .changes), .file("src/a.txt"), .file("src/b.txt"),
+            .group(.unversioned), .file("notes.txt"),
+        ])
+        #expect(checkboxes(panel).map(\.state) == [.on, .on, .on, .on, .off, .off])
     }
 
     /// Кнопки панели без названия (значки, флажки строк дерева) — с подсказкой и названием для VoiceOver.
-    @Test func textlessButtonsHaveTooltipsAndLabels() async {
-        let (_, panel, _) = await makePanel()
-        let outline = outline(panel)
-        // Строки создаются лениво: материализуем все, чтобы флажки попали в иерархию.
-        for row in 0..<outline.numberOfRows { _ = outline.view(atColumn: 0, row: row, makeIfNecessary: true) }
+    @Test func textlessButtonsHaveTooltipsAndLabels() async throws {
+        let (_, panel, _, _) = try await makePanel()
+        _ = try await list(panel, rows: 6)
         let buttons = ButtonTooltipAudit.textlessButtons(in: panel)
-        #expect(buttons.count >= 5 + 1 + outline.numberOfRows)
+        #expect(buttons.count >= 5 + 1 + 6)
         #expect(ButtonTooltipAudit.violations(in: panel) == [])
         // Все значки панели подсвечиваются под курсором; флажки строк — нет.
         #expect(ButtonTooltipAudit.iconButtons(in: panel).count == 6)
@@ -171,95 +355,61 @@ private final class NoLayoutStore: WindowLayoutStore {
         #expect(toolbar == [
             "Refresh", "Rollback… (⌥⌘Z)", "Show Diff (⌘D)", "Expand All", "Collapse All", "Commit Message History",
         ])
-        let cell = outline.view(atColumn: 0, row: 2, makeIfNecessary: true) as! ChangeTreeCellView
-        #expect(cell.checkbox.toolTip == "Include in Commit")
-        #expect(cell.checkbox.accessibilityLabel() == "Include in Commit")
+        #expect(checkboxes(panel).allSatisfy { $0.accessibilityLabel() == "Include in Commit" })
     }
 
-    @Test func checkboxAndSpaceToggleInclusion() async {
-        let (_, panel, window) = await makePanel()
-        let outline = outline(panel)
-        let cell = outline.view(atColumn: 0, row: 2, makeIfNecessary: true) as! ChangeTreeCellView
-        cell.checkbox.performClick(nil)
+    @Test func checkboxAndSpaceToggleInclusion() async throws {
+        let (_, panel, window, _) = try await makePanel()
+        defer { window.close() }
+        let list = try await list(panel, rows: 6)
+        checkboxes(panel)[2].performClick(nil)
         #expect(panel.workflow.inclusion.included == ["src/b.txt"])
-        await settle()
-        let group = outline.view(atColumn: 0, row: 0, makeIfNecessary: true) as! ChangeTreeCellView
-        #expect(group.checkbox.state == .mixed)
+        try await pause()
+        #expect(checkboxes(panel).map(\.state) == [.mixed, .mixed, .off, .on, .off, .off])
 
-        outline.selectRowIndexes(IndexSet(integer: 5), byExtendingSelection: false)
-        window.makeFirstResponder(outline)
-        outline.keyDown(with: NSEvent.keyEvent(
-            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
-            context: nil, characters: " ", charactersIgnoringModifiers: " ", isARepeat: false, keyCode: 49)!)
+        window.makeFirstResponder(list)
+        list.selectRowIndexes([5], byExtendingSelection: false)
+        try await pause()
+        try await press(" ", keyCode: 49, in: window)
         #expect(panel.workflow.inclusion.included == ["src/b.txt", "notes.txt"])
+        list.selectRowIndexes([2, 5], byExtendingSelection: false)
+        try await pause()
+        try await press(" ", keyCode: 49, in: window)
+        #expect(panel.workflow.inclusion.included == ["src/a.txt", "src/b.txt", "notes.txt"], "пробел — все выделенные")
     }
 
-    private func arrowEvent(keyCode: UInt16, modifiers: NSEvent.ModifierFlags = []) -> NSEvent {
-        let characters = keyCode == 123 ? "\u{F702}" : "\u{F703}"
-        return NSEvent.keyEvent(
-            with: .keyDown, location: .zero, modifierFlags: modifiers.union([.numericPad, .function]), timestamp: 0,
-            windowNumber: 0, context: nil, characters: characters, charactersIgnoringModifiers: characters,
-            isARepeat: false, keyCode: keyCode)!
-    }
-
-    private func arrow(_ outline: NSOutlineView, keyCode: UInt16) {
-        outline.keyDown(with: arrowEvent(keyCode: keyCode))
-    }
-
-    @Test func arrowsWalkTheChangeTreeLikeJetBrains() async {
-        let (_, panel, window) = await makePanel()
+    @Test func arrowsFoldGroupsAndDirectories() async throws {
+        let (_, panel, window, _) = try await makePanel()
         defer { window.close() }
-        let outline = outline(panel)
-        outline.selectRowIndexes(IndexSet(integer: 2), byExtendingSelection: false)  // src/a.txt
-        var selectionChanges = 0
-        let observer = NotificationCenter.default.addObserver(
-            forName: NSOutlineView.selectionDidChangeNotification, object: outline, queue: nil
-        ) { _ in MainActor.assumeIsolated { selectionChanges += 1 } }
-        defer { NotificationCenter.default.removeObserver(observer) }
-
-        arrow(outline, keyCode: 124)
-        #expect(outline.selectedRowIndexes == [3], "→ на файле — следующая строка, как ↓")
-        outline.selectRowIndexes(IndexSet(integer: 2), byExtendingSelection: false)
-        selectionChanges = 0
-        arrow(outline, keyCode: 123)
-        #expect(outline.selectedRowIndexes == [1], "← на файле — родитель")
-        #expect(selectionChanges == 1, "переход — обычная смена выделения, как ↓")
-        arrow(outline, keyCode: 123)
-        #expect(titles(outline) == ["Changes", "src", "Unversioned Files", "notes.txt"])
-        #expect(outline.selectedRowIndexes == [1])
-        arrow(outline, keyCode: 123)
-        #expect(outline.selectedRowIndexes == [0])
-        arrow(outline, keyCode: 124)
-        #expect(outline.selectedRowIndexes == [1], "→ на раскрытой группе — первый ребёнок")
-        arrow(outline, keyCode: 124)
-        #expect(titles(outline) == ["Changes", "src", "a.txt", "b.txt", "Unversioned Files", "notes.txt"])
-        #expect(outline.selectedRowIndexes == [1], "→ на свёрнутом только раскрывает")
-        arrow(outline, keyCode: 124)
-        #expect(outline.selectedRowIndexes == [2])
-
-        outline.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
-        arrow(outline, keyCode: 123)
-        #expect(!outline.isItemExpanded(outline.item(atRow: 0)))
-        arrow(outline, keyCode: 123)
-        #expect(outline.selectedRowIndexes == [0], "верхний уровень — ничего")
+        let table = try await list(panel, rows: 6)
+        window.makeFirstResponder(table)
+        table.selectRowIndexes([2], byExtendingSelection: false)
+        try await pause()
+        let left = "\u{F702}"
+        try await press(left, keyCode: 123, in: window)
+        #expect(panel.workflow.files.selectedRow == .directory("src", group: .changes), "← на файле — родитель")
+        try await press(left, keyCode: 123, in: window)
+        _ = try await list(panel, rows: 4)
+        try await press(left, keyCode: 123, in: window)
+        #expect(panel.workflow.files.selectedRow == .group(.changes))
+        try await press(left, keyCode: 123, in: window)
+        _ = try await list(panel, rows: 3)
     }
 
-    @Test func changeTreeArrowRuleNeedsSingleSelectionAndNoModifiers() async {
-        let (_, panel, window) = await makePanel()
+    @Test func contextMenuActsOnTheClickedRows() async throws {
+        let (_, panel, window, context) = try await makePanel()
         defer { window.close() }
-        let outline = outline(panel)
-        outline.selectRowIndexes(IndexSet([2, 3]), byExtendingSelection: false)
-        arrow(outline, keyCode: 123)
-        #expect(outline.selectedRowIndexes == [2, 3])
-        outline.selectRowIndexes(IndexSet(integer: 2), byExtendingSelection: false)
-        for modifiers: NSEvent.ModifierFlags in [.command, .option, .shift, .control] {
-            #expect(!outline.handleTreeArrow(arrowEvent(keyCode: 123, modifiers: modifiers)))
-        }
-        #expect(outline.selectedRowIndexes == [2])
+        let items = panel.menuItems(for: [.directory("src", group: .changes)])
+        #expect(items.map(\.title) == ["Show Diff", "Include in Commit", "Exclude from Commit", "Rollback…", "Refresh"])
+        #expect(items.map(\.isEnabled) == [false, true, true, true, true], "у каталога диффа нет")
+        items[2].action()
+        #expect(panel.workflow.inclusion.included.isEmpty)
+        panel.menuItems(for: [.file("notes.txt")])[0].action()
+        #expect(context.editor.diff == .localChanges("notes.txt"))
     }
 
-    @Test func messageEnablesCommitAndCommitAndPushRuns() async {
-        let (git, panel, _) = await makePanel()
+    @Test func messageEnablesCommitAndCommitAndPushRuns() async throws {
+        let (git, panel, _, _) = try await makePanel()
         let commitButton = panel.descendants(of: NSButton.self).first { $0.title == "Commit" }!
         #expect(!commitButton.isEnabled)
         let text = panel.descendants(of: CommitMessageTextView.self).first!
@@ -280,12 +430,12 @@ private final class NoLayoutStore: WindowLayoutStore {
         #expect(await git.state.pushes.isEmpty)
         await settle()
         #expect(text.string.isEmpty)
-        #expect(titles(outline(panel)) == ["Unversioned Files", "notes.txt"])
+        #expect(panel.workflow.files.rows.map(\.id) == [.group(.unversioned), .file("notes.txt")])
     }
 
     @Test func commitCommandOpensPanelAndFocusesMessage() async {
         let environment = ProjectWindowEnvironment(
-            panels: PanelRegistry.standard.registering([.commitPanel(historyStore: InMemoryCommitMessageHistoryStore())]),
+            panels: PanelRegistry.standard.registering([.commitPanel]),
             layoutStore: NoLayoutStore()
         ) { project in
             Repository(root: RepositoryRoot(path: project.path), git: PanelGit())
@@ -303,20 +453,22 @@ private final class NoLayoutStore: WindowLayoutStore {
 
     /// Баг «дерево обрезано»: разделитель-NSBox без высоты забирал всё свободное место, дерево
     /// сжималось до минимума. Дерево занимает свободную высоту, разделитель — 1 pt, ничего не перекрывается.
-    @Test func treeTakesFreeHeightAndNothingOverlapsIt() async {
-        let (_, panel, window) = await makePanel()
+    @Test func treeTakesFreeHeightAndNothingOverlapsIt() async throws {
+        let (_, panel, window, _) = try await makePanel()
+        _ = try await list(panel, rows: 6)
         for height in [640.0, 900.0, 500.0] {
             window.setContentSize(NSSize(width: 360, height: height))
             panel.layoutSubtreeIfNeeded()
-            let tree = panel.descendants(of: NSScrollView.self).first { $0.documentView is ChangeOutlineView }!
+            let tree = try #require(panel.descendants(of: NSTableView.self).first?.enclosingScrollView)
+            let treeFrame = tree.convert(tree.bounds, to: panel)
             let separator = panel.descendants(of: NSBox.self).first!
             let bottom = panel.subviews.first { $0 is NSStackView && $0.frame.minY == 0 }!
             // Рамка NSBox-разделителя чуть шире линии (отступы), но не растягивается.
             #expect(separator.frame.height <= 6)
-            #expect(tree.frame.height >= height - 28 - bottom.frame.height - 6)
-            #expect(tree.frame.minY >= separator.frame.minY)
-            #expect(tree.frame.height >= 80)
-            #expect(tree.frame.maxY <= panel.bounds.maxY)
+            #expect(treeFrame.height >= height - 28 - bottom.frame.height - 6)
+            #expect(treeFrame.minY >= separator.frame.minY)
+            #expect(treeFrame.height >= 80)
+            #expect(treeFrame.maxY <= panel.bounds.maxY)
         }
     }
 
@@ -326,7 +478,7 @@ private final class NoLayoutStore: WindowLayoutStore {
         let state = PanelGitState()
         await state.clearEntries()
         let environment = ProjectWindowEnvironment(
-            panels: PanelRegistry.standard.registering([.commitPanel(historyStore: InMemoryCommitMessageHistoryStore())]),
+            panels: PanelRegistry.standard.registering([.commitPanel]),
             layoutStore: NoLayoutStore(),
             makeRepository: { project in Repository(root: RepositoryRoot(path: project.path), git: PanelGit(state: state)) },
             makeEditor: { _, repository in EditorSession(files: DiskBackedFiles(state: state), baseline: repository?.reader) })
@@ -343,21 +495,20 @@ private final class NoLayoutStore: WindowLayoutStore {
 
         controller.showCommitPanel(nil)
         var panel: CommitPanelView?
-        for _ in 0..<100 where panel?.workflow.tree.isEmpty != false {
+        for _ in 0..<100 where panel?.workflow.files.sections.isEmpty != false {
             await settle()
             panel = controller.window?.contentView?.descendants(of: CommitPanelView.self).first
         }
         let shown = try #require(panel)
         #expect(!editor.hasUnsavedChanges)
-        #expect(shown.workflow.tree.flatMap(\.files) == ["edited.txt"])
-        #expect(titles(outline(shown)) == ["Changes", "edited.txt"])
+        #expect(shown.workflow.files.files?.map(\.path) == ["edited.txt"])
     }
 
     private func unsavedEditController(idleDelay: Duration) async -> (MainWindowController, PanelGitState) {
         let state = PanelGitState()
         await state.clearEntries()
         var environment = ProjectWindowEnvironment(
-            panels: PanelRegistry.standard.registering([.commitPanel(historyStore: InMemoryCommitMessageHistoryStore())]),
+            panels: PanelRegistry.standard.registering([.commitPanel]),
             layoutStore: NoLayoutStore(),
             makeRepository: { project in Repository(root: RepositoryRoot(path: project.path), git: PanelGit(state: state)) },
             makeEditor: { _, repository in EditorSession(files: DiskBackedFiles(state: state), baseline: repository?.reader) })
@@ -379,7 +530,7 @@ private final class NoLayoutStore: WindowLayoutStore {
     }
 
     private func waitForTree(_ panel: CommitPanelView) async {
-        for _ in 0..<2000 where panel.workflow.tree.isEmpty {
+        for _ in 0..<2000 where panel.workflow.files.sections.isEmpty {
             try? await Task.sleep(for: .milliseconds(1))
         }
         await settle()
@@ -392,7 +543,7 @@ private final class NoLayoutStore: WindowLayoutStore {
         defer { controller.close() }
         let panel = try await openPanel(controller)
         await settle()
-        #expect(panel.workflow.tree.isEmpty)
+        #expect(panel.workflow.files.sections.isEmpty)
         #expect(!panel.emptyLabel.isHidden)
         #expect(panel.emptyLabel.stringValue == "No changes")
 
@@ -403,8 +554,7 @@ private final class NoLayoutStore: WindowLayoutStore {
 
         await waitForTree(panel)
         #expect(!editor.hasUnsavedChanges)
-        #expect(panel.workflow.tree.flatMap(\.files) == ["edited.txt"])
-        #expect(titles(outline(panel)) == ["Changes", "edited.txt"])
+        #expect(panel.workflow.files.files?.map(\.path) == ["edited.txt"])
         #expect(panel.emptyLabel.isHidden)
     }
 
@@ -421,7 +571,7 @@ private final class NoLayoutStore: WindowLayoutStore {
         controller.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification))
         await waitForTree(panel)
         #expect(!editor.hasUnsavedChanges)
-        #expect(panel.workflow.tree.flatMap(\.files) == ["edited.txt"])
+        #expect(panel.workflow.files.files?.map(\.path) == ["edited.txt"])
     }
 }
 

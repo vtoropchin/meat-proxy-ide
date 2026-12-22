@@ -95,7 +95,7 @@ private final class NoLayoutStore: WindowLayoutStore {
 
     private func makeWindow(_ git: PushWindowGit, name: String = "pushdemo") async -> MainWindowController {
         let environment = ProjectWindowEnvironment(
-            panels: PanelRegistry.standard.registering([.commitPanel(historyStore: InMemoryCommitMessageHistoryStore())]),
+            panels: PanelRegistry.standard.registering([.commitPanel]),
             layoutStore: NoLayoutStore()
         ) { project in Repository(root: RepositoryRoot(path: project.path), git: git) }
         let controller = MainWindowController(project: ProjectLocation(path: "/tmp/\(name)"), environment: environment)
@@ -239,24 +239,32 @@ private final class NoLayoutStore: WindowLayoutStore {
         push.close()
     }
 
-    @Test func fileOpensADiffWindowThatStepsThroughTheFiles() async throws {
+    @Test func fileOpensTheMainWindowDiffTabThatStepsThroughTheFiles() async throws {
         let window = await makeWindow(PushWindowGit(), name: "pushdiff")
         defer { window.close() }
-        PushWindows.show(in: window.context, projectWindow: window.window)
+        let context = window.context
+        PushWindows.show(in: context, projectWindow: window.window)
         let push = try #require(pushController(window))
         await settle { push.model.files.files != nil }
+        var broughtToFront = 0
+        context.bringWindowToFront = { broughtToFront += 1 }
         push.openDiff("a.txt")
-        let diff = try #require(push.openDiffWindow)
-        #expect(diff.window?.title == "Diff: a.txt")
-        #expect(diff.viewer.source == .range(base: ObjectID("c0"), head: ObjectID("c2"), "a.txt", oldPath: nil))
-        let navigation = try #require(diff.viewer.view.fileNavigation)
+        let tab = try #require(context.editor.diff)
+        #expect(tab.source(in: nil) == .range(base: ObjectID("c0"), head: ObjectID("c2"), "a.txt", oldPath: nil))
+        #expect(tab.title == "a.txt @ 2 commits")
+        #expect(context.editor.selectedTab == .diff && context.editor.diffFocusRequests == 1 && broughtToFront == 1)
+        #expect(push.window?.isVisible == true, "окно Push остаётся открытым")
+        let navigation = try #require(context.diffNavigation(for: tab))
         #expect(navigation.neighborName(.backward) == nil && navigation.neighborName(.forward) == "b.txt")
         navigation.open(.forward)
-        #expect(diff.viewer.source?.path == "b.txt" && push.model.files.selectedFile == "b.txt")
-        diff.window?.cancelOperation(nil)
-        #expect(diff.window?.isVisible == false, "Esc закрывает окно диффа")
+        #expect(context.editor.diff?.path == "b.txt" && push.model.files.selectedFile == "b.txt")
+
+        // Выбран другой набор коммитов: соседей у прежней вкладки нет.
+        push.model.select(.commit(ObjectID("c1")))
+        #expect(navigation.neighborName(.forward) == nil && context.diffNavigation(for: tab) == nil)
         push.close()
-        #expect(diff.window?.isVisible == false, "дифф закрывается вместе с окном Push")
+        #expect(context.editor.diff?.path == "b.txt", "вкладка переживает окно Push")
+        #expect(context.diffNavigations[.push] == nil)
     }
 
     // MARK: Force Push и кнопки (C4)

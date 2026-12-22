@@ -105,10 +105,10 @@ private struct CommitGit: GitClient {
     @Test func saveAndRefreshShowsFilesChangedOnlyInTheEditorBuffer() async {
         let git = CommitGit()
         let (workflow, saves) = await makeWorkflowWithEditorBuffer(git)
-        #expect(workflow.tree.isEmpty)
+        #expect(workflow.files.sections.isEmpty)
         await workflow.saveAndRefresh()
         #expect(saves() == 1)
-        #expect(workflow.tree.flatMap(\.files) == ["buffer.txt"])
+        #expect(workflow.files.files?.map(\.path) == ["buffer.txt"])
         #expect(workflow.inclusion.included == ["buffer.txt"])
     }
 
@@ -155,7 +155,7 @@ private struct CommitGit: GitClient {
         await workflow.saveAndRefresh()
         #expect(workflow.outcome == .failed(message: "Could not save buffer.txt"))
         // Панель всё равно показывает изменения, найденные git.
-        #expect(workflow.tree.flatMap(\.files) == ["buffer.txt"])
+        #expect(workflow.files.files?.map(\.path) == ["buffer.txt"])
     }
 
     @Test func commitIsBlockedWhileSaveAndRefreshIsRunning() async {
@@ -189,7 +189,7 @@ private struct CommitGit: GitClient {
     @Test func commitsSelectedFilesAndRemembersMessage() async {
         let store = InMemoryCommitMessageHistoryStore()
         let (git, workflow) = await makeWorkflow(entries, store: store)
-        #expect(workflow.tree.map(\.title) == ["Changes", "Unversioned Files"])
+        #expect(workflow.files.sections.map(\.group?.title) == ["Changes", "Unversioned Files"])
         #expect(workflow.inclusion.included == ["src/a.txt", "src/b.txt"])
         #expect(!workflow.canCommit)
 
@@ -209,7 +209,7 @@ private struct CommitGit: GitClient {
         #expect(workflow.history.messages == ["Fix things"])
         #expect(store.loadMessages(for: RepositoryRoot(path: "/repo")) == ["Fix things"])
         // Незакоммиченный файл остался в дереве и выключенным.
-        #expect(workflow.tree.flatMap(\.files) == ["src/b.txt"])
+        #expect(workflow.files.files?.map(\.path) == ["src/b.txt"])
         #expect(workflow.inclusion.included.isEmpty)
         #expect(await git.state.pushes.isEmpty)
     }
@@ -282,9 +282,9 @@ private struct CommitGit: GitClient {
         let (git, workflow) = await makeWorkflow(entries)
         await git.state.set(WorkingTreeStatus(branch: BranchStatus(head: ObjectID("h0"), name: "main"), entries: []))
         workflow.sync()
-        #expect(workflow.tree.count == 2)
+        #expect(workflow.files.sections.count == 2)
         await workflow.repository.refresh()
         workflow.sync()
-        #expect(workflow.tree.isEmpty)
+        #expect(workflow.files.sections.isEmpty)
     }
 }

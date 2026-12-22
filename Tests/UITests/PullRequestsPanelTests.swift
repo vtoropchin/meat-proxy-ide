@@ -83,10 +83,10 @@ private func makeModel(
 
 private let changedFiles = ["src/a.txt", "src/b.txt", "z.txt"].map { CommitFile(path: RepoPath($0), change: .modified) }
 
-private func prTab(_ path: RepoPath) -> CommitDiffTab {
-    CommitDiffTab(
-        commit: ObjectID(headSHA), path: path,
-        pullRequest: PullRequestDiffOrigin(number: 4, kind: .github, base: ObjectID(baseSHA)))
+private func prTab(_ path: RepoPath) -> DiffTab {
+    DiffTab(
+        .pullRequest(number: 4, kind: .github, base: ObjectID(baseSHA), head: ObjectID(headSHA)), path: path,
+        list: .pullRequests)
 }
 
 /// Окно проекта с открытой панелью Pull Requests и выбранным PR #4.
@@ -198,7 +198,7 @@ private func waitUntil(_ condition: @MainActor () -> Bool) async {
         view.frame = NSRect(x: 0, y: 0, width: 360, height: 600)
         view.layoutSubtreeIfNeeded()
         #expect(view.fittingSize.width > 0)
-        #expect(model.diffTab(for: "z.txt")?.source == .range(base: ObjectID(baseSHA), head: ObjectID(headSHA), "z.txt"))
+        #expect(model.diffTab(for: "z.txt")?.source(in: nil) == .range(base: ObjectID(baseSHA), head: ObjectID(headSHA), "z.txt"))
     }
 
     @Test func openingFileShowsRangeDiffInTheSharedPreviewTab() async throws {
@@ -206,24 +206,24 @@ private func waitUntil(_ condition: @MainActor () -> Bool) async {
         defer { controller.close() }
         let context = controller.context
         #expect(panel.model.fileList.mode === context.commitFileListMode, "режим списка общий с Git log")
-        context.openCommitDiff(ObjectID("abc"), "log.txt")
+        context.openDiff(.commit(ObjectID("abc"), "log.txt"))
 
         panel.openDiff(path: "src/a.txt")
-        #expect(context.editor.commitDiff == prTab("src/a.txt"))
-        #expect(context.editor.commitDiff?.source
+        #expect(context.editor.diff == prTab("src/a.txt"))
+        #expect(context.editor.diff?.source(in: nil)
             == .range(base: ObjectID(baseSHA), head: ObjectID(headSHA), "src/a.txt"))
-        #expect(context.editor.commitDiff?.title == "a.txt @ #4")
-        #expect(context.editor.commitDiff?.toolTip == "src/a.txt\nPR #4")
-        #expect(context.editor.tabs == [.commitDiff], "вкладка коммита заменена, второй нет")
-        #expect(context.editor.selectedTab == .commitDiff)
+        #expect(context.editor.diff?.title == "a.txt @ #4")
+        #expect(context.editor.diff?.toolTip == "src/a.txt\nPR #4")
+        #expect(context.editor.tabs == [.diff], "вкладка коммита заменена, второй нет")
+        #expect(context.editor.selectedTab == .diff)
 
         panel.openDiff(path: "z.txt")
-        #expect(context.editor.commitDiff == prTab("z.txt"))
-        #expect(context.editor.tabs == [.commitDiff])
+        #expect(context.editor.diff == prTab("z.txt"))
+        #expect(context.editor.tabs == [.diff])
 
         // Другой PR (снятый выбор) вкладку не закрывает и соседей ей не даёт.
         await panel.model.select(nil)
-        #expect(context.editor.commitDiff == prTab("z.txt"))
+        #expect(context.editor.diff == prTab("z.txt"))
         #expect(context.diffNavigation(for: prTab("z.txt")) == nil)
     }
 
@@ -232,8 +232,8 @@ private func waitUntil(_ condition: @MainActor () -> Bool) async {
         defer { controller.close() }
         let context = controller.context
         var logRequests: [RepoPath] = []
-        context.commitDiffNavigation = { _, path in
-            logRequests.append(path)
+        context.diffNavigations[.log] = { tab in
+            logRequests.append(tab.path)
             return nil
         }
         panel.openDiff(path: "src/a.txt")
@@ -245,7 +245,7 @@ private func waitUntil(_ condition: @MainActor () -> Bool) async {
 
         navigation.open(.forward)
         #expect(panel.model.fileList.selectedFile == "src/b.txt", "выделение списка следует за вкладкой")
-        #expect(context.editor.commitDiff == prTab("src/b.txt"))
+        #expect(context.editor.diff == prTab("src/b.txt"))
 
         // Свёрнутый каталог и плоский режим меняют соседей открытой вкладки.
         let last = try #require(context.diffNavigation(for: prTab("z.txt")))
@@ -255,7 +255,7 @@ private func waitUntil(_ condition: @MainActor () -> Bool) async {
         context.commitFileListMode.toggle()
         #expect(last.neighborName(.backward) == "b.txt")
 
-        #expect(context.diffNavigation(for: CommitDiffTab(commit: ObjectID(headSHA), path: "z.txt")) == nil)
+        #expect(context.diffNavigation(for: DiffTab.commit(ObjectID(headSHA), "z.txt")) == nil)
         #expect(logRequests == ["z.txt"], "вкладка коммита спрашивает лог")
     }
 
@@ -278,24 +278,24 @@ private func waitUntil(_ condition: @MainActor () -> Bool) async {
         list.selectRowIndexes([0], byExtendingSelection: false)
         try await pause()
         #expect(panel.model.fileList.selectedRow == .directory("src"))
-        #expect(context.editor.commitDiff == nil, "каталог дифф не открывает")
+        #expect(context.editor.diff == nil, "каталог дифф не открывает")
 
         let down = "\u{F701}"
         try await pressKey(down, keyCode: 125, flags: [.numericPad, .function], in: window)
-        #expect(context.editor.commitDiff == prTab("src/a.txt"))
+        #expect(context.editor.diff == prTab("src/a.txt"))
         #expect(window.firstResponder === list, "фокус остаётся в списке")
 
-        context.editor.closeCommitDiff()
+        context.editor.closeDiff()
         try await pressKey("\r", keyCode: 36, in: window)
-        #expect(context.editor.commitDiff == prTab("src/a.txt"), "Enter открывает закрытую вкладку снова")
+        #expect(context.editor.diff == prTab("src/a.txt"), "Enter открывает закрытую вкладку снова")
 
         // Обновление списка с теми же OID: выделение и вкладка на месте.
         await panel.model.load()
         #expect(panel.model.fileList.selectedFile == "src/a.txt")
-        #expect(context.editor.commitDiff == prTab("src/a.txt"))
+        #expect(context.editor.diff == prTab("src/a.txt"))
         _ = try await fileList(in: panel, rows: 4)
         try await pressKey(down, keyCode: 125, flags: [.numericPad, .function], in: window)
-        #expect(context.editor.commitDiff == prTab("src/b.txt"))
+        #expect(context.editor.diff == prTab("src/b.txt"))
     }
 
     @Test func browserLinksAreHTTPOnly() {

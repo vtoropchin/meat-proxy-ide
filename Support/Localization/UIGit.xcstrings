@@ -1190,17 +1190,6 @@
         }
       }
     },
-    "Diff: %@" : {
-      "comment" : "Diff window title with file path",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diff: %@"
-          }
-        }
-      }
-    },
     "Dismiss" : {
       "comment" : "Accessibility label of the close button of an error bar",
       "localizations" : {

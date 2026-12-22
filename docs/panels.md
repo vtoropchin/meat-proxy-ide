@@ -95,8 +95,10 @@
 - `openFile: (RepoPath) -> Void` — открыть файл в редакторе. По умолчанию ничего не делает;
   редактор ставит его в `setEditorArea` (`context.openFile = { path in ... }`), а дерево проекта,
   поиск и лог вызывают;
-- `openCommitDiff: (ObjectID, RepoPath) -> Void` — показать дифф файла коммита в центральной
-  области (лог). По умолчанию — preview-вкладка `editor.showCommitDiff`.
+- `openDiff: (DiffTab) -> Void` — показать дифф файла в центральной области: любой список
+  изменённых файлов. По умолчанию — preview-вкладка `editor.showDiff`;
+- `commitWorkflow: CommitWorkflow?` — изменения, выбор файлов и строк для коммита: общий для панели
+  коммита и вкладки диффа локальных изменений.
 
 ## Центральная область (редактор)
 
@@ -117,7 +119,8 @@ registry.setEditorArea { context in NSHostingView(rootView: EditorAreaView(conte
 
 | Кому | Как |
 |---|---|
-| Лог — дифф файла коммита | `context.openCommitDiff(commit, path)` → `EditorSession.showCommitDiff`: одна preview-вкладка на окно после вкладок файлов (`EditorSession.tabs`, выбор — `selectedTab`, `EditorTab.commitDiff`); другой файл/коммит заменяет её содержимое, тот же — только выбирает. Вью — `CommitDiffPane` (встроенный `DiffViewerController`, `DiffSource.commit`, только просмотр): открытие из лога фокус не забирает, щелчок по вкладке (`EditorPanesContainer.focusCommitDiff`) или по диффу — забирает; с фокусом F7/⇧F7 (на краю диффа — соседний файл списка файлов коммита: `ProjectContext.commitDiffNavigation` ставит панель лога, `DiffViewerView.fileNavigation`), ⌘W закрывает вкладку |
+| Дифф файла из любого списка (коммит, лог, PR/MR, Push) | `context.openDiff(DiffTab)` → `EditorSession.showDiff`: одна preview-вкладка на окно после вкладок файлов (`EditorSession.tabs`, выбор — `selectedTab`, `EditorTab.diff`); другой дифф заменяет её содержимое, тот же — только выбирает. Источник — `DiffTab.content`, список, из которого открыта, — `DiffTab.list`. Вью — `DiffPane` (встроенный `DiffViewerController`; флажки строк — только у локальных изменений): открытие из списка фокус не забирает, щелчок по вкладке и `EditorSession.requestDiffFocus` — забирают; F7/⇧F7 на краю диффа — соседний файл списка (`ProjectContext.diffNavigations[list]` ставит панель или окно списка), ⌘W закрывает вкладку. Отдельных окон диффа нет |
+| Список изменённых файлов | `CommitFilesList` + `CommitFileListState` (`setFiles` либо `setSections` с группами): дерево или плоский список, режим общий на приложение; флажки — `inclusion`, контекстное меню — `menu` |
 | Дерево проекта, Find in Files, коммит — открыть файл | `await context.editor.open(path, at: TextPosition(line: 12, column: 5))`; позиция необязательна, уже открытый файл выбирается |
 | Подсветка синтаксиса (tree-sitter) | модуль `Syntax`: `TreeSitterHighlighter` реализует порт `SyntaxHighlighting` (спаны в UTF-16 + `SyntaxKind` → токены `syntax*`). Main создаёт экземпляр для редактора (`EditorSession(files:baseline:highlighter:)` в `makeEditor`) и отдельный для диффа — `DiffViewerController.defaultHighlighter`: у каждого свой кэш деревьев и своя очередь (diff-вьюеры, созданные панелями сами, берут его по умолчанию; явно — `DiffViewerController(reader:highlighter:)`). Без него текст одним цветом. Новый язык: грамматика в `Package.swift` (если манифест upstream не подключает внешний сканер — вендорить в цель, как `Sources/TreeSitterDotenv`, `Sources/TreeSitterMake` и `Sources/TreeSitterGitignore`), случай в `SyntaxLanguage` (по расширению, имени файла или shebang — `SyntaxLanguage(path:text:)`), запрос — `scripts/generate-syntax-queries.sh` (уточнения — `scripts/syntax-queries/*.scm`). Bash — `sh`/`bash`/`zsh`, dotfiles оболочек и shebang; dotenv — `.env`, `.env.*`, `*.env`; Make — `Makefile`, `GNUmakefile`, `BSDmakefile`, `*.mk`, `*.mak`, `*.make`; JSON — `*.json`, `*.jsonc`, `*.3dc`; XML — `*.xml`, `*.svg`, `*.plist`, `*.xsd`, `*.xsl`, `*.xslt`; TOML — `*.toml`; Java — `*.java`; C# — `*.cs`, `*.csx`; gitignore — `.gitignore`, `.dockerignore`; `*.asp` разбирается как HTML |
 | Сверка с диском (FSEvents) | подключена: `ProjectContext` вызывает `editor.connect(to: openFiles)` (адаптер `OpenFilesMonitorObserver`: `editorDidOpen` → `track`, `editorDidClose` → `untrack`, `editorDidChangeUnsavedState` → `setUnsavedChanges`, `editorDidSave` → `didSave`; монитор хранится слабо; вкладки-заглушки «слишком большой» не сверяются), окно проекта до закрытия выполняет `editor.followDiskChanges(of: openFiles)`: `reload` → `reloadFromDisk`, `deleted` → `fileDeletedOnDisk` (чистая вкладка закрывается, с правками — пометка «удалён») |

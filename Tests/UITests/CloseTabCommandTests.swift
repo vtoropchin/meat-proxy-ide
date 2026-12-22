@@ -71,8 +71,8 @@ private struct MemoryFiles: TextFileAccess {
         defer { window.close() }
         let editor = window.context.editor
         await editor.open("a.swift")
-        editor.showCommitDiff(ObjectID("abc"), "x.swift")
-        #expect(editor.selectedTab == .commitDiff)
+        editor.showDiff(.commit(ObjectID("abc"), "x.swift"))
+        #expect(editor.selectedTab == .diff)
         // Фокус не во вкладке диффа (поле ввода, как список лога): ⌘W всё равно закрывает выбранную вкладку.
         let field = NSTextField()
         window.window?.contentView?.addSubview(field)
@@ -81,7 +81,7 @@ private struct MemoryFiles: TextFileAccess {
 
         #expect(commands.perform(.closeTab))
         await settle()
-        #expect(editor.commitDiff == nil)
+        #expect(editor.diff == nil)
         #expect(editor.documents.map(\.path) == ["a.swift"], "файл остался")
         #expect(window.window?.isVisible == true)
     }

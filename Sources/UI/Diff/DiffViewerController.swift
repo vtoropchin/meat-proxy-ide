@@ -17,6 +17,11 @@ public final class DiffViewerController {
         return document.supportsPartialSelection ? .lines(view.selection) : .wholeFile
     }
 
+    /// Выбор для загруженного документа: спрашивается в момент показа, поэтому владелец выбора
+    /// (модель коммита) может менять его, пока дифф читается. `nil` — выбраны все изменения, при
+    /// перечитывании — прежний выбор вьюера.
+    public var selectionForDocument: ((DiffSource, DiffDocument) -> DiffSelection)?
+
     /// Подсветка синтаксиса обеих сторон; `nil` — текст одним цветом.
     public var highlighter: (any SyntaxHighlighting)?
 
@@ -42,21 +47,21 @@ public final class DiffViewerController {
         }
     }
 
-    /// Показать дифф источника. `selection` — начальный выбор; по умолчанию все изменения.
-    public func show(_ source: DiffSource, selection: DiffSelection? = nil) {
+    /// Показать дифф источника.
+    public func show(_ source: DiffSource) {
         let sameSource = self.source == source
         self.source = source
         if !sameSource {
             view.showMessage(String(localized: "Loading…", table: "UIGit", comment: "Diff placeholder while loading"), path: source.path, isLoading: true)
         }
-        load(source, selection: selection)
+        load(source)
     }
 
     /// Перечитать текущий источник (например, файл изменился на диске). Выбор переносится
     /// на новый документ по содержимому блоков (`DiffSelection.carried`).
     public func reload() {
         guard let source else { return }
-        load(source, selection: nil, keepSelectionIfUnchanged: true)
+        load(source, keepSelectionIfUnchanged: true)
     }
 
     /// Ожидание текущей загрузки (для тестов и сценариев, которым нужен готовый документ).
@@ -70,7 +75,7 @@ public final class DiffViewerController {
         await syntaxTask?.value
     }
 
-    private func load(_ source: DiffSource, selection: DiffSelection?, keepSelectionIfUnchanged: Bool = false) {
+    private func load(_ source: DiffSource, keepSelectionIfUnchanged: Bool = false) {
         loading?.cancel()
         generation += 1
         let current = generation
@@ -83,21 +88,21 @@ public final class DiffViewerController {
                 result = .failure(error)
             }
             guard let self, self.generation == current, !Task.isCancelled else { return }
-            self.present(result, source: source, selection: selection, keepSelectionIfUnchanged: keepSelectionIfUnchanged)
+            self.present(result, source: source, keepSelectionIfUnchanged: keepSelectionIfUnchanged)
         }
     }
 
     private func present(
-        _ result: Result<DiffLoadResult, any Error>, source: DiffSource, selection: DiffSelection?,
-        keepSelectionIfUnchanged: Bool
+        _ result: Result<DiffLoadResult, any Error>, source: DiffSource, keepSelectionIfUnchanged: Bool
     ) {
         switch result {
         case .success(.document(let document)):
+            let selection = source.allowsSelection ? selectionForDocument?(source, document) : nil
             if keepSelectionIfUnchanged, let old = view.document {
                 if old == document { return }
                 let carried = old.path == document.path && old.supportsPartialSelection
                     ? view.selection.carried(from: old, to: document) : nil
-                view.show(document, selectionEnabled: source.allowsSelection, selection: carried)
+                view.show(document, selectionEnabled: source.allowsSelection, selection: selection ?? carried)
             } else {
                 view.show(document, selectionEnabled: source.allowsSelection, selection: selection)
             }

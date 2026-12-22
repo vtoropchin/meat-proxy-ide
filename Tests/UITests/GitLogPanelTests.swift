@@ -292,9 +292,9 @@ private final class NoLayoutStore: WindowLayoutStore {
         let ids = [1, 2, 3].map { panel.model.commit(atRow: $0).id }
 
         panel.openDiff(path: "a.txt")
-        #expect(context.editor.commitDiff == CommitDiffTab(commit: ids[0], path: "a.txt", oldest: ids[2], count: 3))
-        #expect(context.editor.commitDiff?.title == "a.txt @ 3 commits")
-        #expect(context.editor.selectedTab == .commitDiff)
+        #expect(context.editor.diff == DiffTab(.commits(oldest: ids[2], newest: ids[0], count: 3), path: "a.txt", list: .log))
+        #expect(context.editor.diff?.title == "a.txt @ 3 commits")
+        #expect(context.editor.selectedTab == .diff)
     }
 
     /// Приёмка «50k листается плавно»: таблица виртуализирована (создаются вью только видимых
@@ -384,30 +384,31 @@ private final class NoLayoutStore: WindowLayoutStore {
         defer { window.close() }
         let commit = panel.model.commit(atRow: 1).id
 
-        panel.openDiff(commit: commit, path: "a.txt")
-        #expect(context.editor.commitDiff == CommitDiffTab(commit: commit, path: "a.txt"))
-        #expect(context.editor.selectedTab == .commitDiff)
-        #expect(ChangeDiffWindows.controller(for: context) == nil, "отдельного окна диффа нет")
+        panel.model.select(commit)
+        panel.openDiff(path: "a.txt")
+        #expect(context.editor.diff == DiffTab.commit(commit, "a.txt"))
+        #expect(context.editor.selectedTab == .diff)
 
         // Следующий выбор заменяет содержимое той же вкладки.
         let other = panel.model.commit(atRow: 2).id
-        panel.openDiff(commit: other, path: "b.txt")
-        #expect(context.editor.tabs == [.commitDiff])
-        #expect(context.editor.commitDiff == CommitDiffTab(commit: other, path: "b.txt"))
+        panel.model.select(other)
+        panel.openDiff(path: "b.txt")
+        #expect(context.editor.tabs == [.diff])
+        #expect(context.editor.diff == DiffTab.commit(other, "b.txt"))
 
         // Закрытая вкладка открывается следующим выбором.
-        context.editor.closeCommitDiff()
-        panel.openDiff(commit: other, path: "b.txt")
-        #expect(context.editor.selectedTab == .commitDiff)
+        context.editor.closeDiff()
+        panel.openDiff(path: "b.txt")
+        #expect(context.editor.selectedTab == .diff)
     }
 
     @Test func projectContextRoutesCommitDiffThroughReplaceableHandler() {
         let context = makeContext()
-        var opened: [CommitDiffTab] = []
-        context.openCommitDiff = { opened.append(CommitDiffTab(commit: $0, path: $1)) }
-        context.openCommitDiff(ObjectID("abc"), "x")
-        #expect(opened == [CommitDiffTab(commit: ObjectID("abc"), path: "x")])
-        #expect(context.editor.commitDiff == nil)
+        var opened: [DiffTab] = []
+        context.openDiff = { opened.append($0) }
+        context.openDiff(.commit(ObjectID("abc"), "x"))
+        #expect(opened == [DiffTab.commit(ObjectID("abc"), "x")])
+        #expect(context.editor.diff == nil)
     }
 
     // MARK: - Фокус списка файлов
@@ -462,14 +463,14 @@ private final class NoLayoutStore: WindowLayoutStore {
         #expect(window.firstResponder === list, "щелчок по файлу отдаёт фокус списку файлов")
         list.selectRowIndexes([0], byExtendingSelection: false)  // выбор строки тем же щелчком
         for _ in 0..<10 { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(context.editor.commitDiff == CommitDiffTab(commit: commit, path: "a.txt"))
+        #expect(context.editor.diff == DiffTab.commit(commit, "a.txt"))
 
         try await pressDownArrow(in: window)
         #expect(list.selectedRow == 1)
         #expect(panel.tableView.selectedRow == 1, "выбранный коммит не меняется")
         #expect(panel.model.selection == commit)
-        #expect(context.editor.commitDiff == CommitDiffTab(commit: commit, path: "b.txt"))
-        #expect(context.editor.tabs == [.commitDiff], "та же preview-вкладка")
+        #expect(context.editor.diff == DiffTab.commit(commit, "b.txt"))
+        #expect(context.editor.tabs == [.diff], "та же preview-вкладка")
 
         // Повторный щелчок по уже выбранной строке, когда фокус в коммитах.
         window.makeFirstResponder(panel.tableView)
@@ -503,7 +504,7 @@ private final class NoLayoutStore: WindowLayoutStore {
         list.selectRowIndexes([0], byExtendingSelection: false)
         for _ in 0..<10 { try await Task.sleep(for: .milliseconds(10)) }
         #expect(panel.model.selectedFileRow == .directory("src"))
-        #expect(context.editor.commitDiff == nil, "каталог дифф не открывает")
+        #expect(context.editor.diff == nil, "каталог дифф не открывает")
 
         try await pressKey("\u{F702}", keyCode: 123, in: window)
         #expect(panel.model.collapsedDirectories == ["src"], "← сворачивает")
@@ -514,13 +515,13 @@ private final class NoLayoutStore: WindowLayoutStore {
 
         try await pressKey("\r", keyCode: 36, in: window)
         #expect(panel.model.collapsedDirectories == ["src"], "Enter на каталоге сворачивает")
-        #expect(context.editor.commitDiff == nil)
+        #expect(context.editor.diff == nil)
         try await pressKey("\r", keyCode: 36, in: window)
         _ = try await fileList(in: panel, rows: 4)
 
         try await pressDownArrow(in: window)
         #expect(panel.model.selectedFileRow == .file("src/a.txt"))
-        #expect(context.editor.commitDiff == CommitDiffTab(commit: commit, path: "src/a.txt"))
+        #expect(context.editor.diff == DiffTab.commit(commit, "src/a.txt"))
     }
 
     @Test func treeListArrowsWalkToFirstChildAndBackToParent() async throws {
@@ -541,14 +542,14 @@ private final class NoLayoutStore: WindowLayoutStore {
         try await pressKey(right.0, keyCode: right.1, in: window)
         #expect(panel.model.selectedFileRow == .file("src/a.txt"), "→ на раскрытом — первый ребёнок")
         #expect(list.selectedRow == 1)
-        #expect(context.editor.commitDiff == CommitDiffTab(commit: commit, path: "src/a.txt"), "дифф открыт, как по ↓")
+        #expect(context.editor.diff == DiffTab.commit(commit, "src/a.txt"), "дифф открыт, как по ↓")
         #expect(panel.tableView.selectedRow == 1)
 
         try await pressKey(right.0, keyCode: right.1, in: window)
         #expect(panel.model.selectedFileRow == .file("src/b.txt"), "→ на файле — следующая строка")
         try await pressKey(right.0, keyCode: right.1, in: window)
         #expect(panel.model.selectedFileRow == .file("z.txt"), "→ уходит на уровень выше")
-        #expect(context.editor.commitDiff == CommitDiffTab(commit: commit, path: "z.txt"))
+        #expect(context.editor.diff == DiffTab.commit(commit, "z.txt"))
         try await pressKey(right.0, keyCode: right.1, in: window)
         #expect(panel.model.selectedFileRow == .file("z.txt"), "последняя строка — ничего")
         list.selectRowIndexes([1], byExtendingSelection: false)

@@ -457,15 +457,13 @@ extension EditorPane: NSMenuItemValidation {
     }
 
     @objc func showDiff(_ sender: Any?) {
-        guard let context = projectContext else { return }
-        ChangeDiffWindows.show(document.path, in: context, projectWindow: window)
+        projectContext?.showLocalDiff(document.path)
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         if let symbolResult = validateSymbolItem(menuItem) { return symbolResult }
         guard menuItem.action == #selector(showDiff(_:)) else { return true }
-        guard let context = projectContext else { return false }
-        return ChangeDiffWindows.source(for: document.path, in: context.repository?.status) != nil
+        return projectContext?.hasLocalDiff(document.path) == true
     }
 }
 

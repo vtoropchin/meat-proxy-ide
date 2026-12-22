@@ -2,17 +2,11 @@ import AppKit
 import Core
 
 extension PanelDescriptor {
-    /// Панель коммита (слева, вместо заглушки `.commit`). История сообщений хранится
-    /// по проекту в `historyStore` (реализация — в Main).
-    public static func commitPanel(historyStore: any CommitMessageHistoryStore) -> PanelDescriptor {
+    /// Панель коммита (слева, вместо заглушки `.commit`) поверх `ProjectContext.commitWorkflow`.
+    public static var commitPanel: PanelDescriptor {
         PanelDescriptor(id: .commit, title: String(localized: "Commit", table: "UIGit", comment: "Tool window title"), zone: .left, order: 200, icon: .octicon(.gitCommit)) { context in
-            guard let repository = context.repository else { return NSView() }
-            let editor = context.editor
-            let view = CommitPanelView(
-                workflow: CommitWorkflow(
-                    repository: repository, historyStore: historyStore,
-                    saveOpenFiles: { await editor.saveAllFailures() }),
-                sourceJump: context.diffSourceJump)
+            guard let workflow = context.commitWorkflow else { return NSView() }
+            let view = CommitPanelView(workflow: workflow, context: context)
             view.onPushRequested = { [weak context] in
                 guard let branches = context?.branches else { return }
                 Task { if await !branches.push() { NSSound.beep() } }

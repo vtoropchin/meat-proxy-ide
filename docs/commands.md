@@ -81,14 +81,14 @@ App, File, Edit, View, Navigate, Git, Window, Help (пустые не показ
 | Settings… | `settings` | ⌘, | меню приложения (первый пункт): окно настроек, одно на приложение; вкладка General — язык интерфейса (System / English / Русский), после смены — предложение перезапуска; вкладка Git — защищённые ветки для Force Push (по умолчанию `main, master`, через запятую, `*` — любые символы; `PushSettingsModel`). Слот «Настройки» `AppCommands`, `Command.settings` в `Sources/UI/Settings`, [docs/localization.md](localization.md) |
 | Commit… | `commit` | ⌘K | открывает панель Commit |
 | Commit and Push… | `commitAndPush` | ⌥⌘K | коммит, затем окно Push Commits (пуш не выполняется сразу) |
-| Push… | `push` | ⇧⌘K | окно «Push Commits to <проект>»: отдельное окно на окно проекта, повторный вызов выводит его вперёд. Слева ветка → remote : ветка назначения (поле редактируется; «New» — на remote её нет) и исходящие коммиты (до 1000), справа файлы выбранного коммита (дерево/список, как в Git log) и полное сообщение; строка ветки — файлы всего диапазона. Двойной щелчок или Enter по файлу — окно диффа (F7/⇧F7 идут к соседним файлам, Esc закрывает); выбор строки дифф не открывает. Push (Return) отправляет `<ветка>:<назначение>` без подтверждения, у ветки без upstream ставит его; отдельная кнопка Force Push… — `--force-with-lease` только после подтверждения (для защищённой ветки недоступна, причина — в подсказке). Флажок «Push tags»: All (`--tags`) или Current Branch (`--follow-tags`), выбор запоминается. Отказ git показывается в окне, успех закрывает окно и пишет в статус-баре «Pushed N commits to …». Detached HEAD и отсутствие remote — окно не открывается (сообщение и сигнал). Create Pull Request и удаление remote-ветки пушат без окна. `Sources/Core/Push`, `Sources/UI/Push` |
+| Push… | `push` | ⇧⌘K | окно «Push Commits to <проект>»: отдельное окно на окно проекта, повторный вызов выводит его вперёд. Слева ветка → remote : ветка назначения (поле редактируется; «New» — на remote её нет) и исходящие коммиты (до 1000), справа файлы выбранного коммита (дерево/список, как в Git log) и полное сообщение; строка ветки — файлы всего диапазона. Двойной щелчок или Enter по файлу — дифф во вкладке окна проекта, оно выходит вперёд, окно Push остаётся открытым (F7/⇧F7 идут к соседним файлам); выбор строки дифф не открывает. Push (Return) отправляет `<ветка>:<назначение>` без подтверждения, у ветки без upstream ставит его; отдельная кнопка Force Push… — `--force-with-lease` только после подтверждения (для защищённой ветки недоступна, причина — в подсказке). Флажок «Push tags»: All (`--tags`) или Current Branch (`--follow-tags`), выбор запоминается. Отказ git показывается в окне, успех закрывает окно и пишет в статус-баре «Pushed N commits to …». Detached HEAD и отсутствие remote — окно не открывается (сообщение и сигнал). Create Pull Request и удаление remote-ветки пушат без окна. `Sources/Core/Push`, `Sources/UI/Push` |
 | Update Project | `updateProject` | ⌘T | fetch всех remote, затем merge upstream в текущую ветку |
 | Fetch | `branchesFetch` | — | fetch всех remote |
 | Create Pull Request… | `createPullRequest` | — | лист создания PR (GitHub) / MR (GitLab) из текущей ветки; тот же лист открывают «+» в панели Pull Requests и ссылка «Create PR…/MR…» в строке ветки (недоступно при detached HEAD и когда у ветки уже есть открытый PR/MR) |
 | Resolve Conflicts… | `conflictsResolve` | — | панель Conflicts (только во время merge/rebase/cherry-pick/revert) |
 | Initialize Git Repository | `initializeRepository` | — | только окно папки без git: `git init` в папке, окно переоткрывается в режиме git с теми же вкладками |
 | Remotes… | `hostingAccounts` | — | окно Remotes текущего окна проекта: хостинг и аккаунт каждого remote, «Set Token…» (PAT в Keychain); без окна проекта недоступна |
-| Show Diff | `showDiff` | ⌘D | дифф выбранного файла активной панели: коммит (окно с флажками строк), дерево проекта, вкладка редактора |
+| Show Diff | `showDiff` | ⌘D | дифф выбранного файла активной панели (коммит, дерево проекта, вкладка редактора) — во вкладке диффа главного окна, с флажками строк и фокусом в ней |
 | Jump to Source | `diffJumpToSource` | F4 | Navigate: из diff-вьюера в файл рабочего дерева на строке новой стороны (действие цепочки ответчиков `jumpToSource(_:)`; доступно, когда фокус во вьюере и файл есть на диске) |
 | Rollback… | `rollback` | ⌥⌘Z | вернуть выбранные файлы к HEAD после диалога со списком: панель коммита, дерево проекта (каталог — изменения внутри); неотслеживаемые не трогаются |
 | Copy… | `projectTreeCopyTo` | F5 | Refactor; копия выбранного в дереве проекта: диалог имени и каталога (доступна, пока фокус в дереве) |
@@ -111,7 +111,7 @@ App, File, Edit, View, Navigate, Git, Window, Help (пустые не показ
 | Open in Browser ▸ Default Browser, <браузер> | `openInDefaultBrowser`, `openInBrowser.<bundle id>` | ⌥F2 / — | открыть файл выбранной HTML-вкладки в браузере (View ▸ Open in Browser; правки сначала сохраняются; доступны, пока выбрана такая вкладка) |
 | Project / Commit / Find / Git / Terminal | `projectToolWindow`, `commitToolWindow`, `findToolWindow`, `gitToolWindow`, `terminalToolWindow` | ⌘1 / ⌘0 / ⌘3 / ⌘9 / ⌥F12 | открыть панель или спрятать её зону |
 | Open…, Clone Repository…, Welcome Screen | `openProject`, `cloneRepository`, `welcomeScreen` | ⌘O / — / — | окна рабочего пространства |
-| Close Tab (в остальных окнах — Close Window) | `closeTab` | ⌘W | окно проекта: закрывает выбранную вкладку редактора (файл — с вопросом о несохранённых правках, дифф коммита — сразу), где бы ни стоял фокус; вкладок нет — сигнал, окно остаётся. Другие окна (Welcome, диффы, Remotes): закрывает окно |
+| Close Tab (в остальных окнах — Close Window) | `closeTab` | ⌘W | окно проекта: закрывает выбранную вкладку редактора (файл — с вопросом о несохранённых правках, дифф — сразу), где бы ни стоял фокус; вкладок нет — сигнал, окно остаётся. Другие окна (Welcome, Push, Remotes): закрывает окно |
 | Close Project | `closeProject` | ⇧⌘W | закрывает окно проекта (`performClose`: вопрос о несохранённых правках, как у кнопки закрытия) |
 | Undo, Redo, Cut, Copy, Paste, Select All, Minimize, Hide, Quit | … | стандартные macOS | цепочка ответчиков |
 
@@ -168,9 +168,8 @@ Jump to Source (F4, Navigate) — там же, в `changeCommands`: `diffJumpToS
 `CommandSpec.defaultShortcut` (в keymap не заводится) и действием `DiffSourceActions.jumpToSource(_:)`,
 которое реализует `DiffViewerView`. Для диффа коммита и PR строка приблизительна: файл рабочего дерева мог измениться. Вне вьюера в цепочке ответчиков действия нет — пункт недоступен.
 
-- Дифф вне панели коммита — `ChangeDiffWindows.show(path, in: context, projectWindow:)`: окно с
-  общим `DiffViewerController`, по одному на окно проекта, закрывается вместе с ним; файл без
-  изменений — `false`.
+- Дифф — `ProjectContext.showLocalDiff(path)`: вкладка диффа центральной области, файл выделяется
+  в списке панели коммита; файл без изменений — `false`. Доступность — `hasLocalDiff(path)`.
 - Rollback — вариант использования `RollbackChanges` (Core): кандидаты по статусу
   (`RollbackPlan`: индекс снимается, файлы из HEAD восстанавливаются; неотслеживаемые и
   конфликты не трогаются), подтверждение со списком файлов, затем git. Диалог —

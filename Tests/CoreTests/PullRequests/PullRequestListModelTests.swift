@@ -273,7 +273,7 @@ private func item(
         let fetches = await state.fetches
         #expect(fetches == [FetchOptions(remote: "origin", prune: false, refspecs: ["refs/pull/7/head", "refs/heads/main"])])
         #expect(
-            model.diffTab(for: "a.swift")?.source
+            model.diffTab(for: "a.swift")?.source(in: nil)
                 == .range(base: ObjectID(baseSHA), head: ObjectID(headSHA), "a.swift"))
         #expect(model.diffTab(for: "a.swift")?.title == "a.swift @ #7")
         #expect(model.diffTab(for: "a.swift")?.toolTip == "a.swift\nPR #7")
@@ -300,7 +300,7 @@ private func item(
             model.neighborFile(in: tab, direction: .forward)
                 == model.fileList.neighbor(of: "a.swift", direction: .forward))
         // Вкладка коммита лога и вкладка другого PR соседей из этого списка не получают.
-        #expect(model.neighborFile(in: CommitDiffTab(commit: ObjectID(headSHA), path: "a.swift"), direction: .forward) == nil)
+        #expect(model.neighborFile(in: DiffTab.commit(ObjectID(headSHA), "a.swift"), direction: .forward) == nil)
         await model.select(8)
         #expect(model.neighborFile(in: tab, direction: .forward) == nil)
     }
@@ -343,7 +343,8 @@ private func item(
         await model.load()
         #expect(
             await state.diffTargets.last == .range(base: ObjectID(upstreamSHA), head: ObjectID(headSHA)))
-        #expect(model.diffTab(for: "a.swift")?.pullRequest?.base == ObjectID(upstreamSHA))
+        #expect(model.diffTab(for: "a.swift")?.source(in: nil)
+            == .range(base: ObjectID(upstreamSHA), head: ObjectID(headSHA), "a.swift"))
         #expect(model.fileList.selectedFile == nil, "прежний дифф уже не тот")
         #expect(model.fileList.collapsedDirectories == ["dir"])
         #expect(tab.map(model.shows) == false)
@@ -369,7 +370,8 @@ private func item(
         hosting.items = [retargeted]
         await model.load()
         #expect(await state.fetches.count == 2)
-        #expect(model.diffTab(for: "a.swift")?.pullRequest?.base == ObjectID(upstreamSHA))
+        #expect(model.diffTab(for: "a.swift")?.source(in: nil)
+            == .range(base: ObjectID(upstreamSHA), head: ObjectID(headSHA), "a.swift"))
     }
 
     @Test func gitLabTabTitleNamesTheMergeRequest() async {
@@ -425,7 +427,7 @@ private func item(
         let model = makeModel()
         await model.load()
         await model.select(7)
-        let source = model.diffTab(for: "new.swift")?.source
+        let source = model.diffTab(for: "new.swift")?.source(in: nil)
         #expect(source == .range(base: ObjectID(baseSHA), head: ObjectID(headSHA), "new.swift", oldPath: "old.swift"))
         #expect(source?.path == "new.swift")
     }

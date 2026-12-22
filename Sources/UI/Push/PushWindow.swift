@@ -42,7 +42,7 @@ public enum PushWindows {
     }
 }
 
-/// Окно с Esc = закрыть (окно Push и его окно диффа): нажатие Esc — `cancelOperation`, вложенного цикла событий нет.
+/// Окно с Esc = закрыть: нажатие Esc — `cancelOperation`, вложенного цикла событий нет.
 final class PushWindow: NSWindow {
     override func cancelOperation(_ sender: Any?) {
         close()
@@ -55,7 +55,6 @@ final class PushWindowController: NSWindowController, NSWindowDelegate {
     private(set) weak var context: ProjectContext?
     private let onClose: () -> Void
     private var projectWindowObserver: (any NSObjectProtocol)?
-    private var diffWindow: PushDiffWindowController?
 
     init(
         context: ProjectContext, repository: Repository, projectWindow: NSWindow?,
@@ -85,6 +84,7 @@ final class PushWindowController: NSWindowController, NSWindowDelegate {
         window.setFrameAutosaveName(frameName)
         super.init(window: window)
         controllerBox.controller = self
+        context.diffNavigations[.push] = { [weak self] tab in self?.fileNavigation(tab: tab) }
         window.delegate = self
         window.contentView = NSHostingView(
             rootView: PushDialogView(
@@ -156,12 +156,25 @@ final class PushWindowController: NSWindowController, NSWindowDelegate {
 
     // MARK: Дифф
 
-    /// Двойной щелчок или Enter по файлу: дифф в отдельном окне, F7 / ⇧F7 ходят по файлам списка.
+    /// Двойной щелчок или Enter по файлу: дифф во вкладке окна проекта, оно выходит вперёд;
+    /// окно Push остаётся открытым.
     func openDiff(_ path: RepoPath) {
-        guard let source = model.diffSource(for: path), let context else { return }
-        let diff = diffWindow ?? PushDiffWindowController(model: model, context: context, pushWindow: window)
-        diffWindow = diff
-        diff.show(source)
+        guard let tab = model.diffTab(for: path), let context else { return }
+        context.openDiff(tab)
+        context.editor.requestDiffFocus()
+        context.bringWindowToFront()
+    }
+
+    /// F7 / ⇧F7 на краю диффа: соседний файл списка окна Push в порядке показа.
+    private func fileNavigation(tab: DiffTab) -> DiffFileNavigation? {
+        guard model.diffTab(for: tab.path) == tab else { return nil }
+        return DiffFileNavigation(
+            neighbor: { [weak self] direction in self?.model.neighborFile(in: tab, direction: direction) },
+            open: { [weak self] next in
+                guard let self, let tab = self.model.diffTab(for: next) else { return }
+                self.model.files.selectFile(next)
+                self.context?.openDiff(tab)
+            })
     }
 
     func windowDidBecomeKey(_ notification: Notification) {
@@ -172,66 +185,7 @@ final class PushWindowController: NSWindowController, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         if let projectWindowObserver { NotificationCenter.default.removeObserver(projectWindowObserver) }
         projectWindowObserver = nil
-        diffWindow?.close()
-        diffWindow = nil
+        context?.diffNavigations[.push] = nil
         onClose()
-    }
-
-    /// Окно диффа, если открыто (тесты).
-    var openDiffWindow: PushDiffWindowController? { diffWindow }
-}
-
-/// Дифф файла из окна Push (коммит или вся ветка) в отдельном окне, только просмотр.
-/// Вьюер — общий `DiffViewerController`; соседи для F7 / ⇧F7 — файлы списка окна Push в порядке показа.
-@MainActor
-final class PushDiffWindowController: NSWindowController, NSWindowDelegate {
-    let viewer: DiffViewerController
-    private let model: PushDialogModel
-    private var needsCentering = true
-
-    init(model: PushDialogModel, context: ProjectContext, pushWindow: NSWindow?) {
-        self.model = model
-        viewer = DiffViewerController(reader: model.repository.reader)
-        let window = PushWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.isRestorable = false
-        window.tabbingMode = .disallowed
-        window.backgroundColor = .theme(.windowBackground)
-        window.contentView = viewer.view
-        viewer.view.sourceJump = context.diffSourceJump
-        super.init(window: window)
-        window.delegate = self
-        // Соседи различаются по имени файла, как и раньше в этом окне.
-        viewer.view.fileNavigation = DiffFileNavigation(
-            neighbor: { [weak self] direction in self?.neighbor(direction) },
-            identity: { $0.fileName },
-            open: { [weak self] next in
-                guard let self, let source = self.model.diffSource(for: next) else { return }
-                self.model.files.selectFile(next)
-                self.show(source)
-            })
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) is not supported")
-    }
-
-    func show(_ source: DiffSource) {
-        window?.title = String(localized: "Diff: \(source.path.rawValue)", table: "UIWorkspace", comment: "Window title; %@ is a file path")
-        viewer.show(source)
-        if needsCentering {
-            window?.center()
-            needsCentering = false
-        }
-        showWindow(nil)
-        window?.makeKeyAndOrderFront(nil)
-    }
-
-    private func neighbor(_ direction: DiffStepDirection) -> RepoPath? {
-        guard let current = viewer.source?.path else { return nil }
-        return model.files.neighbor(of: current, direction: direction)
     }
 }

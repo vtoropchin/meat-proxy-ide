@@ -1,16 +1,20 @@
 import AppKit
 import Core
 import Observation
+import SwiftUI
 
-/// Панель коммита (слева): дерево изменений с флажками файлов, сообщение с историей,
-/// amend, Commit / Commit and Push, Rollback выбранного. Флажки строк — в окне диффа
-/// (двойной щелчок или Enter по файлу). Логика — `CommitWorkflow` (Core), вью только
+/// Панель коммита (слева): список изменений с флажками файлов (общий `CommitFilesList`), сообщение с
+/// историей, amend, Commit / Commit and Push, Rollback выбранного. Выбор файла открывает его дифф с
+/// флажками строк во вкладке центральной области (`ProjectContext.openDiff`). Логика — `CommitWorkflow` (Core), вью только
 /// показывает её состояние и передаёт действия.
 @MainActor
 public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValidation {
     public let workflow: CommitWorkflow
 
-    private let outline: ChangeTreeOutline
+    private var files: CommitFileListState { workflow.files }
+    /// Окно проекта: дифф открывается в его центральной области. `nil` — некуда.
+    private weak var context: ProjectContext?
+    private let fileList = NSView()
     private let toolbar = NSStackView()
     private let messageView = CommitMessageTextView()
     private let messageScroll = NSScrollView()
@@ -24,19 +28,12 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
     private let summaryLabel = NSTextField(labelWithString: "")
     /// Пустое состояние дерева: изменённых файлов нет.
     let emptyLabel = NSTextField(labelWithString: String(localized: "No changes", table: "UIGit", comment: "Empty state of the Commit panel"))
-    /// Окно диффа создаётся при первом показе.
-    private(set) var diffWindowController: CommitDiffWindowController?
-    private let sourceJump: DiffSourceJumpAction?
     /// Открыть окно Push Commits: Commit and Push после успешного коммита (ставит панель окна проекта).
     var onPushRequested: @MainActor () -> Void = {}
-    private var observedTree: [ChangeTreeNode] = []
-    private var observedInclusion = CommitInclusion()
-    private var observedRevision = -1
 
-    public init(workflow: CommitWorkflow, sourceJump: DiffSourceJumpAction? = nil) {
+    public init(workflow: CommitWorkflow, context: ProjectContext? = nil) {
         self.workflow = workflow
-        self.sourceJump = sourceJump
-        outline = ChangeTreeOutline(workflow: workflow)
+        self.context = context
         super.init(frame: NSRect(x: 0, y: 0, width: 320, height: 600))
         setUp()
         workflow.sync()
@@ -81,7 +78,7 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
     private func observe() {
         withObservationTracking {
             _ = workflow.repository.revision
-            _ = workflow.tree
+            _ = workflow.files.files
             _ = workflow.inclusion
             _ = workflow.message
             _ = workflow.amend
@@ -101,20 +98,8 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
 
     private func render() {
         workflow.sync()
-        if workflow.tree != observedTree {
-            observedTree = workflow.tree
-            outline.reload()
-        } else if workflow.inclusion != observedInclusion {
-            outline.refreshCheckboxes()
-        }
-        observedInclusion = workflow.inclusion
         // До первого чтения статуса «нет изменений» не утверждаем.
-        emptyLabel.isHidden = workflow.repository.status == nil || !workflow.tree.isEmpty
-        if workflow.repository.revision != observedRevision {
-            observedRevision = workflow.repository.revision
-            diffWindowController?.repositoryChanged()
-        }
-
+        emptyLabel.isHidden = workflow.repository.status == nil || files.files?.isEmpty == false
         if messageView.string != workflow.message {
             messageView.string = workflow.message
         }
@@ -196,7 +181,11 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
     }
 
     @objc func rollbackSelected(_ sender: Any?) {
-        let paths = workflow.rollbackCandidates(outline.selectedFiles)
+        let paths = workflow.rollbackCandidates(files.selectedFiles)
+        rollback(paths)
+    }
+
+    private func rollback(_ paths: [RepoPath]) {
         guard !paths.isEmpty, let window else { return }
         Task { [weak self] in
             guard await RollbackConfirmation.ask(paths, in: window), let self else { return }
@@ -204,44 +193,28 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
         }
     }
 
+    /// ⌘D и кнопка: дифф выделенного файла с фокусом в нём.
     @objc func showDiff(_ sender: Any?) {
-        guard let entry = outline.selectedEntry else { return }
-        let controller = diffWindowController ?? CommitDiffWindowController(
-            workflow: workflow, sourceJump: sourceJump, fileNavigation: fileNavigation)
-        diffWindowController = controller
-        controller.show(entry)
+        guard let path = files.firstSelectedFile else { return }
+        openDiff(path)
+        context?.editor.requestDiffFocus()
     }
 
-    /// F7 / ⇧F7 на краю диффа: соседний файл дерева изменений (видимые строки сверху вниз);
-    /// открытие выделяет его в дереве, окно диффа показывает его по смене выделения.
-    private var fileNavigation: DiffFileNavigation {
-        DiffFileNavigation(
-            neighborName: { [weak self] direction in
-                guard let self, let path = self.diffWindowController?.shownPath else { return nil }
-                return self.outline.neighbor(of: path, direction: direction)?.path.fileName
-            },
-            open: { [weak self] direction in
-                guard let self, let path = self.diffWindowController?.shownPath,
-                    let next = self.outline.neighbor(of: path, direction: direction)
-                else { return }
-                self.outline.select(next)
-            })
+    /// Выбор файла в списке (щелчок, стрелки, Enter): дифф во вкладке, фокус остаётся в списке.
+    func openDiff(_ path: RepoPath) {
+        context?.openDiff(.localChanges(path))
     }
 
-    @objc private func expandAll(_ sender: Any?) { outline.expandAll() }
+    @objc private func expandAll(_ sender: Any?) { files.expandAll() }
 
-    @objc private func collapseAll(_ sender: Any?) { outline.collapseAll() }
-
-    @objc private func includeSelected(_ sender: Any?) { workflow.setIncluded(outline.selectedFiles, true) }
-
-    @objc private func excludeSelected(_ sender: Any?) { workflow.setIncluded(outline.selectedFiles, false) }
+    @objc private func collapseAll(_ sender: Any?) { files.collapseAll() }
 
     public func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
-        case #selector(rollbackSelected(_:)), #selector(includeSelected(_:)), #selector(excludeSelected(_:)):
-            !workflow.isBusy && !outline.selectedFiles.isEmpty
+        case #selector(rollbackSelected(_:)):
+            !workflow.isBusy && !files.selectedFiles.isEmpty
         case #selector(showDiff(_:)):
-            outline.selectedEntry != nil
+            files.firstSelectedFile != nil
         default:
             true
         }
@@ -269,20 +242,26 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
             toolbar.addArrangedSubview(Self.iconButton(symbol, help: help, target: self, action: action))
         }
 
-        let treeScroll = NSScrollView()
-        treeScroll.documentView = outline.outlineView
-        treeScroll.hasVerticalScroller = true
-        treeScroll.autohidesScrollers = true
-        treeScroll.drawsBackground = true
-        treeScroll.backgroundColor = .theme(.panelBackground)
-        outline.onOpen = { [weak self] in self?.showDiff(nil) }
-        outline.onSelectionChange = { [weak self] in
-            guard let self, let diffWindow = self.diffWindowController, diffWindow.isVisible,
-                let entry = self.outline.selectedEntry, entry.path != diffWindow.shownPath
-            else { return }
-            diffWindow.display(entry)
-        }
-        outline.outlineView.menu = contextMenu()
+        let modeBar = NSHostingView(rootView: CommitFilesModeBar(mode: files.mode))
+        let list = NSHostingView(
+            rootView: CommitFilesList(
+                state: files, showsModeBar: false,
+                inclusion: FileListInclusion(
+                    state: { [workflow] in workflow.state(of: $0) }, toggle: { [workflow] in workflow.toggle($0) }),
+                menu: { [weak self] in self?.menuItems(for: $0) ?? [] },
+                onOpenFile: { [weak self] in self?.openDiff($0) }))
+        // Высоту списку задаёт панель, а не содержимое.
+        list.sizingOptions = []
+        // Щелчок по файлу отдаёт фокус списку: ↑/↓ выбирают соседний файл, пробел переключает флажок.
+        list.addGestureRecognizer(FileListFocusRecognizer())
+        list.translatesAutoresizingMaskIntoConstraints = false
+        fileList.addSubview(list)
+        NSLayoutConstraint.activate([
+            list.topAnchor.constraint(equalTo: fileList.topAnchor),
+            list.bottomAnchor.constraint(equalTo: fileList.bottomAnchor),
+            list.leadingAnchor.constraint(equalTo: fileList.leadingAnchor),
+            list.trailingAnchor.constraint(equalTo: fileList.trailingAnchor),
+        ])
         emptyLabel.font = .systemFont(ofSize: 12)
         emptyLabel.textColor = .theme(.textSecondary)
         emptyLabel.alignment = .center
@@ -357,20 +336,22 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
 
         let separator = NSBox()
         separator.boxType = .separator
-        for view in [toolbar, treeScroll, separator, bottom, emptyLabel] as [NSView] {
+        for view in [toolbar, modeBar, fileList, separator, bottom, emptyLabel] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
         NSLayoutConstraint.activate([
             toolbar.topAnchor.constraint(equalTo: topAnchor),
             toolbar.leadingAnchor.constraint(equalTo: leadingAnchor),
-            toolbar.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor),
+            toolbar.trailingAnchor.constraint(lessThanOrEqualTo: modeBar.leadingAnchor),
+            modeBar.trailingAnchor.constraint(equalTo: trailingAnchor),
+            modeBar.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
             toolbar.heightAnchor.constraint(equalToConstant: 28),
-            treeScroll.topAnchor.constraint(equalTo: toolbar.bottomAnchor),
-            treeScroll.leadingAnchor.constraint(equalTo: leadingAnchor),
-            treeScroll.trailingAnchor.constraint(equalTo: trailingAnchor),
-            treeScroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 80),
-            separator.topAnchor.constraint(equalTo: treeScroll.bottomAnchor),
+            fileList.topAnchor.constraint(equalTo: toolbar.bottomAnchor),
+            fileList.leadingAnchor.constraint(equalTo: leadingAnchor),
+            fileList.trailingAnchor.constraint(equalTo: trailingAnchor),
+            fileList.heightAnchor.constraint(greaterThanOrEqualToConstant: 80),
+            separator.topAnchor.constraint(equalTo: fileList.bottomAnchor),
             // Без явной высоты NSBox-разделитель растягивается и сжимает дерево до минимума.
             separator.heightAnchor.constraint(equalToConstant: 1),
             separator.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -379,33 +360,38 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
             bottom.leadingAnchor.constraint(equalTo: leadingAnchor),
             bottom.trailingAnchor.constraint(equalTo: trailingAnchor),
             bottom.bottomAnchor.constraint(equalTo: bottomAnchor),
-            emptyLabel.centerXAnchor.constraint(equalTo: treeScroll.centerXAnchor),
-            emptyLabel.centerYAnchor.constraint(equalTo: treeScroll.centerYAnchor),
-            emptyLabel.widthAnchor.constraint(lessThanOrEqualTo: treeScroll.widthAnchor, constant: -16),
+            emptyLabel.centerXAnchor.constraint(equalTo: fileList.centerXAnchor),
+            emptyLabel.centerYAnchor.constraint(equalTo: fileList.centerYAnchor),
+            emptyLabel.widthAnchor.constraint(lessThanOrEqualTo: fileList.widthAnchor, constant: -16),
             messageScroll.heightAnchor.constraint(equalToConstant: 110),
         ])
     }
 
-    private func contextMenu() -> NSMenu {
-        let menu = NSMenu(title: String(localized: "Changes", table: "UIGit", comment: "Context menu title"))
-        for (title, action, key) in [
-            (String(localized: "Show Diff", table: "UIGit", comment: "Context menu item"), #selector(showDiff(_:)), "d"),
-            (String(localized: "Include in Commit", table: "UIGit", comment: "Context menu item"), #selector(includeSelected(_:)), ""),
-            (String(localized: "Exclude from Commit", table: "UIGit", comment: "Context menu item"), #selector(excludeSelected(_:)), ""),
-            (String(localized: "Rollback…", table: "UIGit", comment: "Context menu item"), #selector(rollbackSelected(_:)), ""),
-            (String(localized: "Refresh", table: "UIGit", comment: "Context menu item"), #selector(refreshChanges(_:)), ""),
-        ] as [(String, Selector, String)] {
-            let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
-            item.target = self
-            menu.addItem(item)
-        }
-        return menu
-    }
-
-    /// Панель уходит из окна (окно проекта закрыто) — окно диффа закрывается вместе с ней.
-    public override func viewWillMove(toWindow newWindow: NSWindow?) {
-        super.viewWillMove(toWindow: newWindow)
-        if newWindow == nil { diffWindowController?.close() }
+    /// Контекстное меню строк `rows` (выделение либо строка под курсором).
+    func menuItems(for rows: Set<CommitFileRow.ID>) -> [FileListMenuItem] {
+        let paths = files.files(in: rows)
+        let file = files.files?.first { rows.contains(.file($0.path)) }?.path
+        let canChange = !workflow.isBusy && !paths.isEmpty
+        return [
+            FileListMenuItem(title: String(localized: "Show Diff", table: "UIGit", comment: "Context menu item"), isEnabled: file != nil) { [weak self] in
+                guard let self, let file else { return }
+                files.selectFile(file)
+                showDiff(nil)
+            },
+            FileListMenuItem(title: String(localized: "Include in Commit", table: "UIGit", comment: "Context menu item"), isEnabled: canChange) { [workflow] in
+                workflow.setIncluded(paths, true)
+            },
+            FileListMenuItem(title: String(localized: "Exclude from Commit", table: "UIGit", comment: "Context menu item"), isEnabled: canChange) { [workflow] in
+                workflow.setIncluded(paths, false)
+            },
+            FileListMenuItem(title: String(localized: "Rollback…", table: "UIGit", comment: "Context menu item"), isEnabled: canChange) { [weak self] in
+                guard let self else { return }
+                rollback(workflow.rollbackCandidates(paths))
+            },
+            FileListMenuItem(title: String(localized: "Refresh", table: "UIGit", comment: "Context menu item")) { [weak self] in
+                self?.refreshChanges(nil)
+            },
+        ]
     }
 
     public override func draw(_ dirtyRect: NSRect) {
@@ -427,9 +413,9 @@ public final class CommitPanelView: NSView, NSTextViewDelegate, NSMenuItemValida
 
     public override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        // ⌘D — дифф выделенного файла, пока фокус в дереве.
+        // ⌘D — дифф выделенного файла, пока фокус в списке.
         if modifiers == .command, event.charactersIgnoringModifiers == "d",
-            window?.firstResponder === outline.outlineView
+            (window?.firstResponder as? NSView)?.isDescendant(of: fileList) == true
         {
             showDiff(nil)
             return true

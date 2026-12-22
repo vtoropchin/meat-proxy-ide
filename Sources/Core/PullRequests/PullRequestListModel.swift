@@ -262,24 +262,24 @@ public final class PullRequestListModel {
 
     /// Вкладка диффа файла из списка файлов выбранного PR/MR: закрепляет base и head, с
     /// которыми открыта. `nil` — файлы не загружены или пути в списке нет.
-    public func diffTab(for path: RepoPath) -> CommitDiffTab? {
+    public func diffTab(for path: RepoPath) -> DiffTab? {
         guard let diffRange, let selectedNumber, let kind = connection?.target.kind,
             let file = fileList.files?.first(where: { $0.path == path })
         else { return nil }
-        return CommitDiffTab(
-            commit: diffRange.head, path: path, oldPath: file.oldPath,
-            pullRequest: PullRequestDiffOrigin(number: selectedNumber, kind: kind, base: diffRange.base))
+        return DiffTab(
+            .pullRequest(number: selectedNumber, kind: kind, base: diffRange.base, head: diffRange.head), path: path,
+            oldPath: file.oldPath, list: .pullRequests)
     }
 
     /// Показывает ли список файлы того же PR/MR и тех же base и head, что вкладка `tab`.
-    public func shows(_ tab: CommitDiffTab) -> Bool {
-        guard let origin = tab.pullRequest, let diffRange else { return false }
-        return origin.number == selectedNumber && origin.base == diffRange.base && tab.commit == diffRange.head
+    public func shows(_ tab: DiffTab) -> Bool {
+        guard case .pullRequest(let number, _, let base, let head) = tab.content, let diffRange else { return false }
+        return number == selectedNumber && base == diffRange.base && head == diffRange.head
     }
 
     /// Сосед файла вкладки в порядке показа списка; `nil` — край списка или вкладка не из этого
     /// списка (`shows`).
-    public func neighborFile(in tab: CommitDiffTab, direction: DiffStepDirection) -> RepoPath? {
+    public func neighborFile(in tab: DiffTab, direction: DiffStepDirection) -> RepoPath? {
         shows(tab) ? fileList.neighbor(of: tab.path, direction: direction) : nil
     }
 

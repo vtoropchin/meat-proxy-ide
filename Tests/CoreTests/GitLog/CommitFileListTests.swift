@@ -36,6 +36,7 @@ private final class MemoryStore: CommitFileListViewModeStore {
         rows.map { row in
             let indent = String(repeating: "  ", count: row.depth)
             switch row.kind {
+            case .group(let group, _, _): return indent + group.title
             case .directory(_, let title, let isExpanded): return indent + (isExpanded ? "- " : "+ ") + title
             case .file(let file): return indent + file.path.rawValue
             }
@@ -63,10 +64,14 @@ private final class MemoryStore: CommitFileListViewModeStore {
 
     @Test func neighborsFollowVisibleFiles() {
         func next(_ path: RepoPath, _ collapsed: Set<String> = []) -> RepoPath? {
-            CommitFileTree.neighbor(of: path, in: nodes, collapsed: collapsed, direction: .forward)
+            CommitFileTree.neighbor(
+                of: path, all: CommitFileTree.rows(nodes, collapsed: []),
+                visible: CommitFileTree.rows(nodes, collapsed: collapsed), direction: .forward)
         }
         func previous(_ path: RepoPath, _ collapsed: Set<String> = []) -> RepoPath? {
-            CommitFileTree.neighbor(of: path, in: nodes, collapsed: collapsed, direction: .backward)
+            CommitFileTree.neighbor(
+                of: path, all: CommitFileTree.rows(nodes, collapsed: []),
+                visible: CommitFileTree.rows(nodes, collapsed: collapsed), direction: .backward)
         }
         #expect(next("docs/x.md") == "src/core/a.swift")
         #expect(next("src/core/b.swift") == "src/z.swift")

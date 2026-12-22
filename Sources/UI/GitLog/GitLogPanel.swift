@@ -70,7 +70,7 @@ private final class GitLogContainerView: NSView {
 
 /// Панель Git log: фильтры, таблица коммитов с графом (виртуализированная) и детали
 /// выбранного коммита. Выбор файла коммита открывает его дифф в preview-вкладке центральной
-/// области (`ProjectContext.openCommitDiff`). Данные и действия — `GitLogModel` (Core).
+/// области (`ProjectContext.openDiff`). Данные и действия — `GitLogModel` (Core).
 @MainActor
 public final class GitLogViewController: NSObject {
     public let model: GitLogModel
@@ -110,7 +110,7 @@ public final class GitLogViewController: NSObject {
         container.wantsLayer = true
         container.controller = self
         buildViews()
-        context?.commitDiffNavigation = { [weak self] commit, path in self?.fileNavigation(commit: commit, path: path) }
+        context?.diffNavigations[.log] = { [weak self] tab in self?.fileNavigation(tab: tab) }
         model.startReload()
         model.startObservingRefs()
         trackHistory()
@@ -330,29 +330,26 @@ public final class GitLogViewController: NSObject {
         model.filter = filter
     }
 
-    /// Выбор файла коммита (щелчок, стрелки, Enter, двойной щелчок): дифф в preview-вкладке
-    /// центральной области окна.
-    func openDiff(commit: ObjectID, path: RepoPath) {
-        context?.openCommitDiff(commit, path)
-    }
-
-    /// Дифф файла из списка файлов выбранных коммитов: одного коммита или объединённый.
+    /// Выбор файла в списке (щелчок, стрелки, Enter, двойной щелчок): дифф одного коммита или
+    /// объединённый — в preview-вкладке центральной области окна.
     func openDiff(path: RepoPath) {
         guard let tab = model.diffTab(for: path) else { return }
-        if tab.oldest == nil {
-            openDiff(commit: tab.commit, path: path)
-        } else {
-            context?.openCommitDiffTab(tab)
-        }
+        context?.openDiff(tab)
     }
 
     /// F7 / ⇧F7 на краю диффа коммита: соседний файл из списка файлов. Открытие выделяет его в
     /// списке (`selectedFile`) и показывает дифф; фокус остаётся в диффе.
-    func fileNavigation(commit: ObjectID, path: RepoPath) -> DiffFileNavigation? {
+    func fileNavigation(tab: DiffTab) -> DiffFileNavigation? {
+        let commit: ObjectID
+        switch tab.content {
+        case .commit(let id): commit = id
+        case .commits(_, let newest, _): commit = newest
+        case .localChanges, .pullRequest, .outgoing: return nil
+        }
         guard model.details?.commit.id == commit || model.selectedIDs.contains(commit) else { return nil }
         return DiffFileNavigation(
             neighbor: { [weak self] direction in
-                self?.model.neighborFile(of: path, in: commit, direction: direction)
+                self?.model.neighborFile(of: tab.path, in: commit, direction: direction)
             },
             open: { [weak self] next in
                 self?.model.selectFile(next)

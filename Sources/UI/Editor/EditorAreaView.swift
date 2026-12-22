@@ -2,7 +2,7 @@ import AppKit
 import Core
 import SwiftUI
 
-/// Центральная область окна: вкладки открытых файлов и preview-вкладка диффа файла коммита,
+/// Центральная область окна: вкладки открытых файлов и preview-вкладка диффа,
 /// содержимое выбранной.
 ///
 /// Подключается в Main: `registry.setEditorArea { EditorAreaView.make(context: $0) }`.
@@ -18,9 +18,8 @@ public struct EditorAreaView: View {
     let browsers: [WebBrowser]
     let openInBrowser: @MainActor (RepoPath, WebBrowser) -> Void
     let sourceJump: DiffSourceJumpAction
-    let commitDiffNavigation: @MainActor (CommitDiffTab) -> DiffFileNavigation?
-    /// Связь полосы вкладок с панелями: выбор вкладки диффа щелчком отдаёт ей фокус.
-    @State private var panes = EditorPanesLink()
+    let diffNavigation: @MainActor (DiffTab) -> DiffFileNavigation?
+    let commitWorkflow: CommitWorkflow?
 
     public init(context: ProjectContext) {
         session = context.editor
@@ -30,7 +29,8 @@ public struct EditorAreaView: View {
         markdownMode = context.markdownViewMode
         openFile = { [weak context] path in context?.openFile(path) }
         sourceJump = context.diffSourceJump
-        commitDiffNavigation = { [weak context] tab in context?.diffNavigation(for: tab) }
+        diffNavigation = { [weak context] tab in context?.diffNavigation(for: tab) }
+        commitWorkflow = context.commitWorkflow
         browsers = context.browserOpening.installedBrowsers
         openInBrowser = { [weak context] path, browser in context?.openInBrowser([path], in: browser) }
     }
@@ -51,7 +51,7 @@ public struct EditorAreaView: View {
                 }
             }
             if !session.tabs.isEmpty {
-                EditorTabBar(session: session, panes: panes, markdownMode: markdownMode)
+                EditorTabBar(session: session, markdownMode: markdownMode)
             }
             if let failure = session.openFailure {
                 EditorMessageBar(text: failure.error.message, symbol: "exclamationmark.triangle.fill") {
@@ -65,9 +65,9 @@ public struct EditorAreaView: View {
             }
             ZStack {
                 EditorPanesRepresentable(
-                    session: session, reader: repository?.reader, link: panes, markdownMode: markdownMode,
+                    session: session, reader: repository?.reader, markdownMode: markdownMode,
                     openFile: openFile, browsers: browsers, openInBrowser: openInBrowser, sourceJump: sourceJump,
-                    commitDiffNavigation: commitDiffNavigation)
+                    diffNavigation: diffNavigation, commitWorkflow: commitWorkflow)
                 if session.tabs.isEmpty {
                     EmptyEditorView()
                 }
@@ -91,7 +91,6 @@ public struct EditorAreaView: View {
 /// Полоса вкладок.
 struct EditorTabBar: View {
     let session: EditorSession
-    let panes: EditorPanesLink
     let markdownMode: MarkdownViewModeModel
 
     var body: some View {
@@ -120,16 +119,16 @@ struct EditorTabBar: View {
                         session.closeAsking(document.path, in: NSApp.keyWindow)
                     }
                 }
-                if let diff = session.commitDiff {
+                if let diff = session.diff {
                     EditorTabView(
                         title: diff.title, toolTip: diff.toolTip, isItalic: true, hasUnsavedChanges: false,
-                        isSelected: session.selectedTab == .commitDiff
+                        isSelected: session.selectedTab == .diff
                     ) {
-                        // Щелчок по вкладке — фокус в дифф (F7, ⌘W); открытие из лога фокус не берёт.
-                        session.select(.commitDiff)
-                        panes.container?.focusCommitDiff()
+                        // Щелчок по вкладке — фокус в дифф (F7, ⌘W); открытие из списка фокус не берёт.
+                        session.select(.diff)
+                        session.requestDiffFocus()
                     } close: {
-                        session.closeCommitDiff()
+                        session.closeDiff()
                     }
                 }
             }
@@ -176,7 +175,7 @@ extension MarkdownViewMode {
     }
 }
 
-/// Вкладка полосы: файл или дифф коммита (курсив — только просмотр).
+/// Вкладка полосы: файл или дифф (курсив — только просмотр).
 struct EditorTabView: View {
     let title: String
     let toolTip: String
@@ -259,34 +258,26 @@ struct EmptyEditorView: View {
 }
 
 /// AppKit-контейнер панелей вкладок: по панели на открытый файл (буфер, undo, прокрутка
-/// сохраняются при переключении) и панель диффа коммита, в иерархии — только выбранная.
+/// сохраняются при переключении) и панель диффа, в иерархии — только выбранная.
 struct EditorPanesRepresentable: NSViewRepresentable {
     let session: EditorSession
     let reader: (any DiffReading)?
-    let link: EditorPanesLink
     let markdownMode: MarkdownViewModeModel
     let openFile: @MainActor (RepoPath) -> Void
     let browsers: [WebBrowser]
     let openInBrowser: @MainActor (RepoPath, WebBrowser) -> Void
     var sourceJump: DiffSourceJumpAction?
-    var commitDiffNavigation: (@MainActor (CommitDiffTab) -> DiffFileNavigation?)?
+    var diffNavigation: (@MainActor (DiffTab) -> DiffFileNavigation?)?
+    var commitWorkflow: CommitWorkflow?
 
     func makeNSView(context: Context) -> EditorPanesContainer {
-        let container = EditorPanesContainer(
+        EditorPanesContainer(
             session: session, reader: reader, markdownMode: markdownMode, openFile: openFile,
             browsers: browsers, openInBrowser: openInBrowser, sourceJump: sourceJump,
-            commitDiffNavigation: commitDiffNavigation)
-        link.container = container
-        return container
+            diffNavigation: diffNavigation, commitWorkflow: commitWorkflow)
     }
 
     func updateNSView(_ nsView: EditorPanesContainer, context: Context) {}
-}
-
-/// Ссылка SwiftUI-полосы вкладок на AppKit-контейнер панелей.
-@MainActor
-final class EditorPanesLink {
-    weak var container: EditorPanesContainer?
 }
 
 @MainActor
@@ -298,26 +289,30 @@ final class EditorPanesContainer: NSView {
     private let browsers: [WebBrowser]
     private let openInBrowser: @MainActor (RepoPath, WebBrowser) -> Void
     private let sourceJump: DiffSourceJumpAction?
-    private let commitDiffNavigation: (@MainActor (CommitDiffTab) -> DiffFileNavigation?)?
+    private let diffNavigation: (@MainActor (DiffTab) -> DiffFileNavigation?)?
+    private let commitWorkflow: CommitWorkflow?
     /// Панель иконок браузеров; есть, пока выбрана вкладка HTML-файла.
     private(set) var browserBar: BrowserIconBar?
     private var browserBarTop: NSLayoutConstraint?
     private var panes: [RepoPath: any EditorTabContent] = [:]
-    /// Панель диффа коммита: создаётся при первом показе, освобождается с закрытием вкладки.
-    private(set) var commitDiffPane: CommitDiffPane?
+    /// Панель диффа: создаётся при первом показе, освобождается с закрытием вкладки.
+    private(set) var diffPane: DiffPane?
     private(set) weak var shown: NSView?
-    /// Вкладку диффа выбрали щелчком: фокус в дифф, как только панель покажется.
-    private var wantsCommitDiffFocus = false
+    /// Последний выполненный запрос фокуса (`EditorSession.diffFocusRequests`).
+    private var handledFocusRequests: Int
 
     init(
         session: EditorSession, reader: (any DiffReading)?, markdownMode: MarkdownViewModeModel = MarkdownViewModeModel(),
         openFile: @escaping @MainActor (RepoPath) -> Void = { _ in }, browsers: [WebBrowser] = [],
         openInBrowser: @escaping @MainActor (RepoPath, WebBrowser) -> Void = { _, _ in },
         sourceJump: DiffSourceJumpAction? = nil,
-        commitDiffNavigation: (@MainActor (CommitDiffTab) -> DiffFileNavigation?)? = nil
+        diffNavigation: (@MainActor (DiffTab) -> DiffFileNavigation?)? = nil,
+        commitWorkflow: CommitWorkflow? = nil
     ) {
+        self.commitWorkflow = commitWorkflow
+        handledFocusRequests = session.diffFocusRequests
         self.sourceJump = sourceJump
-        self.commitDiffNavigation = commitDiffNavigation
+        self.diffNavigation = diffNavigation
         self.browsers = browsers
         self.openInBrowser = openInBrowser
         self.session = session
@@ -334,8 +329,11 @@ final class EditorPanesContainer: NSView {
     }
 
     private func track() {
+        // До чтений: список изменений догоняет репозиторий и без открытой панели коммита.
+        if session.diff?.content == .localChanges { commitWorkflow?.sync() }
         withObservationTracking {
-            sync(documents: session.documents, selectedTab: session.selectedTab, commitDiff: session.commitDiff)
+            _ = session.diffFocusRequests
+            sync(documents: session.documents, selectedTab: session.selectedTab, diff: session.diff)
             let mode = markdownMode.mode
             for case let pane as MarkdownPane in panes.values { pane.apply(mode) }
         } onChange: { [weak self] in
@@ -343,28 +341,32 @@ final class EditorPanesContainer: NSView {
         }
     }
 
-    private func sync(documents: [EditorDocument], selectedTab: EditorTab?, commitDiff: CommitDiffTab?) {
+    private func sync(documents: [EditorDocument], selectedTab: EditorTab?, diff: DiffTab?) {
         // Закрытые вкладки освобождают свои панели.
         let open = Set(documents.map(\.path))
         for (path, pane) in panes where !open.contains(path) || pane.editor.document !== session.document(for: path) {
             pane.removeFromSuperview()
             panes[path] = nil
         }
-        if selectedTab != .commitDiff { wantsCommitDiffFocus = false }
-        // Вкладка диффа бывает только в окне с репозиторием (её открывают Git log и панель Pull Requests).
-        if let commitDiff, let reader {
-            if commitDiffPane == nil { commitDiffPane = CommitDiffPane(reader: reader, sourceJump: sourceJump) }
-            commitDiffPane?.show(commitDiff, navigation: commitDiffNavigation?(commitDiff))
-        } else if let pane = commitDiffPane {
+        // Запрос фокуса, не дождавшийся показа, снимает уход на другую вкладку.
+        if selectedTab != .diff { handledFocusRequests = session.diffFocusRequests }
+        // Вкладка диффа бывает только в окне с репозиторием. Скрытая не перечитывается: догонит при показе.
+        if let diff, let reader {
+            if selectedTab == .diff {
+                let pane = diffPane ?? DiffPane(reader: reader, sourceJump: sourceJump, workflow: commitWorkflow)
+                diffPane = pane
+                pane.show(diff, navigation: diffNavigation?(diff))
+            }
+        } else if let pane = diffPane {
             pane.removeFromSuperview()
-            commitDiffPane = nil
+            diffPane = nil
         }
         let pane: NSView
-        // Дифф коммита фокус не забирает: выбор файлов в логе продолжается стрелками.
+        // Дифф фокус не забирает: выбор файлов в списке продолжается стрелками.
         var focus: (() -> Void)?
         switch selectedTab {
-        case .commitDiff:
-            guard let diffPane = commitDiffPane else { return hideShown() }
+        case .diff:
+            guard let diffPane = diffPane else { return hideShown() }
             pane = diffPane
         case .file(let path):
             guard let selected = session.document(for: path) else { return hideShown() }
@@ -375,7 +377,7 @@ final class EditorPanesContainer: NSView {
             return hideShown()
         }
         defer { updateBrowserBar(for: selectedTab) }
-        guard pane !== shown else { return applyCommitDiffFocus() }
+        guard pane !== shown else { return applyDiffFocus() }
         shown?.removeFromSuperview()
         pane.translatesAutoresizingMaskIntoConstraints = false
         addSubview(pane)
@@ -387,7 +389,7 @@ final class EditorPanesContainer: NSView {
         ])
         shown = pane
         focus?()
-        applyCommitDiffFocus()
+        applyDiffFocus()
     }
 
     private func makeContent(for document: EditorDocument) -> any EditorTabContent {
@@ -401,16 +403,11 @@ final class EditorPanesContainer: NSView {
         return content
     }
 
-    /// Отдать фокус вкладке диффа коммита (выбор щелчком по полосе вкладок): сразу, если она
-    /// показана, иначе при показе.
-    func focusCommitDiff() {
-        wantsCommitDiffFocus = true
-        applyCommitDiffFocus()
-    }
-
-    private func applyCommitDiffFocus() {
-        guard wantsCommitDiffFocus, let pane = commitDiffPane, shown === pane, let window else { return }
-        wantsCommitDiffFocus = false
+    /// Отдать фокус вкладке диффа, если его просили (⌘D, щелчок по полосе вкладок).
+    private func applyDiffFocus() {
+        guard handledFocusRequests != session.diffFocusRequests, let pane = diffPane, shown === pane, let window
+        else { return }
+        handledFocusRequests = session.diffFocusRequests
         window.makeFirstResponder(pane.viewer.view)
     }
 
@@ -451,41 +448,5 @@ final class EditorPanesContainer: NSView {
     private func positionBrowserBar() {
         guard browserBar != nil, let path = session.selectedPath else { return }
         browserBarTop?.constant = 6 + (panes[path]?.editor.topInset ?? 0)
-    }
-}
-
-/// Панель preview-вкладки диффа файла коммита или PR/MR: встроенный `DiffViewerController`
-/// (`CommitDiffTab.source`, только просмотр). F7/⇧F7 обрабатывает вьюер; ⌘W закрывает
-/// выбранную вкладку окна проекта (`MainWindowController.closeSelectedTab`), фокус не важен.
-@MainActor
-final class CommitDiffPane: NSView {
-    let viewer: DiffViewerController
-
-    init(reader: any DiffReading, sourceJump: DiffSourceJumpAction? = nil) {
-        viewer = DiffViewerController(reader: reader)
-        viewer.view.sourceJump = sourceJump
-        super.init(frame: .zero)
-        let view = viewer.view
-        view.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(view)
-        NSLayoutConstraint.activate([
-            view.leadingAnchor.constraint(equalTo: leadingAnchor),
-            view.trailingAnchor.constraint(equalTo: trailingAnchor),
-            view.topAnchor.constraint(equalTo: topAnchor),
-            view.bottomAnchor.constraint(equalTo: bottomAnchor),
-        ])
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) is not supported")
-    }
-
-    /// Показать дифф вкладки; тот же файл коммита не перечитывается.
-    func show(_ tab: CommitDiffTab, navigation: DiffFileNavigation? = nil) {
-        viewer.view.fileNavigation = navigation
-        let source = tab.source
-        guard viewer.source != source else { return }
-        viewer.show(source)
     }
 }

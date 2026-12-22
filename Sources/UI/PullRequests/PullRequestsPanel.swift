@@ -38,7 +38,7 @@ final class PullRequestsPanelView: NSView {
         self.context = context
         self.model = model
         super.init(frame: .zero)
-        context.pullRequestDiffNavigation = { [weak self] tab in self?.fileNavigation(tab: tab) }
+        context.diffNavigations[.pullRequests] = { [weak self] tab in self?.fileNavigation(tab: tab) }
         let hosting = NSHostingView(
             rootView: PullRequestsView(
                 model: model,
@@ -89,12 +89,12 @@ final class PullRequestsPanelView: NSView {
     /// центральной области окна.
     func openDiff(path: RepoPath) {
         guard let tab = model.diffTab(for: path) else { return }
-        context.openCommitDiffTab(tab)
+        context.openDiff(tab)
     }
 
     /// F7 / ⇧F7 на краю диффа PR/MR: соседний файл списка. Открытие выделяет его в списке и
     /// показывает дифф; фокус остаётся в диффе.
-    func fileNavigation(tab: CommitDiffTab) -> DiffFileNavigation? {
+    func fileNavigation(tab: DiffTab) -> DiffFileNavigation? {
         guard model.shows(tab) else { return nil }
         return DiffFileNavigation(
             neighbor: { [weak self] direction in self?.model.neighborFile(in: tab, direction: direction) },

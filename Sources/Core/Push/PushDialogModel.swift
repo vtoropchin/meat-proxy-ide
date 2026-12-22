@@ -176,7 +176,7 @@ public final class PushDialogModel {
             await load()
             return
         }
-        // Без индикатора загрузки: возврат в окно (в том числе после закрытия окна диффа) не должен мигать.
+        // Без индикатора загрузки: возврат в окно не должен мигать.
         await runReload()
     }
 
@@ -329,16 +329,23 @@ public final class PushDialogModel {
         }
     }
 
-    /// Источник диффа файла для окна диффа; `nil` — коммитов нет.
-    public func diffSource(for path: RepoPath) -> DiffSource? {
+    /// Вкладка диффа файла (коммит или вся ветка); `nil` — коммитов нет.
+    public func diffTab(for path: RepoPath) -> DiffTab? {
         switch selection {
-        case .commit(let id): return .commit(id, path)
+        case .commit(let id): return DiffTab(.commit(id), path: path, list: .push)
         case .branch:
             guard let head = commits.first?.id else { return nil }
-            guard let range = rangeEnds else { return .commit(head, path) }
+            guard let range = rangeEnds else { return DiffTab(.commit(head), path: path, list: .push) }
             let oldPath = files.files?.first { $0.path == path }?.oldPath
-            return .range(base: range.base, head: range.head, path, oldPath: oldPath)
+            return DiffTab(
+                .outgoing(base: range.base, head: range.head, count: commits.count), path: path, oldPath: oldPath,
+                list: .push)
         }
+    }
+
+    /// Сосед файла вкладки `tab` в списке; `nil` — край списка или в окне выбраны другие коммиты.
+    public func neighborFile(in tab: DiffTab, direction: DiffStepDirection) -> RepoPath? {
+        diffTab(for: tab.path) == tab ? files.neighbor(of: tab.path, direction: direction) : nil
     }
 
     // MARK: - Push

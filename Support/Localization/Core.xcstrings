@@ -2936,6 +2936,17 @@
           }
         }
       }
+    },
+    "%@ (local changes)": {
+      "comment": "Diff tab title: file name, uncommitted changes",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (локальные изменения)"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

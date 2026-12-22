@@ -200,8 +200,8 @@ private func plan(
         await model.waitForDetails()
         #expect(model.details?.files?.map(\.path.rawValue) == ["x.txt", "y.txt"])
         #expect(model.fileSpans["x.txt"] == CommitFileSpan(oldest: ObjectID("b"), newest: ObjectID("d"), oldPath: nil))
-        #expect(model.diffTab(for: "x.txt") == CommitDiffTab(commit: ObjectID("d"), path: "x.txt", oldest: ObjectID("b"), count: 3))
-        #expect(model.diffTab(for: "y.txt")?.oldest == ObjectID("c"))
+        #expect(model.diffTab(for: "x.txt") == DiffTab(.commits(oldest: ObjectID("b"), newest: ObjectID("d"), count: 3), path: "x.txt", list: .log))
+        #expect(model.diffTab(for: "y.txt")?.content == .commits(oldest: ObjectID("c"), newest: ObjectID("c"), count: 3))
         #expect(model.neighborFile(of: "x.txt", in: ObjectID("d"), direction: .forward) == "y.txt")
     }
 
@@ -211,7 +211,7 @@ private func plan(
         await model.waitForDetails()
         #expect(model.selectedIDs == [ObjectID("c")] && !model.hasMultipleSelection)
         #expect(model.fileSpans.isEmpty)
-        #expect(model.diffTab(for: "y.txt") == CommitDiffTab(commit: ObjectID("c"), path: "y.txt"))
+        #expect(model.diffTab(for: "y.txt") == DiffTab.commit(ObjectID("c"), "y.txt"))
         model.select(nil)
         #expect(model.selectedIDs.isEmpty && model.selection == nil && model.details == nil)
     }
@@ -304,10 +304,12 @@ private func plan(
 
 @Suite struct CommitDiffTabTests {
     @Test func spanTabShowsCommitCountAndSpanSource() {
-        let tab = CommitDiffTab(commit: ObjectID("new"), path: "src/a.swift", oldest: ObjectID("old"), oldPath: "src/b.swift", count: 3)
-        #expect(tab.source == .commitSpan(oldest: ObjectID("old"), newest: ObjectID("new"), "src/a.swift", oldPath: "src/b.swift"))
+        let tab = DiffTab(
+            .commits(oldest: ObjectID("old"), newest: ObjectID("new"), count: 3), path: "src/a.swift",
+            oldPath: "src/b.swift", list: .log)
+        #expect(tab.source(in: nil) == .commitSpan(oldest: ObjectID("old"), newest: ObjectID("new"), "src/a.swift", oldPath: "src/b.swift"))
         #expect(tab.title == "a.swift @ 3 commits")
-        #expect(CommitDiffTab(commit: ObjectID("abcdef123456"), path: "a.txt").source == .commit(ObjectID("abcdef123456"), "a.txt"))
-        #expect(CommitDiffTab(commit: ObjectID("abcdef123456"), path: "a.txt").title == "a.txt @ abcdef12")
+        #expect(DiffTab.commit(ObjectID("abcdef123456"), "a.txt").source(in: nil) == .commit(ObjectID("abcdef123456"), "a.txt"))
+        #expect(DiffTab.commit(ObjectID("abcdef123456"), "a.txt").title == "a.txt @ abcdef12")
     }
 }

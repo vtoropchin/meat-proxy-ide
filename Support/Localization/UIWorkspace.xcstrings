@@ -761,17 +761,6 @@
         }
       }
     },
-    "Diff: %@": {
-      "comment": "Window title; %@ is a file path",
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diff: %@"
-          }
-        }
-      }
-    },
     "Directory:": {
       "comment": "Clone sheet field label",
       "localizations": {

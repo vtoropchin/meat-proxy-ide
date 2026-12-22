@@ -62,7 +62,8 @@ public struct RollbackPlan: Equatable, Sendable {
 public final class CommitWorkflow {
     public let repository: Repository
 
-    public private(set) var tree: [ChangeTreeNode] = []
+    /// Список изменённых файлов по группам: выделение, дерево или плоский вид — как у коммита в Git log.
+    public let files: CommitFileListState
     public private(set) var inclusion = CommitInclusion()
     public var message: String = ""
     public private(set) var amend = false
@@ -80,11 +81,13 @@ public final class CommitWorkflow {
 
     public init(
         repository: Repository, historyStore: any CommitMessageHistoryStore,
+        fileListMode: CommitFileListViewModeModel? = nil,
         saveOpenFiles: @escaping @MainActor () async -> [RepoPath] = { [] }
     ) {
         self.repository = repository
         self.historyStore = historyStore
         self.saveOpenFiles = saveOpenFiles
+        files = CommitFileListState(mode: fileListMode ?? CommitFileListViewModeModel())
         history = CommitMessageHistory(messages: historyStore.loadMessages(for: repository.root))
         sync()
     }
@@ -93,8 +96,8 @@ public final class CommitWorkflow {
     public func sync() {
         guard let status = repository.status, repository.revision != syncedRevision else { return }
         syncedRevision = repository.revision
-        let nextTree = ChangeTree.build(from: status)
-        if nextTree != tree { tree = nextTree }
+        let sections = ChangeSections.build(from: status)
+        if files.files == nil || sections != files.sections { files.setSections(sections) }
         var next = inclusion
         next.update(with: status)
         if next != inclusion { inclusion = next }
@@ -123,22 +126,36 @@ public final class CommitWorkflow {
 
     // MARK: Выбор
 
-    public func state(of node: ChangeTreeNode) -> SelectionState {
-        node.group.isSelectable ? inclusion.state(of: node.files) : .off
+    /// Флажок строки списка: файл или все файлы каталога и группы (конфликты не выбираются).
+    public func state(of row: CommitFileRow.ID) -> SelectionState {
+        inclusion.state(of: files.files(in: [row]))
     }
 
-    public func toggle(_ node: ChangeTreeNode) {
-        guard node.group.isSelectable else { return }
-        inclusion.toggle(node.files)
+    /// Щелчок по флажку или пробел: всё включённое выключается, иначе включается целиком.
+    public func toggle(_ rows: Set<CommitFileRow.ID>) {
+        inclusion.toggle(files.files(in: rows))
     }
 
     public func setIncluded(_ paths: [RepoPath], _ included: Bool) {
         inclusion.set(paths, included: included)
     }
 
+    /// Показать локальные изменения файла можно: он изменён и не в конфликте.
+    public func hasLocalDiff(_ path: RepoPath) -> Bool {
+        guard let entry = repository.status?.entries.first(where: { $0.path == path }) else { return false }
+        return entry.kind != .ignored && !entry.isConflicted
+    }
+
     /// Выбор строк из diff-вьюера.
     public func applyDiffSelection(_ scope: DiffCommitScope, document: DiffDocument?, for path: RepoPath) {
         inclusion.apply(scope, document: document, for: path)
+    }
+
+    /// Дифф файла перечитан: частичный выбор переводится на новый документ. Исчезли снятые блоки —
+    /// файл выбран целиком, исчезли выбранные — выключен. Во время коммита выбор перечитывает он сам.
+    public func diffReloaded(_ document: DiffDocument, for path: RepoPath) {
+        guard !isBusy, let change = inclusion.partial[path], change.document != document else { return }
+        inclusion.refreshPartial(path, with: document)
     }
 
     public var includedCount: Int { inclusion.included.count }

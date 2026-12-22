@@ -61,7 +61,7 @@ import Testing
         await model.waitUntilLoaded()
         #expect(model.files.files?.map(\.path.rawValue).sorted() == ["b.txt", "dir/c.txt"])
         #expect(model.selectedCommit?.subject == "add b and c")
-        let source = try #require(model.diffSource(for: "b.txt"))
+        let source = try #require(model.diffTab(for: "b.txt")?.source(in: nil))
         #expect(source == .commit(model.commits[1].id, "b.txt"))
     }
 

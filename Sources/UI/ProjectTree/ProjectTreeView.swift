@@ -493,8 +493,7 @@ final class ProjectTreeCellView: NSTableCellView {
 extension ProjectTreeView: ChangeActions, NSMenuItemValidation {
     /// Первый выбранный файл с локальными изменениями — для Show Diff.
     var diffPath: RepoPath? {
-        actionNodes.first { !$0.isDirectory && ChangeDiffWindows.source(for: $0.path, in: context.repository?.status) != nil }?
-            .path
+        actionNodes.first { !$0.isDirectory && context.hasLocalDiff($0.path) }?.path
     }
 
     /// Есть ли среди выбранного (файлы и каталоги) что вернуть к HEAD.
@@ -504,7 +503,7 @@ extension ProjectTreeView: ChangeActions, NSMenuItemValidation {
 
     @objc func showDiff(_ sender: Any?) {
         guard let path = diffPath else { return }
-        ChangeDiffWindows.show(path, in: context, projectWindow: window)
+        context.showLocalDiff(path)
     }
 
     @objc func rollbackSelected(_ sender: Any?) {

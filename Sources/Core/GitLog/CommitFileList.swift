@@ -49,32 +49,49 @@ public final class CommitFileListViewModeModel {
     }
 }
 
-/// Строка списка файлов коммита: каталог дерева или файл.
+/// Файлы одной группы списка; `group == nil` — список без групп (коммит, PR/MR, Push).
+public struct CommitFileSection: Equatable, Sendable {
+    public var group: ChangeGroup?
+    public var files: [CommitFile]
+
+    public init(group: ChangeGroup? = nil, files: [CommitFile]) {
+        self.group = group
+        self.files = files
+    }
+}
+
+/// Строка списка файлов: группа изменений, каталог дерева или файл.
 public struct CommitFileRow: Identifiable, Equatable, Sendable {
     public enum ID: Hashable, Sendable {
-        /// Полный путь каталога.
-        case directory(String)
+        case group(ChangeGroup)
+        /// Полный путь каталога; один каталог бывает в нескольких группах.
+        case directory(String, group: ChangeGroup? = nil)
         case file(RepoPath)
     }
 
     public enum Kind: Equatable, Sendable {
+        case group(ChangeGroup, fileCount: Int, isExpanded: Bool)
         /// `title` — имя каталога или сжатая цепочка `a/b/c`.
         case directory(path: String, title: String, isExpanded: Bool)
         case file(CommitFile)
     }
 
     public var kind: Kind
-    /// Вложенность в дереве; в плоском списке 0.
+    /// Вложенность: в плоском списке без групп 0.
     public var depth: Int
+    /// Группа, в которой стоит строка; `nil` — список без групп.
+    public var group: ChangeGroup?
 
-    public init(kind: Kind, depth: Int = 0) {
+    public init(kind: Kind, depth: Int = 0, group: ChangeGroup? = nil) {
         self.kind = kind
         self.depth = depth
+        self.group = group
     }
 
     public var id: ID {
         switch kind {
-        case .directory(let path, _, _): .directory(path)
+        case .group(let group, _, _): .group(group)
+        case .directory(let path, _, _): .directory(path, group: group)
         case .file(let file): .file(file.path)
         }
     }
@@ -89,27 +106,31 @@ public enum CommitFileTree {
     }
 
     /// Видимые строки дерева сверху вниз; содержимое свёрнутых каталогов пропущено.
-    public static func rows(_ nodes: [Node], collapsed: Set<String>, depth: Int = 0) -> [CommitFileRow] {
+    public static func rows(
+        _ nodes: [Node], collapsed: Set<String>, depth: Int = 0, group: ChangeGroup? = nil
+    ) -> [CommitFileRow] {
         nodes.flatMap { node -> [CommitFileRow] in
             switch node {
             case .file(_, let file):
-                return [CommitFileRow(kind: .file(file), depth: depth)]
+                return [CommitFileRow(kind: .file(file), depth: depth, group: group)]
             case .directory(let directory):
                 let isExpanded = !collapsed.contains(directory.path)
                 let row = CommitFileRow(
-                    kind: .directory(path: directory.path, title: directory.title, isExpanded: isExpanded), depth: depth)
-                return isExpanded ? [row] + rows(directory.children, collapsed: collapsed, depth: depth + 1) : [row]
+                    kind: .directory(path: directory.path, title: directory.title, isExpanded: isExpanded), depth: depth,
+                    group: group)
+                return isExpanded
+                    ? [row] + rows(directory.children, collapsed: collapsed, depth: depth + 1, group: group) : [row]
             }
         }
     }
 
-    /// Сосед файла среди видимых файлов дерева. Сам файл может быть скрыт свёрнутым каталогом —
-    /// позиция берётся по полному дереву.
+    /// Сосед файла среди видимых файлов; `all` — все строки, `visible` — без содержимого свёрнутых.
+    /// Сам файл может быть скрыт свёрнутым каталогом — позиция берётся по полному списку.
     public static func neighbor(
-        of path: RepoPath, in nodes: [Node], collapsed: Set<String>, direction: DiffStepDirection
+        of path: RepoPath, all: [CommitFileRow], visible: [CommitFileRow], direction: DiffStepDirection
     ) -> RepoPath? {
-        let all = filePaths(rows(nodes, collapsed: []))
-        let visible = Set(filePaths(rows(nodes, collapsed: collapsed)))
+        let all = filePaths(all)
+        let visible = Set(filePaths(visible))
         guard let index = all.firstIndex(of: path) else { return nil }
         let rest = direction == .forward ? Array(all[(index + 1)...]) : all[..<index].reversed()
         return rest.first(where: visible.contains)

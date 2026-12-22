@@ -21,19 +21,23 @@ public final class ProjectContext {
     /// Открыть файл в редакторе окна (дерево проекта, поиск, лог). По умолчанию —
     /// вкладка `editor`.
     public var openFile: @MainActor (RepoPath) -> Void = { _ in }
-    /// Вывести окно проекта вперёд (переход из окна диффа в файл); задаёт окно проекта.
+    /// Вывести окно проекта вперёд (дифф из окна Push, переход из диффа в файл); задаёт окно проекта.
     public var bringWindowToFront: @MainActor () -> Void = {}
-    /// Показать дифф файла коммита в центральной области (лог). По умолчанию — preview-вкладка
-    /// `editor.showCommitDiff`: одна на окно, следующий вызов заменяет её содержимое.
-    public var openCommitDiff: @MainActor (ObjectID, RepoPath) -> Void = { _, _ in }
-    /// То же для вкладки целиком: дифф файла нескольких выбранных коммитов лога или PR/MR.
-    public var openCommitDiffTab: @MainActor (CommitDiffTab) -> Void = { _ in }
-    /// Переход F7 / ⇧F7 к соседнему файлу из диффа коммита (коммит, файл): соседи берутся из
-    /// списка файлов лога; `nil` — лог не знает этого коммита. Ставит панель Git log.
-    public var commitDiffNavigation: @MainActor (ObjectID, RepoPath) -> DiffFileNavigation? = { _, _ in nil }
-    /// То же для диффа файла PR/MR: соседи из списка панели Pull Requests; `nil` — панель
-    /// показывает другой PR/MR или другие base и head. Ставит панель Pull Requests.
-    public var pullRequestDiffNavigation: @MainActor (CommitDiffTab) -> DiffFileNavigation? = { _ in nil }
+    /// Показать дифф файла в центральной области: любой список изменённых файлов. По умолчанию —
+    /// preview-вкладка `editor.showDiff`: одна на окно, следующий вызов заменяет её содержимое.
+    public var openDiff: @MainActor (DiffTab) -> Void = { _ in }
+    /// Переход F7 / ⇧F7 к соседнему файлу: соседей даёт список, из которого открыта вкладка; ставит
+    /// панель или окно этого списка. `nil` — список показывает другой набор файлов. Локальные
+    /// изменения в словаре не нужны: их список — `commitWorkflow`.
+    var diffNavigations: [DiffTab.List: @MainActor (DiffTab) -> DiffFileNavigation?] = [:]
+    /// Коммит окна: изменённые файлы, выбор файлов и строк, сообщение. Общий для панели коммита и
+    /// вкладки диффа локальных изменений; `nil` — папка без git.
+    public private(set) lazy var commitWorkflow: CommitWorkflow? = repository.map { repository in
+        CommitWorkflow(
+            repository: repository, historyStore: commitMessageHistory, fileListMode: commitFileListMode,
+            saveOpenFiles: { [editor] in await editor.saveAllFailures() })
+    }
+    private let commitMessageHistory: any CommitMessageHistoryStore
     /// Ветки и синхронизация с remote: попап статус-бара и команды Push/Update Project.
     /// `nil` — папка без git.
     public private(set) lazy var branches: BranchesModel? = repository.map { BranchesModel(repository: $0) }
@@ -41,7 +45,7 @@ public final class ProjectContext {
     public let editor: EditorSession
     /// Режим Markdown-вкладок: один на приложение (Main), по умолчанию — свой у окна.
     public let markdownViewMode: MarkdownViewModeModel
-    /// Режим списка файлов коммита в Git log (дерево / плоский), общий для всех окон.
+    /// Режим списков изменённых файлов (дерево / плоский), общий для всех списков и окон.
     public let commitFileListMode: CommitFileListViewModeModel
     /// Настройки push (защищённые ветки, выбор тегов): общие для всех окон и Settings ▸ Git.
     public let pushSettings: PushSettingsModel
@@ -80,8 +84,10 @@ public final class ProjectContext {
         watcher: WorkspaceWatcher? = nil, openFiles: OpenFilesMonitor? = nil, editor: EditorSession? = nil,
         markdownViewMode: MarkdownViewModeModel? = nil, commitFileListMode: CommitFileListViewModeModel? = nil,
         webBrowsers: (any WebBrowserOpening)? = nil, pushSettings: PushSettingsModel? = nil,
-        symbols: SymbolIndex? = nil, fileOperating: (any FileOperating)? = nil
+        symbols: SymbolIndex? = nil, fileOperating: (any FileOperating)? = nil,
+        commitMessageHistory: (any CommitMessageHistoryStore)? = nil
     ) {
+        self.commitMessageHistory = commitMessageHistory ?? InMemoryCommitMessageHistoryStore()
         self.project = project
         self.fileOperating = fileOperating
         self.symbols = symbols
@@ -99,8 +105,7 @@ public final class ProjectContext {
         // Редактор сообщает монитору об открытых файлах; указания монитора применяет окно.
         if let openFiles { editor.connect(to: openFiles) }
         openFile = { path in Task { await editor.open(path) } }
-        openCommitDiff = { commit, path in editor.showCommitDiff(commit, path) }
-        openCommitDiffTab = { tab in editor.showCommitDiff(tab) }
+        openDiff = { tab in editor.showDiff(tab) }
         openPullRequest = { [weak self] pullRequest in
             self?.pendingPullRequest = pullRequest
             self?.layout.showPanel(.pullRequests)
@@ -109,10 +114,31 @@ public final class ProjectContext {
 }
 
 extension ProjectContext {
-    /// Соседи F7 / ⇧F7 вкладки диффа даёт список, из которого она открыта: лог или PR/MR.
-    func diffNavigation(for tab: CommitDiffTab) -> DiffFileNavigation? {
-        tab.pullRequest == nil ? commitDiffNavigation(tab.commit, tab.path) : pullRequestDiffNavigation(tab)
+    /// Соседи F7 / ⇧F7 вкладки диффа даёт список, из которого она открыта.
+    func diffNavigation(for tab: DiffTab) -> DiffFileNavigation? {
+        guard tab.list == .localChanges else { return diffNavigations[tab.list]?(tab) }
+        guard let files = commitWorkflow?.files else { return nil }
+        return DiffFileNavigation(
+            neighbor: { files.neighbor(of: tab.path, direction: $0) },
+            open: { [weak self] next in
+                files.selectFile(next)
+                self?.openDiff(.localChanges(next))
+            })
     }
+
+    /// Show Diff (⌘D): локальные изменения файла во вкладке диффа с фокусом в ней; файл выделяется в
+    /// списке панели коммита. `false` — у файла нет изменений или он в конфликте.
+    @discardableResult
+    func showLocalDiff(_ path: RepoPath) -> Bool {
+        guard let commitWorkflow, commitWorkflow.hasLocalDiff(path) else { return false }
+        commitWorkflow.sync()
+        commitWorkflow.files.selectFile(path)
+        openDiff(.localChanges(path))
+        editor.requestDiffFocus()
+        return true
+    }
+
+    func hasLocalDiff(_ path: RepoPath) -> Bool { commitWorkflow?.hasLocalDiff(path) == true }
 
     /// Путь для Select Opened File: файл выбранной вкладки (файл или дифф коммита); `nil` —
     /// вкладок нет или панели Project в окне нет.

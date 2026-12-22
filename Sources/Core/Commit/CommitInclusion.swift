@@ -101,10 +101,13 @@ public struct CommitInclusion: Equatable, Sendable {
         }
     }
 
-    /// Начальный выбор для вьюера, открывающего файл: `nil` — все изменения.
-    public func viewerSelection(for path: RepoPath) -> DiffSelection? {
-        if let change = partial[path] { return change.selection }
-        return included.contains(path) ? nil : DiffSelection()
+    /// Выбор файла в строках документа `document`. Частичный выбор мог быть сделан по другой версии
+    /// файла: номера строк переносятся по содержимому блоков, а не берутся как есть.
+    public func selection(for path: RepoPath, in document: DiffDocument) -> DiffSelection {
+        guard included.contains(path) else { return DiffSelection() }
+        guard let change = partial[path] else { return .all(in: document) }
+        return change.document == document
+            ? change.selection : change.selection.carried(from: change.document, to: document)
     }
 
     /// Заменить документ частичного выбора перечитанным (выбор переносится по содержимому

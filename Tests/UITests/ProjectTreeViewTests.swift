@@ -327,13 +327,13 @@ private func eventually(_ condition: () -> Bool) async {
             project: project, repository: Repository(root: root, git: git),
             layout: ProjectLayout(project: project, panels: PanelRegistry.standard.panelIDsByZone, store: NoLayoutStore()))
         #expect(context.selectOpenedFilePath == nil)
-        context.editor.showCommitDiff(ObjectID("1111111111aa"), "src/x.swift")
+        context.editor.showDiff(.commit(ObjectID("1111111111aa"), "src/x.swift"))
         #expect(context.selectOpenedFilePath == "src/x.swift")
         #expect(Command.selectOpenedFile.id == .selectOpenedFile)
 
         let noProject = ProjectLayout(project: project, panels: [.bottom: [.terminal]], store: NoLayoutStore())
         let bare = ProjectContext(project: project, repository: Repository(root: root, git: git), layout: noProject)
-        bare.editor.showCommitDiff(ObjectID("1111111111aa"), "src/x.swift")
+        bare.editor.showDiff(.commit(ObjectID("1111111111aa"), "src/x.swift"))
         #expect(bare.selectOpenedFilePath == nil)
     }
 
@@ -495,43 +495,23 @@ private func eventually(_ condition: () -> Bool) async {
         NSMenuItem(title: "", action: action, keyEquivalent: "")
     }
 
-    @Test func showDiffOpensViewerForSelectedChangedFile() async {
+    @Test func showDiffOpensTheMainWindowTabForSelectedChangedFile() async {
         let (view, context) = await makeView()
         select(view, ["changed.txt"])
         #expect(view.validateMenuItem(menuItem(#selector(ProjectTreeView.showDiff(_:)))))
         view.showDiff(nil)
-        let window = ChangeDiffWindows.controller(for: context)
-        #expect(window?.viewer.source == .workingTree("changed.txt"))
-        #expect(window?.window?.isVisible == true)
+        #expect(context.editor.diff == .localChanges("changed.txt"))
+        #expect(context.editor.selectedTab == .diff && context.editor.diffFocusRequests == 1, "фокус — в диффе")
+        #expect(context.commitWorkflow?.files.selectedFile == "changed.txt")
 
         select(view, ["new.txt"])
         view.showDiff(nil)
-        #expect(window?.viewer.source == .untracked("new.txt"))
-        window?.close()
+        #expect(context.editor.diff?.source(in: context.repository?.status) == .untracked("new.txt"))
+        #expect(context.editor.tabs == [.diff], "та же вкладка")
 
-        // Файл без изменений: пункт недоступен, окно не открывается.
+        // Файл без изменений: пункт недоступен.
         select(view, ["clean.txt"])
         #expect(!view.validateMenuItem(menuItem(#selector(ProjectTreeView.showDiff(_:)))))
-    }
-
-    @Test func diffWindowClosesWithProjectWindowAndIsNotReusedByAnotherProject() async {
-        let (_, context) = await makeView()
-        let projectWindow = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 200, height: 200), styleMask: [.titled, .closable],
-            backing: .buffered, defer: true)
-        projectWindow.isReleasedWhenClosed = false
-        #expect(ChangeDiffWindows.show("changed.txt", in: context, projectWindow: projectWindow))
-        let diff = ChangeDiffWindows.controller(for: context)
-        #expect(diff?.window?.isVisible == true)
-        projectWindow.close()
-        #expect(diff?.window?.isVisible == false)
-        #expect(ChangeDiffWindows.controller(for: context) == nil)
-
-        // Тот же адрес у нового контекста не получает окно старого проекта.
-        #expect(ChangeDiffWindows.show("changed.txt", in: context, projectWindow: nil))
-        let reopened = ChangeDiffWindows.controller(for: context)
-        #expect(reopened !== diff && reopened?.context === context)
-        reopened?.close()
     }
 
     @Test func rollbackAsksWithChangedFilesAndCancelLeavesThem() async {

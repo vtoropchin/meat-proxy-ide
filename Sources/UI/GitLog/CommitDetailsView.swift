@@ -125,69 +125,140 @@ struct CommitDetailsView: View {
     }
 }
 
-/// Список файлов набора изменений: переключатель дерево / список и сам список. Общий для деталей
-/// коммита в Git log, окна Push и панели Pull Requests; состояние — `CommitFileListState`. Двойной щелчок и Enter по файлу
-/// вызывают `onOpenFile`, выбор строки — тоже, если `opensOnSelection` (Git log и PR/MR: preview-вкладка);
-/// каталог сворачивают шеврон, ←/→, Enter и двойной щелчок.
+/// Флажки строк списка: что войдёт в коммит (панель коммита).
+struct FileListInclusion {
+    var state: @MainActor (CommitFileRow.ID) -> SelectionState
+    var toggle: @MainActor (Set<CommitFileRow.ID>) -> Void
+}
+
+/// Пункт контекстного меню списка файлов.
+struct FileListMenuItem {
+    var title: String
+    var isEnabled = true
+    var action: @MainActor () -> Void
+}
+
+/// Список файлов набора изменений: переключатель дерево / список и сам список. Общий для панели
+/// коммита, деталей коммита в Git log, окна Push и панели Pull Requests; состояние —
+/// `CommitFileListState`. Двойной щелчок и Enter по файлу вызывают `onOpenFile`, выбор строки — тоже,
+/// если `opensOnSelection` (списки главного окна: preview-вкладка); группу и каталог сворачивают
+/// шеврон, ←/→, Enter и двойной щелчок. С `inclusion` у строк есть флажки (пробел переключает
+/// выделенные), и выделять можно несколько строк.
 struct CommitFilesList: View {
     let state: CommitFileListState
     var opensOnSelection = true
+    /// `false` — переключатель режима владелец ставит сам (`CommitFilesModeBar`).
+    var showsModeBar = true
+    var inclusion: FileListInclusion?
+    var menu: @MainActor (Set<CommitFileRow.ID>) -> [FileListMenuItem] = { _ in [] }
     let onOpenFile: (RepoPath) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
-            FileListModeBar(mode: state.mode.mode) { state.mode.toggle() }
+            if showsModeBar { CommitFilesModeBar(mode: state.mode) }
             ScrollViewReader { scroll in
-                list(isTree: state.mode.mode == .tree, scroll: scroll)
+                list(scroll: scroll)
+                    // Файл выделен переходом F7 / ⇧F7: строка видна.
+                    .onChange(of: state.selectedFile) { _, path in
+                        if let path { scroll.scrollTo(CommitFileRow.ID.file(path)) }
+                    }
             }
         }
     }
 
-    private func list(isTree: Bool, scroll: ScrollViewProxy) -> some View {
-        List(state.rows, selection: Binding(
-            get: { state.selectedRow },
-            set: { row in
-                if let path = state.selectRow(row), opensOnSelection { onOpenFile(path) }
-            }
-        )) { row in
-            rowView(row, isTree: isTree)
-                .hoverListRow(isSelected: state.selectedRow == row.id)
-                .tag(row.id)
+    @ViewBuilder
+    private func list(scroll: ScrollViewProxy) -> some View {
+        let isTree = state.mode.mode == .tree
+        if inclusion != nil {
+            configured(
+                List(state.rows, selection: Binding(get: { state.selectedRows }, set: { open(state.selectRows($0)) })) {
+                    listRow($0, isTree: isTree)
+                }, scroll: scroll)
+        } else {
+            configured(
+                List(state.rows, selection: Binding(get: { state.selectedRow }, set: { open(state.selectRow($0)) })) {
+                    listRow($0, isTree: isTree)
+                }, scroll: scroll)
         }
-        .contextMenu(forSelectionType: CommitFileRow.ID.self) { _ in
-            EmptyView()
-        } primaryAction: { rows in
-            // Двойной щелчок и Enter: одна строка (выбор одиночный).
-            switch rows.first {
-            case .file(let path): onOpenFile(path)
-            case .directory(let path): state.toggleDirectory(path)
-            case nil: break
+    }
+
+    /// Файл, выбранный в списке; `nil` — выбрана не строка файла.
+    private func open(_ selected: RepoPath?) {
+        if let selected, opensOnSelection { onOpenFile(selected) }
+    }
+
+    private func configured(_ list: some View, scroll: ScrollViewProxy) -> some View {
+        list
+            .contextMenu(forSelectionType: CommitFileRow.ID.self) { rows in
+                let items = menu(rows)
+                ForEach(items.indices, id: \.self) { index in
+                    Button(items[index].title, action: items[index].action).disabled(!items[index].isEnabled)
+                }
+            } primaryAction: { rows in
+                // Двойной щелчок и Enter: одна строка.
+                guard rows.count == 1, let row = rows.first else { return }
+                if case .file(let path) = row { onOpenFile(path) } else { state.toggle(row) }
             }
-        }
-        .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
-            guard let direction = Self.treeArrow(press.key, modifiers: press.modifiers),
-                  let outcome = state.handleTreeArrow(direction)
-            else { return .ignored }
-            if case .select(let row) = outcome {
-                if let path = state.selectRow(row), opensOnSelection { onOpenFile(path) }
-                scroll.scrollTo(row)
+            .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
+                guard let direction = Self.treeArrow(press.key, modifiers: press.modifiers),
+                      let outcome = state.handleTreeArrow(direction)
+                else { return .ignored }
+                if case .select(let row) = outcome {
+                    open(state.selectRow(row))
+                    scroll.scrollTo(row)
+                }
+                return .handled
             }
-            return .handled
-        }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
+            .onKeyPress(.space) {
+                guard let inclusion, !state.selectedRows.isEmpty else { return .ignored }
+                inclusion.toggle(state.selectedRows)
+                return .handled
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+    }
+
+    private func listRow(_ row: CommitFileRow, isTree: Bool) -> some View {
+        rowView(row, isTree: isTree)
+            .hoverListRow(isSelected: state.selectedRows.contains(row.id))
+            .tag(row.id)
     }
 
     @ViewBuilder
     private func rowView(_ row: CommitFileRow, isTree: Bool) -> some View {
+        let indent = DirectoryRow.indent(depth: row.depth)
         switch row.kind {
         case .file(let file):
-            FileRow(file: file, showsDirectory: !isTree)
-                .padding(.leading, isTree ? DirectoryRow.indent(depth: row.depth) + DirectoryRow.chevronWidth : 0)
+            HStack(spacing: 4) {
+                checkbox(row)
+                FileRow(file: file, group: row.group, showsDirectory: !isTree)
+            }
+            .padding(.leading, isTree || row.group != nil ? indent + DirectoryRow.chevronWidth : 0)
         case .directory(let path, let title, let isExpanded):
-            DirectoryRow(title: title, path: path, isExpanded: isExpanded) { state.toggleDirectory(path) }
-                .padding(.leading, DirectoryRow.indent(depth: row.depth))
+            DirectoryRow(title: title, tooltip: path, isExpanded: isExpanded, checkbox: checkbox(row)) {
+                state.toggle(row.id)
+            }
+            .padding(.leading, indent)
+        case .group(let group, let fileCount, let isExpanded):
+            DirectoryRow(
+                title: group.title, detail: Self.count(fileCount), tooltip: group.title, isGroup: true,
+                isExpanded: isExpanded, checkbox: checkbox(row)
+            ) {
+                state.toggle(row.id)
+            }
         }
+    }
+
+    private func checkbox(_ row: CommitFileRow) -> InclusionCheckbox? {
+        inclusion.map { inclusion in
+            InclusionCheckbox(
+                state: inclusion.state(row.id), isEnabled: row.group?.isSelectable != false,
+                currentState: { inclusion.state(row.id) }, toggle: { inclusion.toggle([row.id]) })
+        }
+    }
+
+    private static func count(_ files: Int) -> String {
+        files == 1 ? String(localized: "1 file", table: "UIGit", comment: "Number of files, exactly one") : String(localized: "\(files) files", table: "UIGit", comment: "Number of files")
     }
 
     /// Направление ←/→ для `TreeArrowNavigation`; `nil` — нажатие не для дерева. Стрелки macOS
@@ -199,6 +270,65 @@ struct CommitFilesList: View {
         case .rightArrow: return .right
         default: return nil
         }
+    }
+}
+
+/// Флажок строки с третьим состоянием «часть файлов или строк» (`Toggle` его не показывает).
+struct InclusionCheckbox: NSViewRepresentable {
+    let state: SelectionState
+    let isEnabled: Bool
+    let currentState: @MainActor () -> SelectionState
+    let toggle: @MainActor () -> Void
+
+    /// Подсказка и название для VoiceOver у флажка без текста (как у пункта контекстного меню).
+    static let toolTip = String(localized: "Include in Commit", table: "UIGit", comment: "Checkbox tooltip in the changes tree")
+
+    @MainActor
+    final class Coordinator: NSObject {
+        var checkbox: InclusionCheckbox
+
+        init(_ checkbox: InclusionCheckbox) { self.checkbox = checkbox }
+
+        @objc func clicked(_ sender: NSButton) {
+            checkbox.toggle()
+            // NSButton сам перебирает состояния по кругу; показываем состояние модели.
+            sender.state = InclusionCheckbox.controlState(checkbox.currentState())
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeNSView(context: Context) -> NSButton {
+        let button = NSButton(
+            checkboxWithTitle: "", target: context.coordinator, action: #selector(Coordinator.clicked(_:)))
+        button.allowsMixedState = true
+        button.toolTip = Self.toolTip
+        button.setAccessibilityLabel(Self.toolTip)
+        button.setContentHuggingPriority(.required, for: .horizontal)
+        return button
+    }
+
+    func updateNSView(_ button: NSButton, context: Context) {
+        context.coordinator.checkbox = self
+        button.state = Self.controlState(state)
+        button.isEnabled = isEnabled
+    }
+
+    static func controlState(_ state: SelectionState) -> NSControl.StateValue {
+        switch state {
+        case .on: .on
+        case .off: .off
+        case .mixed: .mixed
+        }
+    }
+}
+
+/// Переключатель общего режима списков файлов.
+struct CommitFilesModeBar: View {
+    let mode: CommitFileListViewModeModel
+
+    var body: some View {
+        FileListModeBar(mode: mode.mode) { mode.toggle() }
     }
 }
 
@@ -235,11 +365,14 @@ struct FileListModeBar: View {
     }
 }
 
-/// Строка каталога в дереве файлов коммита.
+/// Сворачиваемая строка списка файлов: каталог дерева или группа изменений.
 struct DirectoryRow: View {
     let title: String
-    let path: String
+    var detail = ""
+    let tooltip: String
+    var isGroup = false
     let isExpanded: Bool
+    var checkbox: InclusionCheckbox?
     let onToggle: () -> Void
 
     static let chevronWidth: CGFloat = 14
@@ -259,18 +392,28 @@ struct DirectoryRow: View {
                 isExpanded
                     ? String(localized: "Collapse \(title)", table: "UIGit", comment: "Accessibility: collapse folder; argument is the folder name")
                     : String(localized: "Expand \(title)", table: "UIGit", comment: "Accessibility: expand folder; argument is the folder name"))
-            Image(systemName: "folder")
-                .font(.system(size: 11))
-                .foregroundStyle(Color.theme(.textSecondary))
-                .padding(.trailing, 6)
+            checkbox.padding(.trailing, 4)
+            if !isGroup {
+                Image(systemName: "folder")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.theme(.textSecondary))
+                    .padding(.trailing, 6)
+            }
             Text(title)
-                .font(.system(size: 12))
+                .font(.system(size: 12, weight: isGroup ? .semibold : .regular))
                 .foregroundStyle(Color.theme(.textPrimary))
                 .lineLimit(1)
                 .truncationMode(.middle)
+            if !detail.isEmpty {
+                Text(detail)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.theme(.textSecondary))
+                    .lineLimit(1)
+                    .padding(.leading, 6)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .help(path)
+        .help(tooltip)
     }
 }
 
@@ -278,6 +421,8 @@ struct DirectoryRow: View {
 /// в плоском списке — каталог серым (обрезка начала). Полный путь — в подсказке.
 struct FileRow: View {
     let file: CommitFile
+    /// Группа панели коммита: неотслеживаемый и конфликтный файлы отмечены по-своему.
+    var group: ChangeGroup?
     var showsDirectory = true
 
     var body: some View {
@@ -316,7 +461,12 @@ struct FileRow: View {
     }
 
     private var letter: String {
-        switch file.change {
+        switch group {
+        case .unversioned: return "?"
+        case .conflicts: return "!"
+        case .changes, nil: break
+        }
+        return switch file.change {
         case .added: "A"
         case .deleted: "D"
         case .renamed: "R"
@@ -326,7 +476,12 @@ struct FileRow: View {
     }
 
     private var token: ThemeToken {
-        switch file.change {
+        switch group {
+        case .unversioned: return .fileStatusUntracked
+        case .conflicts: return .fileStatusConflicted
+        case .changes, nil: break
+        }
+        return switch file.change {
         case .added: .fileStatusAdded
         case .deleted: .fileStatusDeleted
         case .renamed, .copied: .fileStatusRenamed

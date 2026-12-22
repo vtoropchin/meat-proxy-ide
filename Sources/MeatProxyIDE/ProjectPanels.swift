@@ -24,7 +24,7 @@ enum ProjectPanels {
         registry.register(.projectTree(makeTree: ProjectTreeComposition.makeTree))
 
         // Коммит (слева):
-        registry.register(.commitPanel(historyStore: UserDefaultsCommitMessageHistoryStore()))
+        registry.register(.commitPanel)
 
         // Терминал (снизу):
         registry.register(.terminalPanel(launch: TerminalComposition.launch(in:)))

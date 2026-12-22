@@ -60,31 +60,31 @@ private final class FileOrder {
         let (session, container, window, field) = makeArea()
         defer { window.close() }
         let commit = ObjectID("1234567890ab")
-        session.showCommitDiff(commit, "a.swift")
+        session.showDiff(.commit(commit, "a.swift"))
         await settle()
 
-        let pane = try #require(container.commitDiffPane)
+        let pane = try #require(container.diffPane)
         #expect(container.shown === pane)
         #expect(pane.viewer.source == .commit(commit, "a.swift"))
         #expect(window.firstResponder === field.currentEditor() || window.firstResponder === field,
                 "выбор в логе продолжается стрелками")
 
         // Тот же файл коммита: та же панель, без перезагрузки; другой — та же панель, новый источник.
-        session.showCommitDiff(commit, "a.swift")
+        session.showDiff(.commit(commit, "a.swift"))
         await settle()
-        #expect(container.commitDiffPane === pane)
-        session.showCommitDiff(commit, "b.swift")
+        #expect(container.diffPane === pane)
+        session.showDiff(.commit(commit, "b.swift"))
         await settle()
-        #expect(container.commitDiffPane === pane)
+        #expect(container.diffPane === pane)
         #expect(pane.viewer.source == .commit(commit, "b.swift"))
     }
 
     @Test func f7NavigatesChangesInCommitDiffTab() async throws {
         let (session, container, window, _) = makeArea()
         defer { window.close() }
-        session.showCommitDiff(ObjectID("abc"), "a.swift")
+        session.showDiff(.commit(ObjectID("abc"), "a.swift"))
         await settle()
-        let pane = try #require(container.commitDiffPane)
+        let pane = try #require(container.diffPane)
         await pane.viewer.waitUntilLoaded()
         let viewer = pane.viewer.view
 
@@ -124,7 +124,7 @@ private final class FileOrder {
         let files: [RepoPath] = ["a.swift", "b.swift"]
         let container = EditorPanesContainer(
             session: session, reader: CommitDiffReader(),
-            commitDiffNavigation: { tab in
+            diffNavigation: { tab in
                 DiffFileNavigation(
                     neighborName: { direction in
                         DiffFileStepping.neighbor(of: tab.path, in: files, direction: direction)?.fileName
@@ -132,7 +132,7 @@ private final class FileOrder {
                     open: { direction in
                         guard let next = DiffFileStepping.neighbor(of: tab.path, in: files, direction: direction)
                         else { return }
-                        session.showCommitDiff(tab.commit, next)
+                        session.showDiff(.commit(ObjectID("abc"), next))
                     })
             })
         let window = NSWindow(
@@ -142,9 +142,9 @@ private final class FileOrder {
         window.contentView = container
         defer { window.close() }
         let commit = ObjectID("abc")
-        session.showCommitDiff(commit, "a.swift")
+        session.showDiff(.commit(commit, "a.swift"))
         await settle()
-        let pane = try #require(container.commitDiffPane)
+        let pane = try #require(container.diffPane)
         await pane.viewer.waitUntilLoaded()
         let viewer = pane.viewer.view
         func press() throws {
@@ -162,7 +162,7 @@ private final class FileOrder {
         await settle()
         await pane.viewer.waitUntilLoaded()
         #expect(pane.viewer.source == .commit(commit, "b.swift"))
-        #expect(session.commitDiff?.path == "b.swift")
+        #expect(session.diff?.path == "b.swift")
         #expect(viewer.currentChange == 0)
         // У последнего файла соседа нет: край списка.
         viewer.go(toChange: 2)
@@ -177,7 +177,7 @@ private final class FileOrder {
         let order = FileOrder()
         let container = EditorPanesContainer(
             session: session, reader: CommitDiffReader(),
-            commitDiffNavigation: { tab in
+            diffNavigation: { tab in
                 @MainActor func neighbor(_ direction: DiffStepDirection) -> RepoPath? {
                     DiffFileStepping.neighbor(of: tab.path, in: order.files, direction: direction)
                 }
@@ -192,9 +192,9 @@ private final class FileOrder {
         window.isReleasedWhenClosed = false
         window.contentView = container
         defer { window.close() }
-        session.showCommitDiff(ObjectID("abc"), "a.swift")
+        session.showDiff(.commit(ObjectID("abc"), "a.swift"))
         await settle()
-        let pane = try #require(container.commitDiffPane)
+        let pane = try #require(container.diffPane)
         await pane.viewer.waitUntilLoaded()
         let viewer = pane.viewer.view
         func texts(in view: NSView) -> [String] {
@@ -220,41 +220,43 @@ private final class FileOrder {
         let (session, container, window, _) = makeArea()
         defer { window.close() }
         window.orderFront(nil)
-        session.showCommitDiff(ObjectID("abc"), "a.swift")
+        session.showDiff(.commit(ObjectID("abc"), "a.swift"))
         await settle()
-        #expect(container.commitDiffPane != nil)
-        session.closeCommitDiff()
+        #expect(container.diffPane != nil)
+        session.closeDiff()
         await settle()
-        #expect(session.commitDiff == nil && session.tabs.isEmpty)
-        #expect(container.commitDiffPane == nil, "панель освобождена")
+        #expect(session.diff == nil && session.tabs.isEmpty)
+        #expect(container.diffPane == nil, "панель освобождена")
         #expect(container.shown == nil)
         #expect(window.isVisible, "окно не закрыто")
 
         // Закрытая вкладка снова открывается следующим выбором.
-        session.showCommitDiff(ObjectID("abc"), "a.swift")
+        session.showDiff(.commit(ObjectID("abc"), "a.swift"))
         await settle()
-        #expect(container.shown === container.commitDiffPane)
+        #expect(container.shown === container.diffPane)
     }
 
     /// Щелчок по вкладке диффа на полосе вкладок отдаёт ей фокус: F7 и ⌘W работают сразу.
     @Test func selectingCommitDiffTabFromTabBarFocusesViewer() async throws {
         let (session, container, window, field) = makeArea()
         defer { window.close() }
-        session.showCommitDiff(ObjectID("abc"), "a.swift")
+        session.showDiff(.commit(ObjectID("abc"), "a.swift"))
         await settle()
-        let pane = try #require(container.commitDiffPane)
+        let pane = try #require(container.diffPane)
         #expect(window.firstResponder !== pane.viewer.view, "открытие из лога фокус не берёт")
 
         // Уже показанная вкладка — фокус сразу.
-        session.select(.commitDiff)
-        container.focusCommitDiff()
+        session.select(.diff)
+        session.requestDiffFocus()
+        await settle()
         #expect(window.firstResponder === pane.viewer.view)
 
         // Вкладка ещё не показана (выбор применяется асинхронно) — фокус при показе.
         window.makeFirstResponder(field)
-        session.showCommitDiff(ObjectID("abc"), "b.swift")
+        session.showDiff(.commit(ObjectID("abc"), "b.swift"))
         await settle()
-        container.focusCommitDiff()
+        session.requestDiffFocus()
+        await settle()
         #expect(window.firstResponder === pane.viewer.view)
     }
 }

@@ -309,17 +309,17 @@ private final class RecordingObserver: OpenDocumentsObserver {
         await files.set("a.txt", "a")
         let editor = session()
         await editor.open("a.txt")
-        editor.showCommitDiff(ObjectID("1111111111aa"), "src/x.swift")
-        #expect(editor.tabs == [.file("a.txt"), .commitDiff])
-        #expect(editor.selectedTab == .commitDiff)
+        editor.showDiff(.commit(ObjectID("1111111111aa"), "src/x.swift"))
+        #expect(editor.tabs == [.file("a.txt"), .diff])
+        #expect(editor.selectedTab == .diff)
         #expect(editor.selectedPath == nil && editor.selected == nil, "выбран дифф, а не файл")
-        #expect(editor.commitDiff?.title == "x.swift @ 11111111")
-        #expect(editor.commitDiff?.toolTip == "src/x.swift\n1111111111aa")
+        #expect(editor.diff?.title == "x.swift @ 11111111")
+        #expect(editor.diff?.toolTip == "src/x.swift\n1111111111aa")
 
         // Другой файл или коммит заменяет содержимое той же вкладки.
-        editor.showCommitDiff(ObjectID("2222222222bb"), "b.txt")
-        #expect(editor.tabs == [.file("a.txt"), .commitDiff])
-        #expect(editor.commitDiff == CommitDiffTab(commit: ObjectID("2222222222bb"), path: "b.txt"))
+        editor.showDiff(.commit(ObjectID("2222222222bb"), "b.txt"))
+        #expect(editor.tabs == [.file("a.txt"), .diff])
+        #expect(editor.diff == DiffTab.commit(ObjectID("2222222222bb"), "b.txt"))
     }
 
     @Test func selectedFilePathCoversFileAndCommitDiffTabs() async {
@@ -328,25 +328,25 @@ private final class RecordingObserver: OpenDocumentsObserver {
         #expect(editor.selectedFilePath == nil, "вкладок нет")
         await editor.open("a.txt")
         #expect(editor.selectedFilePath == "a.txt")
-        editor.showCommitDiff(ObjectID("1111111111aa"), "src/x.swift")
+        editor.showDiff(.commit(ObjectID("1111111111aa"), "src/x.swift"))
         #expect(editor.selectedFilePath == "src/x.swift")
-        editor.closeCommitDiff()
+        editor.closeDiff()
         #expect(editor.selectedFilePath == "a.txt")
     }
 
     @Test func sameCommitDiffOnlyActivatesTab() async {
         await files.set("a.txt", "a")
         let editor = session()
-        editor.showCommitDiff(ObjectID("abc"), "b.txt")
+        editor.showDiff(.commit(ObjectID("abc"), "b.txt"))
         await editor.open("a.txt")
         #expect(editor.selectedTab == .file("a.txt"))
-        editor.showCommitDiff(ObjectID("abc"), "b.txt")
-        #expect(editor.selectedTab == .commitDiff)
+        editor.showDiff(.commit(ObjectID("abc"), "b.txt"))
+        #expect(editor.selectedTab == .diff)
         #expect(editor.tabs.count == 2)
         editor.select(.file("a.txt"))
         #expect(editor.selectedPath == "a.txt")
-        editor.select(.commitDiff)
-        #expect(editor.selectedTab == .commitDiff)
+        editor.select(.diff)
+        #expect(editor.selectedTab == .diff)
     }
 
     @Test func closingCommitDiffSelectsNeighbourAndNextSelectionReopensIt() async {
@@ -355,35 +355,35 @@ private final class RecordingObserver: OpenDocumentsObserver {
         let editor = session()
         await editor.open("a.txt")
         await editor.open("b.txt")
-        editor.showCommitDiff(ObjectID("abc"), "c.txt")
-        editor.closeCommitDiff()
-        #expect(editor.commitDiff == nil)
+        editor.showDiff(.commit(ObjectID("abc"), "c.txt"))
+        editor.closeDiff()
+        #expect(editor.diff == nil)
         #expect(editor.tabs == [.file("a.txt"), .file("b.txt")])
         #expect(editor.selectedTab == .file("b.txt"), "соседняя вкладка слева")
 
-        editor.select(.commitDiff)
+        editor.select(.diff)
         #expect(editor.selectedTab == .file("b.txt"), "закрытую вкладку не выбрать")
-        editor.showCommitDiff(ObjectID("abc"), "c.txt")
-        #expect(editor.selectedTab == .commitDiff, "следующий выбор открывает вкладку снова")
+        editor.showDiff(.commit(ObjectID("abc"), "c.txt"))
+        #expect(editor.selectedTab == .diff, "следующий выбор открывает вкладку снова")
     }
 
     @Test func closingFileNextToCommitDiffSelectsIt() async {
         await files.set("a.txt", "a")
         let editor = session()
-        editor.showCommitDiff(ObjectID("abc"), "c.txt")
+        editor.showDiff(.commit(ObjectID("abc"), "c.txt"))
         await editor.open("a.txt")
         editor.close("a.txt")
-        #expect(editor.selectedTab == .commitDiff, "соседняя вкладка справа — дифф")
-        editor.closeCommitDiff()
+        #expect(editor.selectedTab == .diff, "соседняя вкладка справа — дифф")
+        editor.closeDiff()
         #expect(editor.selectedTab == nil && editor.tabs.isEmpty)
     }
 
     @Test func closingUnselectedCommitDiffKeepsSelection() async {
         await files.set("a.txt", "a")
         let editor = session()
-        editor.showCommitDiff(ObjectID("abc"), "c.txt")
+        editor.showDiff(.commit(ObjectID("abc"), "c.txt"))
         await editor.open("a.txt")
-        editor.closeCommitDiff()
+        editor.closeDiff()
         #expect(editor.selectedTab == .file("a.txt"))
         #expect(!editor.hasUnsavedChanges)
     }

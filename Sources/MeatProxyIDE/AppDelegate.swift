@@ -58,6 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Режим Markdown-вкладок общий для всех окон и переживает перезапуск.
         projectEnvironment.markdownViewMode = MarkdownViewModeModel(store: UserDefaultsMarkdownViewModeStore())
         projectEnvironment.commitFileListMode = CommitFileListViewModeModel(store: UserDefaultsCommitFileListViewModeStore())
+        projectEnvironment.commitMessageHistory = UserDefaultsCommitMessageHistoryStore()
         projectEnvironment.pushSettings = pushSettings
         let webBrowsers = WorkspaceWebBrowsers()
         projectEnvironment.webBrowsers = webBrowsers

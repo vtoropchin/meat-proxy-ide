@@ -20,15 +20,17 @@ public struct EditorOpenFailure: Equatable, Sendable {
 /// Вкладки редактора окна проекта: открытие, выбор, закрытие, сохранение и сверка с HEAD.
 ///
 /// Панели (дерево проекта, Find in Files, коммит) открывают файлы через `open(_:at:)`;
-/// лог и панель Pull Requests — дифф файла коммита или PR/MR в preview-вкладке через `showCommitDiff`.
+/// списки изменённых файлов — дифф в preview-вкладке через `showDiff`.
 @MainActor
 @Observable
 public final class EditorSession {
     /// Вкладки файлов в порядке показа.
     public private(set) var documents: [EditorDocument] = []
-    /// Preview-вкладка диффа файла коммита или PR/MR; показывается после вкладок файлов.
-    public private(set) var commitDiff: CommitDiffTab?
-    /// Выбранная вкладка: файл или дифф коммита.
+    /// Preview-вкладка диффа; показывается после вкладок файлов.
+    public private(set) var diff: DiffTab?
+    /// Сколько раз просили фокус для вкладки диффа: контейнер панелей отдаёт его при изменении.
+    public private(set) var diffFocusRequests = 0
+    /// Выбранная вкладка: файл или дифф.
     public private(set) var selectedTab: EditorTab?
     /// Последняя ошибка открытия; сбрасывается успешным открытием или `dismissOpenFailure`.
     public private(set) var openFailure: EditorOpenFailure?
@@ -65,18 +67,18 @@ public final class EditorSession {
         self.policy = policy
     }
 
-    /// Выбранный файл; `nil`, если выбрана вкладка диффа коммита или вкладок нет.
+    /// Выбранный файл; `nil`, если выбрана вкладка диффа или вкладок нет.
     public var selectedPath: RepoPath? {
         if case .file(let path) = selectedTab { return path }
         return nil
     }
 
-    /// Путь файла выбранной вкладки — и файловой, и диффа коммита; `nil` — вкладок нет.
+    /// Путь файла выбранной вкладки — и файловой, и диффа; `nil` — вкладок нет.
     /// Так Select Opened File находит строку дерева.
     public var selectedFilePath: RepoPath? {
         switch selectedTab {
         case .file(let path): path
-        case .commitDiff: commitDiff?.path
+        case .diff: diff?.path
         case nil: nil
         }
     }
@@ -85,9 +87,9 @@ public final class EditorSession {
         selectedPath.flatMap(document(for:))
     }
 
-    /// Все вкладки в порядке показа: файлы, затем дифф коммита.
+    /// Все вкладки в порядке показа: файлы, затем дифф.
     public var tabs: [EditorTab] {
-        documents.map { .file($0.path) } + (commitDiff == nil ? [] : [.commitDiff])
+        documents.map { .file($0.path) } + (diff == nil ? [] : [.diff])
     }
 
     public func document(for path: RepoPath) -> EditorDocument? {
@@ -144,33 +146,33 @@ public final class EditorSession {
         observer?.editorDidClose(path)
     }
 
-    // MARK: - Дифф файла коммита или PR/MR
+    // MARK: - Дифф
 
-    /// Показать дифф файла коммита или PR/MR в preview-вкладке и выбрать её. Вкладка одна: другой
-    /// файл или коммит заменяет её содержимое, тот же — только выбирает её; закрытая
-    /// вкладка создаётся снова.
-    public func showCommitDiff(_ commit: ObjectID, _ path: RepoPath) {
-        showCommitDiff(CommitDiffTab(commit: commit, path: path))
+    /// Показать дифф файла в preview-вкладке и выбрать её. Вкладка одна: другой файл или источник
+    /// заменяет её содержимое, тот же — только выбирает её; закрытая вкладка создаётся снова.
+    public func showDiff(_ tab: DiffTab) {
+        if diff != tab { diff = tab }
+        selectedTab = .diff
     }
 
-    /// То же для готовой вкладки (в том числе дифф нескольких коммитов и PR/MR).
-    public func showCommitDiff(_ tab: CommitDiffTab) {
-        if commitDiff != tab { commitDiff = tab }
-        selectedTab = .commitDiff
+    /// Отдать фокус вкладке диффа (⌘D, щелчок по вкладке); открытие из списка файлов его не берёт.
+    public func requestDiffFocus() {
+        guard selectedTab == .diff else { return }
+        diffFocusRequests += 1
     }
 
     /// Выбрать вкладку (щелчок по полосе вкладок).
     public func select(_ tab: EditorTab) {
         switch tab {
         case .file(let path): select(path)
-        case .commitDiff: if commitDiff != nil { selectedTab = .commitDiff }
+        case .diff: if diff != nil { selectedTab = .diff }
         }
     }
 
-    /// Закрыть preview-вкладку диффа коммита.
-    public func closeCommitDiff() {
-        guard commitDiff != nil else { return }
-        removeTab(.commitDiff) { commitDiff = nil }
+    /// Закрыть preview-вкладку диффа.
+    public func closeDiff() {
+        guard diff != nil else { return }
+        removeTab(.diff) { diff = nil }
     }
 
     /// Закрыть вкладку по ответу на вопрос о несохранённых правках (вкладку без правок —

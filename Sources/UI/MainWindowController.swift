@@ -18,8 +18,10 @@ public struct ProjectWindowEnvironment {
     public var autosaveIdleDelay: Duration = EditorAutosave.defaultIdleDelay
     /// Режим Markdown-вкладок, общий для всех окон; `nil` — у каждого окна свой, без сохранения.
     public var markdownViewMode: MarkdownViewModeModel?
-    /// Режим списка файлов коммита в Git log, общий для всех окон; `nil` — у каждого окна свой, без сохранения.
+    /// Режим списков изменённых файлов, общий для всех окон; `nil` — у каждого окна свой, без сохранения.
     public var commitFileListMode: CommitFileListViewModeModel?
+    /// История сообщений коммитов по проектам (Main, UserDefaults); `nil` — только в памяти окна.
+    public var commitMessageHistory: (any CommitMessageHistoryStore)?
     /// Настройки push (Main, UserDefaults), общие для всех окон и Settings; `nil` — у каждого окна свои, без сохранения.
     public var pushSettings: PushSettingsModel?
     /// Браузеры системы (Main); `nil` — «Open in Browser» без браузеров.
@@ -79,7 +81,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
             editor: environment.makeEditor?(root, repository), markdownViewMode: environment.markdownViewMode,
             commitFileListMode: environment.commitFileListMode,
             webBrowsers: environment.webBrowsers, pushSettings: environment.pushSettings, symbols: environment.makeSymbolIndex?(root, repository, watcher),
-            fileOperating: environment.fileOperating)
+            fileOperating: environment.fileOperating, commitMessageHistory: environment.commitMessageHistory)
 
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
@@ -157,13 +159,13 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// ⌘W: закрыть выбранную вкладку редактора, где бы ни стоял фокус. Файл с несохранёнными
-    /// правками — после вопроса «Сохранить?»; дифф коммита — сразу. Нет вкладок — сигнал,
+    /// правками — после вопроса «Сохранить?»; дифф — сразу. Нет вкладок — сигнал,
     /// окно остаётся открытым (окно закрывает Close Project, ⇧⌘W).
     public func closeSelectedTab() {
         let editor = context.editor
         switch editor.selectedTab {
         case .file(let path): editor.closeAsking(path, in: window)
-        case .commitDiff: editor.closeCommitDiff()
+        case .diff: editor.closeDiff()
         case nil: NSSound.beep()
         }
     }

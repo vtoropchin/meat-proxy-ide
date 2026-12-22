@@ -318,13 +318,13 @@ private func remoteRef(_ name: String, at id: String = "r1") -> Ref {
         // Ветка назначения есть на remote: диапазон — от неё до HEAD.
         #expect(await state.diffs.last == .range(base: ObjectID("r1"), head: ObjectID("c2")))
         #expect(model.files.files?.map(\.path) == ["a.txt", "d/b.txt"])
-        #expect(model.diffSource(for: "a.txt") == .range(base: ObjectID("r1"), head: ObjectID("c2"), "a.txt", oldPath: nil))
+        #expect(model.diffTab(for: "a.txt")?.source(in: nil) == .range(base: ObjectID("r1"), head: ObjectID("c2"), "a.txt", oldPath: nil))
 
         model.select(.commit(ObjectID("c1")))
         await model.waitUntilLoaded()
         #expect(await state.diffs.last == .commit(ObjectID("c1")))
         #expect(model.selectedCommit?.subject == "first")
-        #expect(model.diffSource(for: "a.txt") == .commit(ObjectID("c1"), "a.txt"))
+        #expect(model.diffTab(for: "a.txt")?.source(in: nil) == .commit(ObjectID("c1"), "a.txt"))
 
         model.select(.branch)
         #expect(model.selectedCommit == nil)
