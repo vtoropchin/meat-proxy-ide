@@ -154,13 +154,14 @@ private actor Disk: TextFileAccess, FileContentReading {
         let (editor, monitor) = setUp()
         await editor.open("a.txt")
         let document = try #require(editor.selected)
-        var buffer = "v2"
-        document.textSource = { buffer }
+        final class Buffer { var text = "v2" }
+        let buffer = Buffer()
+        document.textSource = { buffer.text }
         editor.markEdited("a.txt")
         await disk.setHoldWrites(true)
         let saving = Task { await editor.save("a.txt") }
         while await !disk.isWriteHeld { await Task.yield() }
-        buffer = "v3"
+        buffer.text = "v3"
         await disk.releaseWrite()
         #expect(await saving.value)
         #expect(document.hasUnsavedChanges)

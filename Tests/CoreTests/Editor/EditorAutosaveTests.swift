@@ -155,13 +155,14 @@ private final class SaveLog: OpenDocumentsObserver {
 
     @Test func pausedAutosaveWritesNothing() async {
         let editor = await session(["a.txt"])
-        var paused = true
-        let autosave = autosave(editor, isPaused: { paused })
+        final class Pause { var isOn = true }
+        let pause = Pause()
+        let autosave = autosave(editor, isPaused: { pause.isOn })
         edit(editor, "a.txt", "mine")
         await autosave.saveNow()
         #expect(await files.writes.isEmpty)
 
-        paused = false
+        pause.isOn = false
         await autosave.saveNow()
         #expect(await files.writes == ["a.txt"])
     }

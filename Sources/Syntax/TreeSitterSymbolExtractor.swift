@@ -177,7 +177,7 @@ private final class SymbolEngine {
     }
 
     func extract(text: String, path: RepoPath, lines: LineTable) -> [SymbolOccurrence] {
-        guard let tree = parser.parse(text), let root = tree.rootNode else { return [] }
+        guard let tree = parser.parse(text), tree.rootNode != nil else { return [] }
         let string = NSString(string: text)
         let context = SwiftTreeSitter.Predicate.Context(textProvider: { range, _ in
             guard range.location >= 0, NSMaxRange(range) <= string.length else { return nil }

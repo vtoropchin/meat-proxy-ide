@@ -28,8 +28,8 @@ import Testing
             CommandContext(windows: nil, projectWindow: window)
         }
         let menu = controller.makeMainMenu(appName: "App")
-        let push = try? #require(menuItem(menu, .push))
-        let update = try? #require(menuItem(menu, .updateProject))
+        let push = menuItem(menu, .push)
+        let update = menuItem(menu, .updateProject)
         #expect(push?.keyEquivalent == "k" && push?.keyEquivalentModifierMask == [.command, .shift])
         #expect(update?.keyEquivalent == "t" && update?.keyEquivalentModifierMask == [.command])
         #expect(menuItem(menu, .branchesFetch)?.title == "Fetch")

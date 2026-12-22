@@ -180,9 +180,10 @@ private final class RecordingObserver: OpenDocumentsObserver {
         editor.observer = observer
         await editor.open("a.txt")
         let document = try #require(editor.selected)
-        var buffer = "old"
-        document.textSource = { buffer }
-        buffer = "new"
+        final class Buffer { var text = "old" }
+        let buffer = Buffer()
+        document.textSource = { buffer.text }
+        buffer.text = "new"
         editor.markEdited("a.txt")
         editor.markEdited("a.txt")
         #expect(document.hasUnsavedChanges)

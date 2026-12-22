@@ -190,7 +190,7 @@ enum SpawnedGit {
         posix_spawn_file_actions_adddup2(&actions, output[1], 1)
         posix_spawn_file_actions_addclose(&actions, output[0])
         posix_spawn_file_actions_addclose(&actions, output[1])
-        posix_spawn_file_actions_addchdir_np(&actions, repo.url.path)
+        posix_spawn_file_actions_addchdir(&actions, repo.url.path)
 
         let argv = ([executable] + arguments).map { strdup($0) } + [nil]
         let envp = environment.map { strdup("\($0.key)=\($0.value)") } + [nil]

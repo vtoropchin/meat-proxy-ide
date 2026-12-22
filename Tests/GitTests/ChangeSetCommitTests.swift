@@ -103,7 +103,7 @@ import Testing
         let status = try await client.status()
         let rename = try #require(status.entries.first { $0.path == "new.txt" })
         #expect(rename.originalPath == "old.txt")
-        try await client.commit(
+        _ = try await client.commit(
             CommitChangeSet(files: [
                 CommitChangeSet.File(path: "added.txt"), CommitChangeSet.File(path: "gone.txt"),
                 CommitChangeSet.File(path: "new.txt", originalPath: "old.txt"),
@@ -118,7 +118,7 @@ import Testing
         let repo = try TestRepository()
         try repo.write("a.txt", "a\n")
         try repo.write("b.txt", "b\n")
-        try await repo.client.commit(
+        _ = try await repo.client.commit(
             CommitChangeSet(files: [CommitChangeSet.File(path: "a.txt")]), message: "Initial", options: CommitOptions())
         #expect(try repo.git(["ls-tree", "--name-only", "HEAD"]) == "a.txt\n")
         #expect(try repo.git(["status", "--porcelain"]) == "?? b.txt\n")
@@ -134,7 +134,7 @@ import Testing
         let tree = try repo.git(["rev-parse", "HEAD^{tree}"])
         try repo.write("a.txt", "dirty\n")
 
-        try await repo.client.commit(CommitChangeSet(), message: "Fixed message", options: CommitOptions(amend: true))
+        _ = try await repo.client.commit(CommitChangeSet(), message: "Fixed message", options: CommitOptions(amend: true))
         #expect(try repo.git(["log", "-1", "--format=%s"]) == "Fixed message\n")
         #expect(try repo.git(["rev-parse", "HEAD~1"]) == parent)
         #expect(try repo.git(["rev-parse", "HEAD^{tree}"]) == tree)
@@ -152,7 +152,7 @@ import Testing
         try "#!/bin/sh\ngit add extra.txt\n".write(to: hook, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: hook.path)
 
-        try await repo.client.commit(
+        _ = try await repo.client.commit(
             CommitChangeSet(files: [CommitChangeSet.File(path: "a.txt")]), message: "Hooked", options: CommitOptions())
         #expect(try repo.git(["show", "HEAD:extra.txt"]) == "formatted by hook\n")
         #expect(try repo.git(["status", "--porcelain"]).isEmpty)

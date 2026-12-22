@@ -37,7 +37,7 @@ struct WelcomeView: View {
         .foregroundStyle(Color.theme(.textPrimary))
         .background(Color.theme(.windowBackground))
         // Папка из Finder открывается как проект.
-        .dropDestination(for: URL.self) { urls, _ in model.onDrop(urls) }
+        .dropDestination(for: URL.self) { urls, _ in _ = model.onDrop(urls) }
         .sheet(isPresented: $model.isCloneSheetPresented) {
             CloneSheet(model: model)
         }

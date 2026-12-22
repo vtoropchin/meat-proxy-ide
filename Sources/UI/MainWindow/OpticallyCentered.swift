@@ -5,7 +5,12 @@ import SwiftUI
 /// несимметрична относительно букв, и текст, отцентрированный по ней, выглядит ниже центра;
 /// здесь в центр попадает середина между центрами строчных (x-height) и прописных (cap-height).
 struct OpticallyCentered: Layout {
-    let font: NSFont
+    /// Расстояние от базовой линии вверх до оптического центра букв.
+    private let centerAboveBaseline: CGFloat
+
+    init(font: NSFont) {
+        centerAboveBaseline = (font.capHeight + font.xHeight) / 4
+    }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         subviews.first?.sizeThatFits(proposal) ?? .zero
@@ -14,7 +19,7 @@ struct OpticallyCentered: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard let text = subviews.first else { return }
         let baseline = text.dimensions(in: proposal)[VerticalAlignment.firstTextBaseline]
-        let center = baseline - (font.capHeight + font.xHeight) / 4
+        let center = baseline - centerAboveBaseline
         text.place(
             at: CGPoint(x: bounds.minX, y: bounds.minY + bounds.height / 2 - center),
             anchor: .topLeading, proposal: proposal)

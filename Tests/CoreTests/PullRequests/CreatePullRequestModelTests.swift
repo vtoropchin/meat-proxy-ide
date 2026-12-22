@@ -236,7 +236,7 @@ private let connection = HostingConnection(
         await model.load()
         await model.create()
         #expect(model.phase == .ready)
-        let failure = try? #require(model.failure)
+        let failure = model.failure
         #expect(failure?.contains("may already exist") == true)
         #expect(failure?.contains("SECRET") == false)
     }

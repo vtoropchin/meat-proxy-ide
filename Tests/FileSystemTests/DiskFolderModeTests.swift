@@ -114,7 +114,7 @@ import Testing
 
     @Test func invalidRegexFailsWithSearchError() async throws {
         try await withFolder(["a.txt": "a"]) { root in
-            await #expect(throws: TextSearchError.self) {
+            _ = await #expect(throws: TextSearchError.self) {
                 _ = try await search(root, TextSearchQuery(pattern: "(", isRegex: true))
             }
         }

@@ -409,8 +409,9 @@ private func untracked(_ status: WorkingTreeStatus?) -> Set<String> {
         let openFiles = harness.openFiles
         await editor.open("doc.txt")
         let document = try #require(editor.selected)
-        var buffer = "mine"
-        document.textSource = { buffer }
+        final class Buffer { var text = "mine" }
+        let buffer = Buffer()
+        document.textSource = { buffer.text }
         editor.markEdited("doc.txt")
 
         // Оставить моё: правки остаются, ⌘S перезаписывает диск.
@@ -424,7 +425,7 @@ private func untracked(_ status: WorkingTreeStatus?) -> Set<String> {
         #expect(onDisk == "mine")
 
         // Перезагрузить: правки отброшены, буфер — версия с диска.
-        buffer = "mine-2"
+        buffer.text = "mine-2"
         editor.markEdited("doc.txt")
         try harness.sandbox.write("doc.txt", "theirs-2")
         #expect(await waitFor { openFiles.conflicts.count == 1 } != nil)

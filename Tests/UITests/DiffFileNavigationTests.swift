@@ -208,13 +208,14 @@ import Testing
     /// Сосед с тем же именем, но другой файл — тоже смена.
     @Test func armedStepDoesNotOpenAnotherFileWithTheSameName() throws {
         let (_, viewer, files) = makeViewer()
-        var id = "x/index.ts"
+        final class Neighbor { var id = "x/index.ts" }
+        let neighbor = Neighbor()
         viewer.fileNavigation = DiffFileNavigation(
-            neighborName: { _ in "index.ts" }, neighborID: { _ in id },
+            neighborName: { _ in "index.ts" }, neighborID: { _ in neighbor.id },
             open: { files.opened.append($0) })
         viewer.go(toChange: 1)
         try press(viewer)
-        id = "y/index.ts"
+        neighbor.id = "y/index.ts"
         try press(viewer)
         #expect(files.opened.isEmpty, "второе нажатие после смены соседа только взводит заново")
         try press(viewer)

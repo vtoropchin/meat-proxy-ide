@@ -17,7 +17,7 @@ enum LogParser {
         var fields: [Range<Int>] = []
         fields.reserveCapacity(fieldCount)
         var fieldCountSeen = 0
-        try output.withUnsafeBufferPointer { buffer in
+        output.withUnsafeBufferPointer { buffer in
             func string(_ range: Range<Int>) -> String {
                 String(decoding: UnsafeBufferPointer(rebasing: buffer[range]), as: UTF8.self)
             }
