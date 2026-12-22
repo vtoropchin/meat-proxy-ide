@@ -5,8 +5,8 @@ import Observation
 ///
 /// `load()` выбирает remote (как создание PR/MR: remote upstream, иначе `origin`, иначе
 /// первый), подключение к хостингу, пользователя, открытые PR/MR и статус CI текущей ветки.
-/// `select(_:)` показывает CI и изменённые файлы PR/MR; дифф файла — `diffSource(for:)` для
-/// diff-вьюера (коммиты PR/MR при необходимости получаются `git fetch` без новых ссылок).
+/// `select(_:)` показывает CI и изменённые файлы PR/MR (`fileList`); дифф файла — вкладка
+/// `diffTab(for:)` (коммиты PR/MR при необходимости получаются `git fetch` без новых ссылок).
 /// `runAutoRefresh()` перечитывает список и CI, чаще — пока CI идёт.
 /// Только чтение: комментарии и approve — в браузере.
 @MainActor
@@ -21,26 +21,10 @@ public final class PullRequestListModel {
         case ready
     }
 
-    /// Файл PR/MR в списке изменений.
-    public struct ChangedFile: Equatable, Sendable, Identifiable {
-        public var path: RepoPath
-        /// Прежний путь у переименованного.
-        public var oldPath: RepoPath?
-        public var change: FileDiff.Change
-
-        public init(path: RepoPath, oldPath: RepoPath? = nil, change: FileDiff.Change) {
-            self.path = path
-            self.oldPath = oldPath
-            self.change = change
-        }
-
-        public var id: RepoPath { path }
-    }
-
-    /// Изменённые файлы выбранного PR/MR.
+    /// Состояние чтения изменённых файлов выбранного PR/MR; сами файлы — в `fileList`.
     public enum FilesState: Equatable, Sendable {
         case loading
-        case loaded([ChangedFile])
+        case loaded
         case failed(String)
     }
 
@@ -69,8 +53,9 @@ public final class PullRequestListModel {
     public private(set) var selectedNumber: Int?
     public private(set) var selectedCI: CIStatus?
     public private(set) var files: FilesState?
-    /// Файл, дифф которого открыт (подсвечен в списке файлов); сбрасывается выбором другого PR/MR.
-    public private(set) var openedFile: RepoPath?
+    /// Список изменённых файлов выбранного PR/MR: тот же, что у коммита в Git log (дерево или
+    /// плоский, выбранный файл, свёрнутые каталоги, соседи F7).
+    public let fileList: CommitFileListState
     /// Коммиты, между которыми показывается дифф выбранного PR/MR.
     public private(set) var diffRange: (base: ObjectID, head: ObjectID)?
 
@@ -93,10 +78,12 @@ public final class PullRequestListModel {
 
     /// - Parameters:
     ///   - connect: хостинг и токен remote (`HostingAccountsService.connection(for:)`).
+    ///   - fileListMode: режим списка файлов, общий с Git log; `nil` — свой (тесты).
     ///   - sleep: пауза автообновления (в тестах — управляемая).
     public init(
         repository: Repository, connect: @escaping @Sendable (Remote) async -> HostingConnection?,
         listing: any PullRequestListing, accounts: any HostingAccountReading,
+        fileListMode: CommitFileListViewModeModel? = nil,
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         self.repository = repository
@@ -104,6 +91,7 @@ public final class PullRequestListModel {
         self.listing = listing
         self.accounts = accounts
         self.sleep = sleep
+        fileList = CommitFileListState(mode: fileListMode ?? CommitFileListViewModeModel())
     }
 
     /// «Pull Requests» или «Merge Requests».
@@ -242,16 +230,20 @@ public final class PullRequestListModel {
     public func select(_ number: Int?) async {
         selectionGeneration += 1
         let generation = selectionGeneration
-        if selectedNumber != number { openedFile = nil }
+        let samePullRequest = selectedNumber == number
+        let previousHead = attemptedHead
         selectedNumber = number
         selectedCI = nil
         diffRange = nil
         attemptedHead = nil
+        fileList.beginLoading(resetSelection: !samePullRequest)
         guard let item = selectedItem, let connection, let remote else {
             files = nil
             return
         }
         attemptedHead = item.headSHA.flatMap(ObjectID.fullHex)
+        // Новая голова: выделенный файл показывал бы прежний дифф.
+        if samePullRequest, previousHead != attemptedHead { fileList.selectFile(nil) }
         files = .loading
         async let ci = Self.readCI(item.headSHA, listing: listing, connection: connection)
         let filesResult = await loadFiles(item, remote: remote, kind: connection.target.kind)
@@ -261,30 +253,34 @@ public final class PullRequestListModel {
         switch filesResult {
         case .success(let (range, changed)):
             diffRange = range
-            files = .loaded(changed)
+            fileList.setFiles(changed)
+            files = .loaded
         case .failure(let message):
             files = .failed(message.text)
         }
     }
 
-    /// Отметить файл, дифф которого открыт.
-    public func openFile(_ path: RepoPath?) {
-        openedFile = path
-    }
-
-    /// Сосед файла `path` в списке файлов выбранного PR/MR в порядке показа; `nil` — край списка,
-    /// файлы не загружены или пути в списке нет.
-    public func neighborFile(of path: RepoPath, direction: DiffStepDirection) -> ChangedFile? {
-        guard case .loaded(let changed)? = files,
-            let next = DiffFileStepping.neighbor(of: path, in: changed.map(\.path), direction: direction)
+    /// Вкладка диффа файла из списка файлов выбранного PR/MR: закрепляет base и head, с
+    /// которыми открыта. `nil` — файлы не загружены или пути в списке нет.
+    public func diffTab(for path: RepoPath) -> CommitDiffTab? {
+        guard let diffRange, let selectedNumber, let kind = connection?.target.kind,
+            let file = fileList.files?.first(where: { $0.path == path })
         else { return nil }
-        return changed.first { $0.path == next }
+        return CommitDiffTab(
+            commit: diffRange.head, path: path, oldPath: file.oldPath,
+            pullRequest: PullRequestDiffOrigin(number: selectedNumber, kind: kind, base: diffRange.base))
     }
 
-    /// Источник diff-вьюера для файла выбранного PR/MR.
-    public func diffSource(for file: ChangedFile) -> DiffSource? {
-        guard let diffRange else { return nil }
-        return .range(base: diffRange.base, head: diffRange.head, file.path, oldPath: file.oldPath)
+    /// Показывает ли список файлы того же PR/MR и тех же base и head, что вкладка `tab`.
+    public func shows(_ tab: CommitDiffTab) -> Bool {
+        guard let origin = tab.pullRequest, let diffRange else { return false }
+        return origin.number == selectedNumber && origin.base == diffRange.base && tab.commit == diffRange.head
+    }
+
+    /// Сосед файла `path` в порядке показа списка; `nil` — край списка или вкладка не из этого
+    /// списка (`shows`).
+    public func neighborFile(of path: RepoPath, in tab: CommitDiffTab, direction: DiffStepDirection) -> RepoPath? {
+        shows(tab) ? fileList.neighbor(of: path, direction: direction) : nil
     }
 
     // MARK: - Правила
@@ -343,6 +339,7 @@ public final class PullRequestListModel {
         selectedNumber = nil
         selectedCI = nil
         files = nil
+        fileList.beginLoading(resetSelection: true)
         diffRange = nil
         failure = nil
     }
@@ -406,7 +403,7 @@ public final class PullRequestListModel {
     /// `git fetch <remote> <ref PR/MR> refs/heads/<цель>` (без новых ссылок; remote-ветка цели
     /// обновляется — от неё считается база, если хостинг её не дал) и повтор.
     private func loadFiles(_ item: PullRequestListItem, remote: Remote, kind: HostingKind) async
-        -> Result<((base: ObjectID, head: ObjectID), [ChangedFile]), FilesFailure>
+        -> Result<((base: ObjectID, head: ObjectID), [CommitFile]), FilesFailure>
     {
         guard let head = item.headSHA.flatMap(ObjectID.fullHex) else {
             return .failure(FilesFailure(text: String(localized: "The server did not report the commits of this \(kind.pullRequestAbbreviation).", table: "Core", comment: "Error; %@ is PR or MR")))
@@ -447,13 +444,8 @@ public final class PullRequestListModel {
         return repository.refs.first { $0.kind == .remoteBranch && $0.fullName == name }?.target
     }
 
-    private func changedFiles(base: ObjectID, head: ObjectID) async throws -> [ChangedFile] {
-        let diffs = try await repository.reader.diff(.range(base: base, head: head), paths: [], contextLines: 0)
-        return diffs.map { diff in
-            ChangedFile(
-                path: diff.path, oldPath: diff.change == .renamed || diff.change == .copied ? diff.oldPath : nil,
-                change: diff.change)
-        }
+    private func changedFiles(base: ObjectID, head: ObjectID) async throws -> [CommitFile] {
+        try await repository.reader.diff(.range(base: base, head: head), paths: [], contextLines: 0).map(CommitFile.init)
     }
 }
 

@@ -119,12 +119,13 @@ private func item(
     fileprivate let hosting = FakeListing()
 
     private func makeModel(
-        connected: Bool = true, sleep: @escaping @Sendable (Duration) async throws -> Void = { _ in }
+        connected: Bool = true, mode: CommitFileListViewModeModel? = nil,
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { _ in }
     ) -> PullRequestListModel {
         let repository = Repository(root: RepositoryRoot(path: "/repo"), git: ListGit(state: state))
         return PullRequestListModel(
             repository: repository, connect: { _ in connected ? connection : nil }, listing: hosting,
-            accounts: hosting, sleep: sleep)
+            accounts: hosting, fileListMode: mode, sleep: sleep)
     }
 
     @Test func loadsListUserAndCIOfCurrentBranchPullRequest() async {
@@ -262,35 +263,85 @@ private func item(
         await model.select(7)
         #expect(model.selectedItem?.id == 7)
         #expect(model.selectedCI?.state == .success)
+        #expect(model.files == .loaded)
         #expect(
-            model.files
-                == .loaded([
-                    .init(path: "a.swift", change: .modified),
-                    .init(path: "new.swift", oldPath: "old.swift", change: .renamed),
-                    .init(path: "added.swift", change: .added),
-                ]))
+            model.fileList.files == [
+                CommitFile(path: "a.swift", change: .modified),
+                CommitFile(path: "new.swift", oldPath: "old.swift", change: .renamed),
+                CommitFile(path: "added.swift", change: .added),
+            ])
         let fetches = await state.fetches
         #expect(fetches == [FetchOptions(remote: "origin", prune: false, refspecs: ["refs/pull/7/head", "refs/heads/main"])])
         #expect(
-            model.diffSource(for: .init(path: "a.swift", change: .modified))
+            model.diffTab(for: "a.swift")?.source
                 == .range(base: ObjectID(baseSHA), head: ObjectID(headSHA), "a.swift"))
+        #expect(model.diffTab(for: "a.swift")?.title == "a.swift @ #7")
+        #expect(model.diffTab(for: "a.swift")?.toolTip == "a.swift\nPR #7")
+        #expect(model.diffTab(for: "missing.swift") == nil)
     }
 
-    @Test func neighborFilesFollowTheFileListAndOpenedFileResetsWithAnotherPullRequest() async {
+    /// Список PR/MR — общее состояние списка файлов: порядок и соседи те же, что в Git log.
+    @Test func neighborFilesFollowTheVisibleOrderAndTheShownPullRequest() async throws {
+        await state.setObjectsPresent()
+        hosting.items = [item(7, source: "other"), item(8, source: "other")]
+        let mode = CommitFileListViewModeModel()
+        mode.toggle()  // плоский список — порядок git
+        let model = makeModel(mode: mode)
+        await model.load()
+        #expect(model.diffTab(for: "a.swift") == nil)  // файлы не загружены
+        await model.select(7)
+        let tab = try #require(model.diffTab(for: "a.swift"))
+        #expect(model.neighborFile(of: "a.swift", in: tab, direction: .forward) == "new.swift")
+        #expect(model.neighborFile(of: "new.swift", in: tab, direction: .backward) == "a.swift")
+        #expect(model.neighborFile(of: "a.swift", in: tab, direction: .backward) == nil)
+        #expect(model.neighborFile(of: "added.swift", in: tab, direction: .forward) == nil)
+        mode.toggle()  // дерево: тот же общий порядок, что у коммита
+        #expect(
+            model.neighborFile(of: "a.swift", in: tab, direction: .forward)
+                == model.fileList.neighbor(of: "a.swift", direction: .forward))
+        // Вкладка коммита лога и вкладка другого PR соседей из этого списка не получают.
+        #expect(model.neighborFile(of: "a.swift", in: CommitDiffTab(commit: ObjectID(headSHA), path: "a.swift"), direction: .forward) == nil)
+        await model.select(8)
+        #expect(model.neighborFile(of: "a.swift", in: tab, direction: .forward) == nil)
+    }
+
+    @Test func selectionAndCollapsedDirectoriesSurviveRefreshWithTheSameHead() async {
+        await state.setObjectsPresent()
         hosting.items = [item(7, source: "other"), item(8, source: "other")]
         let model = makeModel()
         await model.load()
-        #expect(model.neighborFile(of: "a.swift", direction: .forward) == nil)  // файлы не загружены
         await model.select(7)
-        #expect(model.neighborFile(of: "a.swift", direction: .forward)?.path == "new.swift")
-        #expect(model.neighborFile(of: "new.swift", direction: .backward)?.path == "a.swift")
-        #expect(model.neighborFile(of: "a.swift", direction: .backward) == nil)
-        #expect(model.neighborFile(of: "added.swift", direction: .forward) == nil)
-        model.openFile("a.swift")
+        model.fileList.selectFile("a.swift")
+        model.fileList.setDirectory("dir", expanded: false)
+        await model.load()
         await model.select(7)
-        #expect(model.openedFile == "a.swift")
+        #expect(model.fileList.selectedFile == "a.swift")
+        #expect(model.fileList.collapsedDirectories == ["dir"])
+        // Новый push: прежний дифф уже не тот — выделение снимается, каталоги остаются.
+        hosting.items = [item(7, source: "other", head: String(repeating: "d", count: 40)), item(8, source: "other")]
+        await model.load()
+        #expect(model.files == .loaded)
+        #expect(model.fileList.selectedFile == nil)
+        #expect(model.fileList.collapsedDirectories == ["dir"])
         await model.select(8)
-        #expect(model.openedFile == nil)
+        #expect(model.fileList.collapsedDirectories.isEmpty)
+        await model.select(nil)
+        #expect(model.fileList.files == nil)
+    }
+
+    @Test func gitLabTabTitleNamesTheMergeRequest() async {
+        await state.setObjectsPresent()
+        let gitlab = HostingConnection(
+            target: HostingTarget(kind: .gitlab, host: "gitlab.com", projectPath: "octo/app"),
+            token: HostingToken(value: "tok", source: .githubCLI))
+        hosting.items = [item(3, source: "other")]
+        let repository = Repository(root: RepositoryRoot(path: "/repo"), git: ListGit(state: state))
+        let model = PullRequestListModel(
+            repository: repository, connect: { _ in gitlab }, listing: hosting, accounts: hosting, sleep: { _ in })
+        await model.load()
+        await model.select(3)
+        #expect(model.diffTab(for: "a.swift")?.title == "a.swift @ #3")
+        #expect(model.diffTab(for: "a.swift")?.toolTip == "a.swift\nMR #3")
     }
 
     @Test func selectUsesLocalObjectsWithoutFetch() async {
@@ -331,7 +382,7 @@ private func item(
         let model = makeModel()
         await model.load()
         await model.select(7)
-        let source = model.diffSource(for: .init(path: "new.swift", oldPath: "old.swift", change: .renamed))
+        let source = model.diffTab(for: "new.swift")?.source
         #expect(source == .range(base: ObjectID(baseSHA), head: ObjectID(headSHA), "new.swift", oldPath: "old.swift"))
         #expect(source?.path == "new.swift")
     }

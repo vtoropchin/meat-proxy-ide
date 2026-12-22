@@ -30,7 +30,7 @@ public struct EditorAreaView: View {
         markdownMode = context.markdownViewMode
         openFile = { [weak context] path in context?.openFile(path) }
         sourceJump = context.diffSourceJump
-        commitDiffNavigation = { [weak context] tab in context?.commitDiffNavigation(tab.commit, tab.path) }
+        commitDiffNavigation = { [weak context] tab in context?.diffNavigation(for: tab) }
         browsers = context.browserOpening.installedBrowsers
         openInBrowser = { [weak context] path, browser in context?.openInBrowser([path], in: browser) }
     }
@@ -351,7 +351,7 @@ final class EditorPanesContainer: NSView {
             panes[path] = nil
         }
         if selectedTab != .commitDiff { wantsCommitDiffFocus = false }
-        // Вкладка диффа коммита бывает только в окне с репозиторием (её открывает Git log).
+        // Вкладка диффа бывает только в окне с репозиторием (её открывают Git log и панель Pull Requests).
         if let commitDiff, let reader {
             if commitDiffPane == nil { commitDiffPane = CommitDiffPane(reader: reader, sourceJump: sourceJump) }
             commitDiffPane?.show(commitDiff, navigation: commitDiffNavigation?(commitDiff))

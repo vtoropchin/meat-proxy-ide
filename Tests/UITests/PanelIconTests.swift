@@ -23,7 +23,7 @@ struct PanelIconTests {
 
     @Test func gitPanelsUseOcticonsOthersUseSystemSymbols() {
         #expect(PanelDescriptor.gitLogPanel.icon == .octicon(.gitBranch))
-        #expect(PanelDescriptor.pullRequestsPanel { _ in fatalError("не вызывается") }.icon == .octicon(.gitPullRequest))
+        #expect(PanelDescriptor.pullRequestsPanel { _, _ in fatalError("не вызывается") }.icon == .octicon(.gitPullRequest))
         let standard = PanelRegistry.standard
         #expect(standard.descriptor(for: .commit)?.icon == .octicon(.gitCommit))
         #expect(standard.descriptor(for: .gitLog)?.icon == .octicon(.gitBranch))

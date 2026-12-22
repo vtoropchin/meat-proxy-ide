@@ -7,7 +7,7 @@ extension PanelDescriptor {
     /// вариант использования для окна (Main: хостинг и клиенты API). Панель ставит
     /// `context.openPullRequest`: созданный PR/MR открывается в ней.
     public static func pullRequestsPanel(
-        makeModel: @escaping @MainActor (Repository) -> PullRequestListModel,
+        makeModel: @escaping @MainActor (Repository, CommitFileListViewModeModel) -> PullRequestListModel,
         makeCreateModel: (@MainActor (Repository) -> CreatePullRequestModel)? = nil
     ) -> PanelDescriptor {
         PanelDescriptor(
@@ -15,17 +15,18 @@ extension PanelDescriptor {
             icon: .octicon(.gitPullRequest)
         ) { context in
             guard let repository = context.repository else { return NSView() }
-            return PullRequestsPanelView(context: context, model: makeModel(repository), makeCreateModel: makeCreateModel)
+            return PullRequestsPanelView(
+                context: context, model: makeModel(repository, context.commitFileListMode), makeCreateModel: makeCreateModel)
         }
         .requiringRepository()
     }
 }
 
-/// Вью панели: держит модель, окно диффа и автообновление (до закрытия окна проекта).
+/// Вью панели: держит модель и автообновление (до закрытия окна проекта). Дифф файла — в
+/// preview-вкладке центральной области, общей с диффом файла коммита.
 @MainActor
 final class PullRequestsPanelView: NSView {
     let model: PullRequestListModel
-    let diffWindow: PullRequestDiffWindowController
     private let context: ProjectContext
     private var refreshTask: Task<Void, Never>?
     private var closeObserver: (any NSObjectProtocol)?
@@ -36,23 +37,12 @@ final class PullRequestsPanelView: NSView {
     ) {
         self.context = context
         self.model = model
-        diffWindow = PullRequestDiffWindowController(reader: model.repository.reader, sourceJump: context.diffSourceJump)
         super.init(frame: .zero)
-        diffWindow.viewer.view.fileNavigation = DiffFileNavigation(
-            neighborName: { [weak self] direction in
-                guard let self, let path = self.model.openedFile else { return nil }
-                return self.model.neighborFile(of: path, direction: direction)?.path.fileName
-            },
-            open: { [weak self] direction in
-                guard let self, let path = self.model.openedFile,
-                    let next = self.model.neighborFile(of: path, direction: direction)
-                else { return }
-                self.showDiff(of: next)
-            })
+        context.pullRequestDiffNavigation = { [weak self] tab in self?.fileNavigation(tab: tab) }
         let hosting = NSHostingView(
             rootView: PullRequestsView(
                 model: model,
-                openDiff: { [weak self] file in self?.showDiff(of: file) },
+                openDiff: { [weak self] path in self?.openDiff(path: path) },
                 createPullRequest: makeCreateModel.map { make in
                     { @MainActor [weak self] in
                         guard let self else { return }
@@ -60,6 +50,8 @@ final class PullRequestsPanelView: NSView {
                     }
                 }))
         hosting.translatesAutoresizingMaskIntoConstraints = false
+        // Щелчок по файлу отдаёт фокус списку файлов: ↑/↓ выбирают соседний файл.
+        hosting.addGestureRecognizer(FileListFocusRecognizer())
         addSubview(hosting)
         NSLayoutConstraint.activate([
             hosting.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -93,12 +85,30 @@ final class PullRequestsPanelView: NSView {
         fatalError("init(coder:) is not supported")
     }
 
-    /// Дифф файла PR/MR в окне; файл подсвечивается в списке (переход F7 / ⇧F7 идёт от него).
-    func showDiff(of file: PullRequestListModel.ChangedFile) {
-        guard let source = model.diffSource(for: file) else { return }
-        model.openFile(file.path)
-        diffWindow.show(source, number: model.selectedNumber)
-        diffWindow.viewer.view.refreshFileNavigation()
+    /// Выбор файла PR/MR (щелчок, стрелки, Enter, двойной щелчок): дифф в preview-вкладке
+    /// центральной области окна.
+    func openDiff(path: RepoPath) {
+        guard let tab = model.diffTab(for: path) else { return }
+        context.openCommitDiffTab(tab)
+    }
+
+    /// F7 / ⇧F7 на краю диффа PR/MR: соседний файл списка. Открытие выделяет его в списке и
+    /// показывает дифф; фокус остаётся в диффе.
+    func fileNavigation(tab: CommitDiffTab) -> DiffFileNavigation? {
+        guard model.shows(tab) else { return nil }
+        return DiffFileNavigation(
+            neighborName: { [weak self] direction in
+                self?.model.neighborFile(of: tab.path, in: tab, direction: direction)?.fileName
+            },
+            neighborID: { [weak self] direction in
+                self?.model.neighborFile(of: tab.path, in: tab, direction: direction)?.rawValue
+            },
+            open: { [weak self] direction in
+                guard let self, let next = self.model.neighborFile(of: tab.path, in: tab, direction: direction)
+                else { return }
+                self.model.fileList.selectFile(next)
+                self.openDiff(path: next)
+            })
     }
 
     /// Лист создания PR/MR над окном проекта — тот же, что у команды меню Git; модель собирает
@@ -131,7 +141,6 @@ final class PullRequestsPanelView: NSView {
         refreshTask = nil
         if let closeObserver { NotificationCenter.default.removeObserver(closeObserver) }
         closeObserver = nil
-        diffWindow.close()
     }
 
     var isAutoRefreshing: Bool { refreshTask != nil }
@@ -157,7 +166,7 @@ enum BrowserLink {
 
 struct PullRequestsView: View {
     @Bindable var model: PullRequestListModel
-    let openDiff: @MainActor (PullRequestListModel.ChangedFile) -> Void
+    let openDiff: @MainActor (RepoPath) -> Void
     /// Открыть лист создания PR/MR; `nil` — создание из панели не подключено.
     var createPullRequest: (@MainActor () -> Void)?
 
@@ -228,7 +237,7 @@ struct PullRequestsView: View {
                         .frame(minHeight: 80)
                     if model.selectedItem != nil {
                         PullRequestDetailsView(model: model, openDiff: openDiff)
-                            .frame(minHeight: 120)
+                            .frame(minHeight: 200)
                     }
                 }
             }
@@ -388,18 +397,22 @@ struct PullRequestRow: View {
 
 struct PullRequestDetailsView: View {
     let model: PullRequestListModel
-    let openDiff: @MainActor (PullRequestListModel.ChangedFile) -> Void
+    let openDiff: @MainActor (RepoPath) -> Void
 
     var body: some View {
         if let item = model.selectedItem {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
-                    header(item)
-                    checks
-                    files
+            VStack(alignment: .leading, spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 8) {
+                        header(item)
+                        checks
+                    }
+                    .padding(8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(8)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxHeight: 160)
+                Divider().overlay(Color.theme(.separator))
+                files
             }
         }
     }
@@ -472,37 +485,21 @@ struct PullRequestDetailsView: View {
         }
     }
 
+    /// Список файлов — тот же, что у коммита в Git log.
     @ViewBuilder private var files: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("Files", tableName: "UIGit", comment: "Section header: changed files").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.theme(.textSecondary))
-            switch model.files {
-            case .loading?, nil:
-                ProgressView().controlSize(.small)
-            case .failed(let message)?:
-                Text(message).font(.system(size: 11)).foregroundStyle(Color.theme(.statusError))
-            case .loaded(let changed)?:
-                if changed.isEmpty {
-                    Text("No changes", tableName: "UIGit", comment: "Pull request has no changed files").font(.system(size: 11)).foregroundStyle(Color.theme(.textDisabled))
-                }
-                ForEach(changed) { file in
-                    Button {
-                        openDiff(file)
-                    } label: {
-                        HStack(spacing: 6) {
-                            Text(ChangeText.letter(file.change))
-                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                .foregroundStyle(ChangeText.color(file.change))
-                            Text(file.oldPath.map { "\($0.rawValue) → \(file.path.rawValue)" } ?? file.path.rawValue)
-                                .font(.system(size: 11))
-                                .foregroundStyle(Color.theme(.textPrimary))
-                                .lineLimit(1)
-                                .truncationMode(.head)
-                        }
-                    }
-                    .buttonStyle(.icon(.fitting(horizontal: 4, vertical: 2)))
-                    .background(file.path == model.openedFile ? Color.theme(.selectionBackground) : .clear)
-                    .help(String(localized: "Show diff", table: "UIGit", comment: "File row tooltip"))
-                }
+        switch model.files {
+        case .loading?, nil:
+            ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .failed(let message)?:
+            Text(message).font(.system(size: 11)).foregroundStyle(Color.theme(.statusError))
+                .padding(8)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        case .loaded?:
+            if model.fileList.files?.isEmpty == true {
+                Text("No changes", tableName: "UIGit", comment: "Pull request has no changed files").font(.system(size: 11)).foregroundStyle(Color.theme(.textDisabled))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                CommitFilesList(state: model.fileList, onOpenFile: openDiff)
             }
         }
     }
@@ -558,61 +555,5 @@ enum CIText {
             case .skipped, .none: String(localized: "\(total) skipped", table: "UIGit", comment: "CI summary: number of skipped checks")
             }
         return "\(status.state.title): \(detail)"
-    }
-}
-
-enum ChangeText {
-    static func letter(_ change: FileDiff.Change) -> String {
-        switch change {
-        case .modified: "M"
-        case .added: "A"
-        case .deleted: "D"
-        case .renamed: "R"
-        case .copied: "C"
-        }
-    }
-
-    @MainActor static func color(_ change: FileDiff.Change) -> Color {
-        switch change {
-        case .modified: .theme(.fileStatusModified)
-        case .added, .copied: .theme(.fileStatusAdded)
-        case .deleted: .theme(.fileStatusDeleted)
-        case .renamed: .theme(.fileStatusRenamed)
-        }
-    }
-}
-
-/// Окно диффа файла PR/MR (только просмотр); одно на панель, файл меняется.
-@MainActor
-final class PullRequestDiffWindowController: NSWindowController {
-    let viewer: DiffViewerController
-
-    init(reader: any DiffReading, sourceJump: DiffSourceJumpAction? = nil) {
-        viewer = DiffViewerController(reader: reader)
-        viewer.view.sourceJump = sourceJump
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
-        window.isReleasedWhenClosed = false
-        window.isRestorable = false
-        window.tabbingMode = .disallowed
-        window.backgroundColor = .theme(.windowBackground)
-        window.contentView = viewer.view
-        window.setFrameAutosaveName("pullRequestDiff")
-        super.init(window: window)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) is not supported")
-    }
-
-    /// Показать дифф и вывести окно вперёд.
-    func show(_ source: DiffSource, number: Int?) {
-        window?.title = number.map { "#\($0): \(source.path.rawValue)" } ?? source.path.rawValue
-        viewer.show(source)
-        if window?.isVisible != true { window?.center() }
-        showWindow(nil)
-        window?.makeKeyAndOrderFront(nil)
     }
 }

@@ -26,11 +26,14 @@ public final class ProjectContext {
     /// Показать дифф файла коммита в центральной области (лог). По умолчанию — preview-вкладка
     /// `editor.showCommitDiff`: одна на окно, следующий вызов заменяет её содержимое.
     public var openCommitDiff: @MainActor (ObjectID, RepoPath) -> Void = { _, _ in }
-    /// То же для вкладки целиком: дифф файла нескольких выбранных коммитов лога.
+    /// То же для вкладки целиком: дифф файла нескольких выбранных коммитов лога или PR/MR.
     public var openCommitDiffTab: @MainActor (CommitDiffTab) -> Void = { _ in }
     /// Переход F7 / ⇧F7 к соседнему файлу из диффа коммита (коммит, файл): соседи берутся из
     /// списка файлов лога; `nil` — лог не знает этого коммита. Ставит панель Git log.
     public var commitDiffNavigation: @MainActor (ObjectID, RepoPath) -> DiffFileNavigation? = { _, _ in nil }
+    /// То же для диффа файла PR/MR: соседи из списка панели Pull Requests; `nil` — панель
+    /// показывает другой PR/MR или другие base и head. Ставит панель Pull Requests.
+    public var pullRequestDiffNavigation: @MainActor (CommitDiffTab) -> DiffFileNavigation? = { _ in nil }
     /// Ветки и синхронизация с remote: попап статус-бара и команды Push/Update Project.
     /// `nil` — папка без git.
     public private(set) lazy var branches: BranchesModel? = repository.map { BranchesModel(repository: $0) }
@@ -106,6 +109,11 @@ public final class ProjectContext {
 }
 
 extension ProjectContext {
+    /// Соседи F7 / ⇧F7 вкладки диффа даёт список, из которого она открыта: лог или PR/MR.
+    func diffNavigation(for tab: CommitDiffTab) -> DiffFileNavigation? {
+        tab.pullRequest == nil ? commitDiffNavigation(tab.commit, tab.path) : pullRequestDiffNavigation(tab)
+    }
+
     /// Путь для Select Opened File: файл выбранной вкладки (файл или дифф коммита); `nil` —
     /// вкладок нет или панели Project в окне нет.
     public var selectOpenedFilePath: RepoPath? {

@@ -61,7 +61,7 @@ private struct FolderFiles: TextFileAccess {
 
     @Test func gitPanelDescriptorsRequireRepository() {
         #expect(PanelDescriptor.conflictsPanel(agentCommand: { "claude" }).requiresRepository)
-        #expect(PanelDescriptor.pullRequestsPanel { _ in fatalError() }.requiresRepository)
+        #expect(PanelDescriptor.pullRequestsPanel { _, _ in fatalError() }.requiresRepository)
     }
 
     @Test func gitCommandsAreDisabledWithoutRepository() {

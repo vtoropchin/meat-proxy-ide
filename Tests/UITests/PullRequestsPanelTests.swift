@@ -15,7 +15,7 @@ private struct PanelGit: GitClient {
     }
     func inProgressOperation() async throws -> InProgressOperation { .none }
     func diff(_ target: DiffTarget, paths: [RepoPath], contextLines: Int) async throws -> [FileDiff] {
-        [FileDiff(oldPath: "a.txt", newPath: "a.txt", change: .modified)]
+        ["src/a.txt", "src/b.txt", "z.txt"].map { FileDiff(oldPath: RepoPath($0), newPath: RepoPath($0), change: .modified) }
     }
     func content(of path: RepoPath, at version: FileVersion) async throws -> [UInt8] { [] }
     func log(_ query: LogQuery) async throws -> [Commit] { [] }
@@ -69,14 +69,82 @@ private final class NoStore: WindowLayoutStore {
 }
 
 @MainActor
-private func makeModel(_ repository: Repository) -> PullRequestListModel {
+private func makeModel(
+    _ repository: Repository, _ mode: CommitFileListViewModeModel? = nil
+) -> PullRequestListModel {
     let connection = HostingConnection(
         target: HostingTarget(kind: .github, host: "github.com", projectPath: "octo/app"),
         token: HostingToken(value: "tok_SECRET", source: .githubCLI))
     // Автообновление в тестах не ждёт реального времени, но и не крутится вхолостую.
     return PullRequestListModel(
         repository: repository, connect: { _ in connection }, listing: PanelHosting(), accounts: PanelHosting(),
-        sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+        fileListMode: mode, sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+}
+
+private let changedFiles = ["src/a.txt", "src/b.txt", "z.txt"].map { CommitFile(path: RepoPath($0), change: .modified) }
+
+private func prTab(_ path: RepoPath) -> CommitDiffTab {
+    CommitDiffTab(
+        commit: ObjectID(headSHA), path: path,
+        pullRequest: PullRequestDiffOrigin(number: 4, kind: .github, base: ObjectID(baseSHA)))
+}
+
+/// Окно проекта с открытой панелью Pull Requests и выбранным PR #4.
+@MainActor
+private func makeWindow() async throws -> (MainWindowController, PullRequestsPanelView) {
+    let environment = ProjectWindowEnvironment(
+        panels: PanelRegistry.standard.registering([.pullRequestsPanel { makeModel($0, $1) }]),
+        layoutStore: NoStore()
+    ) { project in
+        Repository(root: RepositoryRoot(path: project.path), git: PanelGit())
+    }
+    let controller = MainWindowController(project: ProjectLocation(path: "/tmp/pr-diff"), environment: environment)
+    controller.window?.setFrameAutosaveName("")
+    controller.context.layout.showPanel(.pullRequests)
+    await waitUntil { findPanel(in: controller.window?.contentView) != nil }
+    let panel = try #require(findPanel(in: controller.window?.contentView))
+    await waitUntil { panel.model.phase == .ready }
+    await panel.model.select(4)
+    return (controller, panel)
+}
+
+@MainActor
+private func findPanel(in view: NSView?) -> PullRequestsPanelView? {
+    guard let view else { return nil }
+    if let panel = view as? PullRequestsPanelView { return panel }
+    for subview in view.subviews {
+        if let panel = findPanel(in: subview) { return panel }
+    }
+    return nil
+}
+
+/// Таблица списка файлов (SwiftUI `List`); вторая таблица панели — список PR.
+@MainActor
+private func fileList(in panel: PullRequestsPanelView, rows: Int) async throws -> NSTableView {
+    func tables(_ view: NSView) -> [NSTableView] {
+        (view as? NSTableView).map { [$0] } ?? view.subviews.flatMap(tables)
+    }
+    for _ in 0..<300 {
+        panel.window?.contentView?.layoutSubtreeIfNeeded()
+        if let list = tables(panel).first(where: { $0.numberOfRows == rows }) { return list }
+        try await Task.sleep(for: .milliseconds(10))
+    }
+    Issue.record("список файлов не построен")
+    throw CancellationError()
+}
+
+private func pause() async throws {
+    for _ in 0..<10 { try await Task.sleep(for: .milliseconds(10)) }
+}
+
+@MainActor
+private func pressKey(_ characters: String, keyCode: UInt16, flags: NSEvent.ModifierFlags = [], in window: NSWindow) async throws {
+    let event = try #require(NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: window.windowNumber,
+        context: nil, characters: characters, charactersIgnoringModifiers: characters, isARepeat: false,
+        keyCode: keyCode))
+    window.sendEvent(event)
+    try await pause()
 }
 
 @MainActor
@@ -90,7 +158,7 @@ private func waitUntil(_ condition: @MainActor () -> Bool) async {
 @Suite struct PullRequestsPanelTests {
     @Test func createdPullRequestOpensPanelAndSelectsIt() async throws {
         let environment = ProjectWindowEnvironment(
-            panels: PanelRegistry.standard.registering([.pullRequestsPanel { makeModel($0) }]),
+            panels: PanelRegistry.standard.registering([.pullRequestsPanel { makeModel($0, $1) }]),
             layoutStore: NoStore()
         ) { project in
             Repository(root: RepositoryRoot(path: project.path), git: PanelGit())
@@ -110,7 +178,8 @@ private func waitUntil(_ condition: @MainActor () -> Bool) async {
         await waitUntil { panel.model.files != nil && panel.model.files != .loading }
         #expect(controller.context.pendingPullRequest == nil)
         #expect(panel.model.selectedNumber == 4)
-        #expect(panel.model.files == .loaded([.init(path: "a.txt", change: .modified)]))
+        #expect(panel.model.files == .loaded)
+        #expect(panel.model.fileList.files == changedFiles)
         // Статус CI текущей ветки — в панели, без браузера.
         #expect(panel.model.currentBranchItem?.id == 4)
         #expect(panel.model.currentBranchCI?.state == .running)
@@ -129,18 +198,104 @@ private func waitUntil(_ condition: @MainActor () -> Bool) async {
         view.frame = NSRect(x: 0, y: 0, width: 360, height: 600)
         view.layoutSubtreeIfNeeded()
         #expect(view.fittingSize.width > 0)
-        #expect(model.diffSource(for: .init(path: "a.txt", change: .modified))
-            == .range(base: ObjectID(baseSHA), head: ObjectID(headSHA), "a.txt"))
+        #expect(model.diffTab(for: "z.txt")?.source == .range(base: ObjectID(baseSHA), head: ObjectID(headSHA), "z.txt"))
     }
 
-    @Test func diffWindowShowsRangeSource() throws {
-        let repository = Repository(root: RepositoryRoot(path: "/r"), git: PanelGit())
-        let window = PullRequestDiffWindowController(reader: repository.reader)
-        let source = DiffSource.range(base: ObjectID(baseSHA), head: ObjectID(headSHA), "a.txt")
-        window.show(source, number: 4)
-        #expect(window.window?.title == "#4: a.txt")
-        #expect(window.viewer.source == source)
-        window.close()
+    @Test func openingFileShowsRangeDiffInTheSharedPreviewTab() async throws {
+        let (controller, panel) = try await makeWindow()
+        defer { controller.close() }
+        let context = controller.context
+        #expect(panel.model.fileList.mode === context.commitFileListMode, "режим списка общий с Git log")
+        context.openCommitDiff(ObjectID("abc"), "log.txt")
+
+        panel.openDiff(path: "src/a.txt")
+        #expect(context.editor.commitDiff == prTab("src/a.txt"))
+        #expect(context.editor.commitDiff?.source
+            == .range(base: ObjectID(baseSHA), head: ObjectID(headSHA), "src/a.txt"))
+        #expect(context.editor.commitDiff?.title == "a.txt @ #4")
+        #expect(context.editor.commitDiff?.toolTip == "src/a.txt\nPR #4")
+        #expect(context.editor.tabs == [.commitDiff], "вкладка коммита заменена, второй нет")
+        #expect(context.editor.selectedTab == .commitDiff)
+
+        panel.openDiff(path: "z.txt")
+        #expect(context.editor.commitDiff == prTab("z.txt"))
+        #expect(context.editor.tabs == [.commitDiff])
+
+        // Другой PR (снятый выбор) вкладку не закрывает и соседей ей не даёт.
+        await panel.model.select(nil)
+        #expect(context.editor.commitDiff == prTab("z.txt"))
+        #expect(context.diffNavigation(for: prTab("z.txt")) == nil)
+    }
+
+    @Test func neighborsComeFromTheListTheTabWasOpenedFrom() async throws {
+        let (controller, panel) = try await makeWindow()
+        defer { controller.close() }
+        let context = controller.context
+        var logRequests: [RepoPath] = []
+        context.commitDiffNavigation = { _, path in
+            logRequests.append(path)
+            return nil
+        }
+        panel.openDiff(path: "src/a.txt")
+        let navigation = try #require(context.diffNavigation(for: prTab("src/a.txt")))
+        #expect(logRequests.isEmpty, "вкладка PR не спрашивает лог")
+        #expect(navigation.neighborName(.forward) == "b.txt")
+        #expect(navigation.neighborID(.forward) == "src/b.txt")
+        #expect(navigation.neighborName(.backward) == nil)
+
+        navigation.open(.forward)
+        #expect(panel.model.fileList.selectedFile == "src/b.txt", "выделение списка следует за вкладкой")
+        #expect(context.editor.commitDiff == prTab("src/b.txt"))
+
+        // Свёрнутый каталог и плоский режим меняют соседей открытой вкладки.
+        let last = try #require(context.diffNavigation(for: prTab("z.txt")))
+        #expect(last.neighborName(.backward) == "b.txt")
+        panel.model.fileList.setDirectory("src", expanded: false)
+        #expect(last.neighborName(.backward) == nil)
+        context.commitFileListMode.toggle()
+        #expect(last.neighborName(.backward) == "b.txt")
+
+        #expect(context.diffNavigation(for: CommitDiffTab(commit: ObjectID(headSHA), path: "z.txt")) == nil)
+        #expect(logRequests == ["z.txt"], "вкладка коммита спрашивает лог")
+    }
+
+    @Test func clickAndArrowsInTheFileListOpenDiffsAndKeepFocus() async throws {
+        let (controller, panel) = try await makeWindow()
+        defer { controller.close() }
+        let context = controller.context
+        let window = try #require(controller.window)
+        // src/, a.txt, b.txt, z.txt
+        let list = try await fileList(in: panel, rows: 4)
+        let hosting = try #require(panel.subviews.first)
+        let recognizer = try #require(hosting.gestureRecognizers.compactMap { $0 as? FileListFocusRecognizer }.first)
+        let event = try #require(NSEvent.mouseEvent(
+            with: .leftMouseDown, location: list.convert(NSPoint(x: 40, y: list.rect(ofRow: 0).midY), to: nil),
+            modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+            clickCount: 1, pressure: 1))
+        recognizer.mouseDown(with: event)
+        #expect(window.firstResponder === list, "щелчок по файлу отдаёт фокус списку файлов")
+
+        list.selectRowIndexes([0], byExtendingSelection: false)
+        try await pause()
+        #expect(panel.model.fileList.selectedRow == .directory("src"))
+        #expect(context.editor.commitDiff == nil, "каталог дифф не открывает")
+
+        let down = "\u{F701}"
+        try await pressKey(down, keyCode: 125, flags: [.numericPad, .function], in: window)
+        #expect(context.editor.commitDiff == prTab("src/a.txt"))
+        #expect(window.firstResponder === list, "фокус остаётся в списке")
+
+        context.editor.closeCommitDiff()
+        try await pressKey("\r", keyCode: 36, in: window)
+        #expect(context.editor.commitDiff == prTab("src/a.txt"), "Enter открывает закрытую вкладку снова")
+
+        // Обновление списка с теми же OID: выделение и вкладка на месте.
+        await panel.model.load()
+        #expect(panel.model.fileList.selectedFile == "src/a.txt")
+        #expect(context.editor.commitDiff == prTab("src/a.txt"))
+        _ = try await fileList(in: panel, rows: 4)
+        try await pressKey(down, keyCode: 125, flags: [.numericPad, .function], in: window)
+        #expect(context.editor.commitDiff == prTab("src/b.txt"))
     }
 
     @Test func browserLinksAreHTTPOnly() {
@@ -160,15 +315,6 @@ private func waitUntil(_ condition: @MainActor () -> Bool) async {
             CIText.summary(CIStatus(checks: [CICheck(name: "a", state: .running), CICheck(name: "b", state: .success)]))
                 == "Running: 1 of 2 passed, 1 in progress")
         #expect(CIText.summary(CIStatus(checks: [CICheck(name: "a", state: .success)])) == "Passed: 1 check")
-    }
-
-    private func findPanel(in view: NSView?) -> PullRequestsPanelView? {
-        guard let view else { return nil }
-        if let panel = view as? PullRequestsPanelView { return panel }
-        for subview in view.subviews {
-            if let panel = findPanel(in: subview) { return panel }
-        }
-        return nil
     }
 }
 

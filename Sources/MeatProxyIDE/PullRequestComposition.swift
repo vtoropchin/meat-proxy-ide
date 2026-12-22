@@ -27,7 +27,7 @@ final class PullRequestComposition {
     /// Панель Pull Requests / Merge Requests.
     var listPanel: PanelDescriptor {
         .pullRequestsPanel(
-            makeModel: { [self] repository in makeListModel(for: repository) },
+            makeModel: { [self] repository, mode in makeListModel(for: repository, fileListMode: mode) },
             makeCreateModel: { [self] repository in makeCreateModel(for: repository) })
     }
 
@@ -38,10 +38,10 @@ final class PullRequestComposition {
             hostedRepository: pullRequests, creator: pullRequests)
     }
 
-    func makeListModel(for repository: Repository) -> PullRequestListModel {
+    func makeListModel(for repository: Repository, fileListMode: CommitFileListViewModeModel) -> PullRequestListModel {
         let service = hosting.service
         return PullRequestListModel(
             repository: repository, connect: { await service.connection(for: $0) },
-            listing: pullRequests, accounts: HostingAPIAccountReader(transport: transport))
+            listing: pullRequests, accounts: HostingAPIAccountReader(transport: transport), fileListMode: fileListMode)
     }
 }
