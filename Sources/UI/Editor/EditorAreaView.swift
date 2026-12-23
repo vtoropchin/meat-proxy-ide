@@ -14,6 +14,7 @@ public struct EditorAreaView: View {
     let root: RepositoryRoot
     let openFiles: OpenFilesMonitor?
     let markdownMode: MarkdownViewModeModel
+    let diagrams: DiagramLibrary?
     let openFile: @MainActor (RepoPath) -> Void
     let browsers: [WebBrowser]
     let openInBrowser: @MainActor (RepoPath, WebBrowser) -> Void
@@ -27,6 +28,7 @@ public struct EditorAreaView: View {
         root = context.root
         openFiles = context.openFiles
         markdownMode = context.markdownViewMode
+        diagrams = context.diagrams
         openFile = { [weak context] path in context?.openFile(path) }
         sourceJump = context.diffSourceJump
         diffNavigation = { [weak context] tab in context?.diffNavigation(for: tab) }
@@ -67,7 +69,7 @@ public struct EditorAreaView: View {
                 EditorPanesRepresentable(
                     session: session, reader: repository?.reader, markdownMode: markdownMode,
                     openFile: openFile, browsers: browsers, openInBrowser: openInBrowser, sourceJump: sourceJump,
-                    diffNavigation: diffNavigation, commitWorkflow: commitWorkflow)
+                    diffNavigation: diffNavigation, commitWorkflow: commitWorkflow, diagrams: diagrams)
                 if session.tabs.isEmpty {
                     EmptyEditorView()
                 }
@@ -269,12 +271,13 @@ struct EditorPanesRepresentable: NSViewRepresentable {
     var sourceJump: DiffSourceJumpAction?
     var diffNavigation: (@MainActor (DiffTab) -> DiffFileNavigation?)?
     var commitWorkflow: CommitWorkflow?
+    var diagrams: DiagramLibrary?
 
     func makeNSView(context: Context) -> EditorPanesContainer {
         EditorPanesContainer(
             session: session, reader: reader, markdownMode: markdownMode, openFile: openFile,
             browsers: browsers, openInBrowser: openInBrowser, sourceJump: sourceJump,
-            diffNavigation: diffNavigation, commitWorkflow: commitWorkflow)
+            diffNavigation: diffNavigation, commitWorkflow: commitWorkflow, diagrams: diagrams)
     }
 
     func updateNSView(_ nsView: EditorPanesContainer, context: Context) {}
@@ -291,6 +294,7 @@ final class EditorPanesContainer: NSView {
     private let sourceJump: DiffSourceJumpAction?
     private let diffNavigation: (@MainActor (DiffTab) -> DiffFileNavigation?)?
     private let commitWorkflow: CommitWorkflow?
+    private let diagrams: DiagramLibrary?
     /// Панель иконок браузеров; есть, пока выбрана вкладка HTML-файла.
     private(set) var browserBar: BrowserIconBar?
     private var browserBarTop: NSLayoutConstraint?
@@ -307,9 +311,10 @@ final class EditorPanesContainer: NSView {
         openInBrowser: @escaping @MainActor (RepoPath, WebBrowser) -> Void = { _, _ in },
         sourceJump: DiffSourceJumpAction? = nil,
         diffNavigation: (@MainActor (DiffTab) -> DiffFileNavigation?)? = nil,
-        commitWorkflow: CommitWorkflow? = nil
+        commitWorkflow: CommitWorkflow? = nil, diagrams: DiagramLibrary? = nil
     ) {
         self.commitWorkflow = commitWorkflow
+        self.diagrams = diagrams
         handledFocusRequests = session.diffFocusRequests
         self.sourceJump = sourceJump
         self.diffNavigation = diffNavigation
@@ -346,6 +351,7 @@ final class EditorPanesContainer: NSView {
         let open = Set(documents.map(\.path))
         for (path, pane) in panes where !open.contains(path) || pane.editor.document !== session.document(for: path) {
             pane.removeFromSuperview()
+            (pane as? MarkdownPane)?.preview.close()
             panes[path] = nil
         }
         // Запрос фокуса, не дождавшийся показа, снимает уход на другую вкладку.
@@ -397,7 +403,7 @@ final class EditorPanesContainer: NSView {
         editor.topInsetDidChange = { [weak self] in self?.positionBrowserBar() }
         let content: any EditorTabContent =
             MarkdownFile.matches(document.path)
-            ? MarkdownPane(editor: editor, mode: markdownMode, session: session, openFile: openFile)
+            ? MarkdownPane(editor: editor, mode: markdownMode, session: session, openFile: openFile, diagrams: diagrams)
             : editor
         panes[document.path] = content
         return content

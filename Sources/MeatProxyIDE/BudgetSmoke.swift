@@ -15,7 +15,8 @@ import UI
 /// `MEATPROXY_SMOKE_FILES` — пути файлов от корня через `:`; `MEATPROXY_SMOKE_DIFF` — файл для
 /// диффа рабочего дерева; `MEATPROXY_SMOKE_SETTLE` — выдержка после сценария, с (8);
 /// `MEATPROXY_SMOKE_HOLD` — пауза перед выходом для внешних замеров (footprint, vmmap,
-/// leaks), с (0); `MEATPROXY_SMOKE_SKIP_LOG=1` — не открывать Git log (замер этапов по отдельности).
+/// leaks), с (0); `MEATPROXY_SMOKE_SNAPSHOT` — каталог для PNG картинок (схем) предпросмотра
+/// Markdown после выдержки; `MEATPROXY_SMOKE_SKIP_LOG=1` — не открывать Git log (замер этапов по отдельности).
 @MainActor
 final class BudgetSmoke {
     struct Configuration {
@@ -145,6 +146,9 @@ final class BudgetSmoke {
         }
         sample("settled")
         report()
+        if let directory = ProcessInfo.processInfo.environment["MEATPROXY_SMOKE_SNAPSHOT"], !directory.isEmpty {
+            snapshotPreview(controller, into: URL(filePath: directory))
+        }
 
         if configuration.hold > 0 {
             try? await Task.sleep(for: .seconds(configuration.hold))
@@ -189,6 +193,34 @@ final class BudgetSmoke {
             let line = String(data: data, encoding: .utf8)
         else { return }
         print("SYMBOL_CHECK \(line)")
+        fflush(stdout)
+    }
+
+    /// Каждая картинка показанного предпросмотра Markdown, как она нарисована в тексте, — в PNG;
+    /// строка `SNAPSHOT <число>` в stdout.
+    private func snapshotPreview(_ controller: MainWindowController, into directory: URL) {
+        func textViews(in view: NSView) -> [NSTextView] {
+            if view.isHidden { return [] }
+            return ((view as? NSTextView).map { [$0] } ?? []) + view.subviews.flatMap(textViews)
+        }
+        var count = 0
+        for textView in controller.window?.contentView.map(textViews) ?? [] where !textView.isEditable {
+            guard let storage = textView.textStorage, let manager = textView.layoutManager,
+                let container = textView.textContainer
+            else { continue }
+            manager.ensureLayout(for: container)
+            storage.enumerateAttribute(.attachment, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
+                guard value != nil else { return }
+                let glyphs = manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+                let rect = manager.boundingRect(forGlyphRange: glyphs, in: container)
+                    .offsetBy(dx: textView.textContainerOrigin.x, dy: textView.textContainerOrigin.y)
+                guard let bitmap = textView.bitmapImageRepForCachingDisplay(in: rect) else { return }
+                textView.cacheDisplay(in: rect, to: bitmap)
+                let name = directory.appendingPathComponent("preview-\(count).png")
+                if (try? bitmap.representation(using: .png, properties: [:])?.write(to: name)) != nil { count += 1 }
+            }
+        }
+        print("SNAPSHOT \(count)")
         fflush(stdout)
     }
 

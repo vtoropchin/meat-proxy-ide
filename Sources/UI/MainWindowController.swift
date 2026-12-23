@@ -18,6 +18,8 @@ public struct ProjectWindowEnvironment {
     public var autosaveIdleDelay: Duration = EditorAutosave.defaultIdleDelay
     /// Режим Markdown-вкладок, общий для всех окон; `nil` — у каждого окна свой, без сохранения.
     public var markdownViewMode: MarkdownViewModeModel?
+    /// Схемы предпросмотра Markdown (Main: адаптер Diagrams), общие для всех окон; `nil` — без них.
+    public var diagrams: DiagramLibrary?
     /// Режим списков изменённых файлов, общий для всех окон; `nil` — у каждого окна свой, без сохранения.
     public var commitFileListMode: CommitFileListViewModeModel?
     /// История сообщений коммитов по проектам (Main, UserDefaults); `nil` — только в памяти окна.
@@ -81,7 +83,8 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
             editor: environment.makeEditor?(root, repository), markdownViewMode: environment.markdownViewMode,
             commitFileListMode: environment.commitFileListMode,
             webBrowsers: environment.webBrowsers, pushSettings: environment.pushSettings, symbols: environment.makeSymbolIndex?(root, repository, watcher),
-            fileOperating: environment.fileOperating, commitMessageHistory: environment.commitMessageHistory)
+            fileOperating: environment.fileOperating, commitMessageHistory: environment.commitMessageHistory,
+            diagrams: environment.diagrams)
 
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),

@@ -19,12 +19,13 @@ final class MarkdownPane: NSView, EditorTabContent {
         editor: EditorPane, mode: MarkdownViewModeModel, session: EditorSession,
         openFile: @escaping (RepoPath) -> Void,
         openURL: @escaping (URL) -> Void = { NSWorkspace.shared.open($0) },
+        diagrams: DiagramLibrary? = nil,
         refresh: DelayedRefresh = DelayedRefresh(delay: .milliseconds(300))
     ) {
         self.editor = editor
         self.mode = mode
         self.refresh = refresh
-        preview = MarkdownPreviewView(path: editor.document.path)
+        preview = MarkdownPreviewView(path: editor.document.path, diagrams: diagrams)
         split = MarkdownSplitView(leading: editor, trailing: preview)
         super.init(frame: .zero)
         preview.readFile = { [weak session] path, limit in await session?.fileBytes(path, maxBytes: limit) }
