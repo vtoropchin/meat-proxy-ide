@@ -34,6 +34,8 @@ final class MarkdownPreviewView: NSView, NSTextViewDelegate {
     private var hasDiagrams = false
     /// Дорисовка текущего документа; новый документ и закрытие отменяют её очередь.
     private var drawing: Task<Void, Never>?
+    /// Окно схемы, открытое щелчком; одно на предпросмотр.
+    private(set) var diagramWindow: DiagramWindowController?
     private var anchors: [String: Int] = [:]
     private var generation = 0
 
@@ -190,6 +192,7 @@ final class MarkdownPreviewView: NSView, NSTextViewDelegate {
         drawing?.cancel()
         hasDiagrams = false
         shownDiagrams = [:]
+        diagramWindow?.close()
         diagrams?.releaseIfIdle()
     }
 
@@ -314,5 +317,18 @@ final class MarkdownPreviewView: NSView, NSTextViewDelegate {
             openLink(target)
         }
         return true
+    }
+
+    /// Щелчок по схеме: натуральный размер в отдельном окне.
+    func textView(
+        _ textView: NSTextView, clickedOn cell: any NSTextAttachmentCellProtocol, in cellFrame: NSRect, at charIndex: Int
+    ) {
+        guard let cell = cell as? DiagramAttachmentCell else { return }
+        diagramWindow?.close()
+        let controller = DiagramWindowController(diagram: cell.diagram, fileName: path.fileName, owner: window) { [weak self] in
+            self?.diagramWindow = nil
+        }
+        diagramWindow = controller
+        controller.present()
     }
 }

@@ -508,6 +508,17 @@
         }
       }
     },
+    "Click to open the diagram at full size": {
+      "comment": "Markdown preview; diagram tooltip",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Щёлкните, чтобы открыть схему в полном размере"
+          }
+        }
+      }
+    },
     "Clone": {
       "comment": "Button",
       "localizations": {
@@ -757,6 +768,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Удалить"
+          }
+        }
+      }
+    },
+    "Diagram — %@": {
+      "comment": "Diagram window title; %@ is a file name",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Схема — %@"
           }
         }
       }
@@ -2579,6 +2601,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Запись файлов не подключена"
+          }
+        }
+      }
+    },
+    "Zoom In": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Увеличить"
+          }
+        }
+      }
+    },
+    "Zoom Out": {
+      "comment": "Menu command",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Уменьшить"
           }
         }
       }

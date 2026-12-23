@@ -35,7 +35,7 @@ extension DiagramFailure {
 /// Схема вписывается в ширину строки и не растягивается сверх натурального размера.
 /// Ширину TextKit спрашивает при каждой раскладке, поэтому пересчёт при изменении окна идёт сам.
 final class DiagramAttachmentCell: NSTextAttachmentCell {
-    private let diagram: NSImage
+    let diagram: NSImage
 
     init(diagram: NSImage) {
         self.diagram = diagram

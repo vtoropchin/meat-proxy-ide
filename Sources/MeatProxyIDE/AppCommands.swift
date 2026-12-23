@@ -64,6 +64,8 @@ enum AppCommands {
         registry.register(Command.editorCommands)
         // Markdown: View ▸ Markdown: Source / Split / Preview (без сочетаний).
         registry.register(Command.markdownViewCommands)
+        // Окно схемы Mermaid: View ▸ Zoom In ⌘+, Zoom Out ⌘−.
+        registry.register(Command.diagramCommands)
 
         // Дерево проекта (⌘1 уже переключает панель Project; Navigate ▸ Select Opened File ⌥F1):
         registry.register(Command.selectOpenedFile)
