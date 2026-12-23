@@ -108,7 +108,10 @@ enum DiagramAnchor {
         var shift = 0
         for (before, after) in zip(old, new) {
             if index < before.location { break }
-            if index < NSMaxRange(before) { return after.location }
+            if index < NSMaxRange(before) {
+                // Неизменённый блок (та же длина) читают дальше с того же места.
+                return before.length == after.length ? after.location + index - before.location : after.location
+            }
             shift += after.length - before.length
         }
         return index + shift

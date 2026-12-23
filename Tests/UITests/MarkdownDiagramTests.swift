@@ -197,6 +197,31 @@ private final class FakeDiagramRenderer: DiagramRendering {
         #expect(cells.first?.accessibilityLabel()?.isEmpty == false)
     }
 
+    @Test func supersededDocumentDrawsOnlyItsRunningDiagram() async throws {
+        renderer.holds = true
+        let first = Task { await preview.show(fence("one") + "\n" + fence("two")) }
+        for _ in 0..<200 where renderer.calls.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        let second = Task { await preview.show(fence("three")) }
+        try await Task.sleep(for: .milliseconds(100))
+        renderer.resume()
+        await first.value
+        await second.value
+        #expect(renderer.texts == ["one", "three"])
+        #expect(cells.count == 1)
+    }
+
+    @Test func themeChangeDuringFirstDrawRedraws() async throws {
+        renderer.holds = true
+        let update = Task { await preview.show(fence("graph A")) }
+        for _ in 0..<200 where renderer.calls.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        window.appearance = NSAppearance(named: .darkAqua)
+        try await Task.sleep(for: .milliseconds(100))
+        renderer.resume()
+        await update.value
+        for _ in 0..<200 where renderer.calls.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(renderer.calls.map(\.theme.isDark) == [false, true])
+    }
+
     @Test func closingReleasesRenderer() async {
         await preview.show(fence("graph A"))
         preview.close()
@@ -210,5 +235,8 @@ private final class FakeDiagramRenderer: DiagramRendering {
         #expect(DiagramAnchor.moved(15, from: old, to: new) == 10)
         #expect(DiagramAnchor.moved(40, from: old, to: new) == 22)
         #expect(DiagramAnchor.moved(60, from: old, to: new) == 67)
+        // Блок той же длины не менялся: позиция внутри него остаётся.
+        let same = [NSRange(location: 10, length: 2), NSRange(location: 32, length: 5)]
+        #expect(DiagramAnchor.moved(53, from: old, to: same) == 35)
     }
 }

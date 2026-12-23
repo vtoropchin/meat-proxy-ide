@@ -26,6 +26,9 @@ final class MarkdownPreviewView: NSView, NSTextViewDelegate {
     /// Картинки схем по номеру блока: остаются на месте, пока новая не готова.
     private var shownDiagrams: [Int: NSImage] = [:]
     private var theme: DiagramTheme?
+    private var hasDiagrams = false
+    /// Дорисовка текущего документа; новый документ и закрытие отменяют её очередь.
+    private var drawing: Task<Void, Never>?
     private var anchors: [String: Int] = [:]
     private var generation = 0
 
@@ -73,6 +76,7 @@ final class MarkdownPreviewView: NSView, NSTextViewDelegate {
     func show(_ markdown: String) async {
         generation += 1
         let current = generation
+        drawing?.cancel()
         self.markdown = markdown
         guard markdown.utf16.count <= Self.maxLength else {
             apply(
@@ -101,8 +105,8 @@ final class MarkdownPreviewView: NSView, NSTextViewDelegate {
         var pictures: [Int: NSImage] = [:]
         var missing: [(slot: Int, block: MarkdownDiagram)] = []
         for (slot, block) in blocks.enumerated() {
-            if slot >= DiagramLibrary.maxPerDocument {
-                states[block.identity] = .failed(DiagramFailure.tooManyDiagrams.message)
+            if let failure = DiagramLibrary.rejection(slot: slot) {
+                states[block.identity] = .failed(failure.message)
             } else if let outcome = diagrams?.cached(block.text, theme: theme) {
                 states[block.identity] = Self.state(outcome)
                 if case .image(let image) = states[block.identity] { pictures[slot] = image }
@@ -115,10 +119,24 @@ final class MarkdownPreviewView: NSView, NSTextViewDelegate {
             }
         }
         shownDiagrams = pictures
+        hasDiagrams = !blocks.isEmpty
         var renderer = MarkdownRenderer(images: images)
         renderer.diagrams = states
         apply(renderer.render(source))
 
+        guard !missing.isEmpty else { return }
+        let task = Task { [states] in
+            await draw(missing, in: source, images: images, states: states, theme: theme, generation: current)
+        }
+        drawing = task
+        await task.value
+    }
+
+    private func draw(
+        _ missing: [(slot: Int, block: MarkdownDiagram)], in source: MarkdownSource, images: [String: NSImage],
+        states: [Int: DiagramBlockState], theme: DiagramTheme, generation current: Int
+    ) async {
+        var states = states
         for (slot, block) in missing {
             guard let outcome = await diagrams?.render(block.text, theme: theme), current == generation else { return }
             let state = Self.state(outcome)
@@ -151,7 +169,7 @@ final class MarkdownPreviewView: NSView, NSTextViewDelegate {
 
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
-        guard let theme, let markdown, !shownDiagrams.isEmpty, theme != Self.diagramTheme(for: effectiveAppearance)
+        guard let theme, let markdown, hasDiagrams, theme != Self.diagramTheme(for: effectiveAppearance)
         else { return }
         Task { await show(markdown) }
     }
@@ -159,6 +177,8 @@ final class MarkdownPreviewView: NSView, NSTextViewDelegate {
     /// Вкладка закрыта: web view схем больше не нужен.
     func close() {
         generation += 1
+        drawing?.cancel()
+        hasDiagrams = false
         shownDiagrams = [:]
         diagrams?.releaseIfIdle()
     }

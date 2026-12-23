@@ -10,9 +10,18 @@ private final class FakeRenderer: DiagramRendering {
     var fail: [String: DiagramFailure] = [:]
     var cancel: Set<String> = []
     var bytes = 10
+    var holds = false
+    var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func resume() {
+        holds = false
+        waiting.forEach { $0.resume() }
+        waiting = []
+    }
 
     func render(_ text: String, theme: DiagramTheme) async throws -> DiagramImage {
         calls.append(text)
+        if holds { await withCheckedContinuation { waiting.append($0) } }
         if cancel.contains(text) { throw CancellationError() }
         if let failure = fail[text] { throw failure }
         return DiagramImage(pdf: Data(count: bytes), width: 100, height: 50)
@@ -81,6 +90,37 @@ private let dark = DiagramTheme(isDark: true, background: "#1E1F22")
         for text in ["a", "b"] { _ = await byBytes.render(text, theme: light) }
         #expect(byBytes.cached("a", theme: light) == nil)
         #expect(byBytes.cached("b", theme: light) != nil)
+    }
+
+    /// Набор текста во время долгого рисования не копит повторов в очереди.
+    @Test func waitingDuplicatesAreNotDrawnAndCancelledAreDropped() async {
+        renderer.holds = true
+        renderer.fail = ["slow": .timedOut]
+        let library = DiagramLibrary(renderer: renderer)
+        let first = Task { await library.render("slow", theme: light) }
+        await Task.yield()
+        let duplicate = Task { await library.render("slow", theme: light) }
+        let stale = Task { await library.render("stale", theme: light) }
+        await Task.yield()
+        stale.cancel()
+        for _ in 0..<50 { await Task.yield() }
+        renderer.resume()
+        #expect(await first.value == .failure(.timedOut))
+        #expect(await duplicate.value == .failure(.timedOut))
+        #expect(await stale.value == nil)
+        #expect(renderer.calls == ["slow"])
+    }
+
+    @Test func documentLimitIsARule() {
+        #expect(DiagramLibrary.rejection(slot: DiagramLibrary.maxPerDocument - 1) == nil)
+        #expect(DiagramLibrary.rejection(slot: DiagramLibrary.maxPerDocument) == .tooManyDiagrams)
+    }
+
+    /// Предел mermaid считается в UTF-16.
+    @Test func textLimitCountsUTF16() async {
+        let library = DiagramLibrary(renderer: renderer)
+        let text = String(repeating: "🏦", count: DiagramLibrary.maxTextLength / 2 + 1)
+        #expect(await library.render(text, theme: light) == .failure(.textTooLong))
     }
 
     @Test func releaseIsForwarded() {

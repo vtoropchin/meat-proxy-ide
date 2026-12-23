@@ -232,7 +232,8 @@ public final class MermaidRenderer: NSObject, DiagramRendering {
             try await limited(to: timeout) { try await self.loadPage(in: web) }
         } catch {
             web.navigationDelegate = nil
-            loading = nil
+            // Ожидающая загрузки задача не должна остаться без ответа.
+            finishLoading(DiagramFailure.unavailable)
             throw DiagramFailure.unavailable
         }
         webView = web

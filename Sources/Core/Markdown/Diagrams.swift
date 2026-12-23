@@ -55,7 +55,7 @@ public enum DiagramSource {
 /// Схемы с кэшем и пределами, общие для всех предпросмотров.
 @MainActor
 public final class DiagramLibrary {
-    /// Знаков в тексте одной схемы.
+    /// Единиц UTF-16 в тексте одной схемы (так считает и mermaid).
     public static let maxTextLength = 50_000
     /// Схем на документ.
     public static let maxPerDocument = 40
@@ -74,6 +74,8 @@ public final class DiagramLibrary {
     /// Порядок использования: давно не нужные — в начале.
     private var order: [Key] = []
     private var bytes = 0
+    /// Очередь рисования: ждущий повтор берёт результат из кэша, отменённый не рисуется.
+    private var tail: Task<Void, Never>?
 
     public init(renderer: any DiagramRendering, entryLimit: Int = 64, byteLimit: Int = 16 << 20) {
         self.renderer = renderer
@@ -81,9 +83,14 @@ public final class DiagramLibrary {
         self.byteLimit = byteLimit
     }
 
+    /// Отказ для блока с этим номером в документе (с нуля); `nil` — можно рисовать.
+    public static func rejection(slot: Int) -> DiagramFailure? {
+        slot < maxPerDocument ? nil : .tooManyDiagrams
+    }
+
     /// Готовый результат без рисования.
     public func cached(_ text: String, theme: DiagramTheme) -> Outcome? {
-        guard text.count <= Self.maxTextLength else { return .failure(.textTooLong) }
+        guard text.utf16.count <= Self.maxTextLength else { return .failure(.textTooLong) }
         let key = Key(text: text, theme: theme)
         guard let outcome = entries[key] else { return nil }
         touch(key)
@@ -92,6 +99,22 @@ public final class DiagramLibrary {
 
     /// `nil` — рисование отменено.
     public func render(_ text: String, theme: DiagramTheme) async -> Outcome? {
+        if let outcome = cached(text, theme: theme) { return outcome }
+        let previous = tail
+        let work = Task { () -> Outcome? in
+            await previous?.value
+            guard !Task.isCancelled else { return nil }
+            return await self.draw(text, theme: theme)
+        }
+        tail = Task { _ = await work.value }
+        return await withTaskCancellationHandler {
+            await work.value
+        } onCancel: {
+            work.cancel()
+        }
+    }
+
+    private func draw(_ text: String, theme: DiagramTheme) async -> Outcome? {
         if let outcome = cached(text, theme: theme) { return outcome }
         do {
             let image = try await renderer.render(text, theme: theme)
