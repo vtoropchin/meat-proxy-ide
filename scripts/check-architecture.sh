@@ -6,6 +6,7 @@
 #   Hosting — без UI-фреймворков, UI и Git.
 #   FileSystem — без AppKit/SwiftUI/Cocoa, без UI и Git.
 #   SymbolStore — без AppKit/SwiftUI/Cocoa и других адаптеров; SQLite3 не выходит за его пределы.
+#   Diagrams — без SwiftUI и других адаптеров; WebKit не выходит за его пределы.
 #   Syntax — без AppKit/SwiftUI/Cocoa и других адаптеров; tree-sitter не выходит за его пределы.
 # Граф целей в Package.swift это тоже запрещает компилятором; скрипт ловит
 # импорт системных UI-фреймворков, которых граф не видит.
@@ -41,6 +42,12 @@ check Sources/UI   'SymbolStore|SQLite3' 'UI imports the SymbolStore adapter or 
 check Sources/Syntax 'SymbolStore|SQLite3' 'Syntax imports the SymbolStore adapter or SQLite'
 check Sources/Core 'Syntax|SwiftTreeSitter|TreeSitter[A-Za-z]*' 'Core imports the Syntax adapter or tree-sitter'
 check Sources/UI   'Syntax|SwiftTreeSitter|TreeSitter[A-Za-z]*' 'UI imports the Syntax adapter or tree-sitter'
+check Sources/Core 'Diagrams|WebKit' 'Core imports the Diagrams adapter or WebKit'
+check Sources/UI   'Diagrams|WebKit' 'UI imports the Diagrams adapter or WebKit'
+check Sources/Diagrams 'SwiftUI|Git|UI|Hosting|FileSystem|Syntax|SymbolStore|SQLite3|SwiftTreeSitter|TreeSitter[A-Za-z]*' 'Diagrams imports UI or another adapter'
+for dir in Sources/Git Sources/Hosting Sources/FileSystem Sources/Syntax Sources/SymbolStore; do
+    check "$dir" 'Diagrams|WebKit' 'adapter imports the Diagrams adapter or WebKit'
+done
 
 # Тема: в UI цвета берутся только из дизайн-токенов (NSColor.theme / Color.theme).
 # Литералы и системные цвета допустимы лишь в Sources/UI/Theme, который переводит палитру темы в цвета платформы.
