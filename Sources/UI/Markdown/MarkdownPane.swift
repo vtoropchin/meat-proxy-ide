@@ -14,6 +14,10 @@ final class MarkdownPane: NSView, EditorTabContent {
     private var appliedMode: MarkdownViewMode?
     /// Исходник менялся, пока предпросмотр был скрыт.
     private var isStale = true
+    /// Ведёт предпросмотр: его крутил пользователь, исходник идёт следом. TextKit 2 уточняет высоты
+    /// и сдвигает исходник ещё и позже — этот сдвиг предпросмотр двигать не должен. Ведущим снова
+    /// становится исходник, когда его крутят, в нём перемещают курсор или правят текст.
+    private var previewLeads = false
 
     init(
         editor: EditorPane, mode: MarkdownViewModeModel, session: EditorSession,
@@ -37,6 +41,7 @@ final class MarkdownPane: NSView, EditorTabContent {
             }
         }
         preview.didRender = { [weak self] in self?.syncScroll() }
+        preview.didScroll = { [weak self] in self?.syncSourceScroll() }
 
         split.translatesAutoresizingMaskIntoConstraints = false
         addSubview(split)
@@ -58,6 +63,13 @@ final class MarkdownPane: NSView, EditorTabContent {
         clip.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(
             self, selector: #selector(sourceDidScroll), name: NSView.boundsDidChangeNotification, object: clip)
+        for name in [NSScrollView.willStartLiveScrollNotification, NSScrollView.didLiveScrollNotification] {
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(sourceTakesLead), name: name, object: editor.sourceScrollView)
+        }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(sourceTakesLead), name: NSTextView.didChangeSelectionNotification,
+            object: editor.textView)
         apply(mode.mode)
     }
 
@@ -120,17 +132,46 @@ final class MarkdownPane: NSView, EditorTabContent {
     }
 
     @objc private func sourceDidScroll() {
+        // Page Up/Down прокручивает исходник, не двигая курсор.
+        if previewLeads, window?.firstResponder === editor.textView, NSApp.currentEvent?.type == .keyDown {
+            previewLeads = false
+        }
+        syncScroll()
+    }
+
+    /// `didLiveScroll` приходит уже после сдвига, поэтому предпросмотр догоняет здесь.
+    @objc private func sourceTakesLead() {
+        guard previewLeads else { return }
+        previewLeads = false
         syncScroll()
     }
 
     /// Split: та же доля прокрутки, что у исходника.
     private func syncScroll() {
-        guard appliedMode == .split else { return }
+        guard appliedMode == .split, !previewLeads else { return }
         let clip = editor.sourceScrollView.contentView
         let y = ScrollProportion.offset(
             of: clip.bounds.minY, content: editor.textView.frame.height, viewport: clip.bounds.height,
             targetContent: preview.contentHeight, targetViewport: preview.scrollView.contentView.bounds.height)
-        preview.scroll(toY: y)
+        preview.follow(toY: y)
+    }
+
+    /// Split: исходник идёт за предпросмотром, который крутит пользователь.
+    private func syncSourceScroll() {
+        guard appliedMode == .split else { return }
+        previewLeads = true
+        let clip = editor.sourceScrollView.contentView
+        let previewClip = preview.scrollView.contentView
+        let content = preview.contentHeight
+        // Второй проход — по высоте, уточнённой раскладкой нового места.
+        for _ in 0..<2 {
+            let y = ScrollProportion.offset(
+                of: previewClip.bounds.minY, content: content, viewport: previewClip.bounds.height,
+                targetContent: editor.textView.frame.height, targetViewport: clip.bounds.height)
+            clip.scroll(to: NSPoint(x: clip.bounds.minX, y: y))
+            editor.textView.textLayoutManager?.textViewportLayoutController.layoutViewport()
+        }
+        editor.sourceScrollView.reflectScrolledClipView(clip)
     }
 
     /// Команды редактора, доступные и из предпросмотра (Show Diff).
