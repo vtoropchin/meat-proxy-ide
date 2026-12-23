@@ -55,6 +55,8 @@ app: arch-check l10n-check
 	cp Support/Info.plist "$(APP_BUNDLE)/Contents/Info.plist"
 	cp Support/AppIcon.icns "$(APP_BUNDLE)/Contents/Resources/AppIcon.icns"
 	cp LICENSE THIRD-PARTY-NOTICES.md "$(APP_BUNDLE)/Contents/Resources/"
+	# Движок схем предпросмотра Markdown (Support/Mermaid/README.md).
+	cp Support/Mermaid/mermaid.min.js "$(APP_BUNDLE)/Contents/Resources/"
 	# Каталоги строк → <язык>.lproj/<таблица>.strings (и .stringsdict для plural) в Resources бандла.
 	for catalog in Support/Localization/*.xcstrings; do \
 		[ -e "$$catalog" ] || continue; \

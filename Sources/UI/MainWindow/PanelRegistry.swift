@@ -45,6 +45,8 @@ public final class ProjectContext {
     public let editor: EditorSession
     /// Режим Markdown-вкладок: один на приложение (Main), по умолчанию — свой у окна.
     public let markdownViewMode: MarkdownViewModeModel
+    /// Схемы предпросмотра Markdown, общие для окон; `nil` — блоки mermaid показываются кодом.
+    public let diagrams: DiagramLibrary?
     /// Режим списков изменённых файлов (дерево / плоский), общий для всех списков и окон.
     public let commitFileListMode: CommitFileListViewModeModel
     /// Настройки push (защищённые ветки, выбор тегов): общие для всех окон и Settings ▸ Git.
@@ -85,8 +87,9 @@ public final class ProjectContext {
         markdownViewMode: MarkdownViewModeModel? = nil, commitFileListMode: CommitFileListViewModeModel? = nil,
         webBrowsers: (any WebBrowserOpening)? = nil, pushSettings: PushSettingsModel? = nil,
         symbols: SymbolIndex? = nil, fileOperating: (any FileOperating)? = nil,
-        commitMessageHistory: (any CommitMessageHistoryStore)? = nil
+        commitMessageHistory: (any CommitMessageHistoryStore)? = nil, diagrams: DiagramLibrary? = nil
     ) {
+        self.diagrams = diagrams
         self.commitMessageHistory = commitMessageHistory ?? InMemoryCommitMessageHistoryStore()
         self.project = project
         self.fileOperating = fileOperating

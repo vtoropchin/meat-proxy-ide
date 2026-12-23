@@ -1,5 +1,6 @@
 import AppKit
 import Core
+import Diagrams
 import FileSystem
 import Git
 import Syntax
@@ -59,6 +60,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         projectEnvironment.markdownViewMode = MarkdownViewModeModel(store: UserDefaultsMarkdownViewModeStore())
         projectEnvironment.commitFileListMode = CommitFileListViewModeModel(store: UserDefaultsCommitFileListViewModeStore())
         projectEnvironment.commitMessageHistory = UserDefaultsCommitMessageHistoryStore()
+        // Схемы mermaid: web view создаётся при первой схеме, mermaid.js кладёт `make app`.
+        projectEnvironment.diagrams = DiagramLibrary(
+            renderer: MermaidRenderer(scriptURL: Bundle.main.url(forResource: "mermaid.min", withExtension: "js")))
         projectEnvironment.pushSettings = pushSettings
         let webBrowsers = WorkspaceWebBrowsers()
         projectEnvironment.webBrowsers = webBrowsers

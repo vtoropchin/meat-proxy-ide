@@ -19,6 +19,7 @@
 - Разрешение конфликтов merge и rebase; «Ask Agent» передаёт конфликт агенту (по умолчанию `claude`).
 - Pull request на GitHub и merge request на GitLab, включая self-hosted: создание, список, статус CI, локальный дифф.
 - Редактор с подсветкой tree-sitter для PHP, TypeScript, JavaScript, HTML, CSS, Rust, Go, Python, Swift, SQL, YAML, Markdown, Bash и `.env`.
+- Предпросмотр Markdown и разделённый вид; блоки кода `mermaid` рисуются схемами.
 - Дерево проекта, поиск файлов, Find in Files, встроенный терминал.
 - Интерфейс на английском и русском: язык системный или выбирается в Settings (⌘,).
 

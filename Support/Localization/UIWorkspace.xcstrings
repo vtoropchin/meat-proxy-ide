@@ -761,6 +761,61 @@
         }
       }
     },
+    "Diagram is too large to show": {
+      "comment": "Markdown preview",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Схема слишком велика для показа"
+          }
+        }
+      }
+    },
+    "Diagram rendering timed out": {
+      "comment": "Markdown preview",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Время рисования схемы истекло"
+          }
+        }
+      }
+    },
+    "Diagram syntax error: %@": {
+      "comment": "Markdown preview; %@ is the parser message",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ошибка в схеме: %@"
+          }
+        }
+      }
+    },
+    "Diagram text is too long": {
+      "comment": "Markdown preview",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Текст схемы слишком длинный"
+          }
+        }
+      }
+    },
+    "Diagrams cannot be drawn": {
+      "comment": "Markdown preview; the renderer is unavailable",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рисование схем недоступно"
+          }
+        }
+      }
+    },
     "Directory:": {
       "comment": "Clone sheet field label",
       "localizations": {
@@ -1307,6 +1362,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Учитывать регистр"
+          }
+        }
+      }
+    },
+    "Mermaid diagram": {
+      "comment": "Accessibility label",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Схема Mermaid"
           }
         }
       }
@@ -2304,6 +2370,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "В папку:"
+          }
+        }
+      }
+    },
+    "Too many diagrams in the document": {
+      "comment": "Markdown preview",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В документе слишком много схем"
           }
         }
       }

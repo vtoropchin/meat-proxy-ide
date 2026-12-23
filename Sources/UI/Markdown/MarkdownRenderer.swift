@@ -12,6 +12,24 @@ struct MarkdownSource: Sendable {
         attributed = (try? AttributedString(markdown: markdown, options: options)) ?? AttributedString(markdown)
     }
 
+    /// Блоки схем в порядке документа.
+    var diagrams: [MarkdownDiagram] {
+        var result: [MarkdownDiagram] = []
+        for run in attributed.runs {
+            guard let component = run.presentationIntent?.components.first,
+                case .codeBlock(let hint) = component.kind, DiagramSource.isDiagram(languageHint: hint)
+            else { continue }
+            var text = String(attributed[run.range].characters)
+            if result.last?.identity == component.identity {
+                result[result.count - 1].text += text
+            } else {
+                if text.hasSuffix("\n") { text.removeLast() }
+                result.append(MarkdownDiagram(identity: component.identity, text: text))
+            }
+        }
+        return result
+    }
+
     /// Адреса картинок в порядке появления, без повторов.
     var imageDestinations: [String] {
         var seen: Set<String> = []
@@ -20,6 +38,13 @@ struct MarkdownSource: Sendable {
             return destination
         }
     }
+}
+
+/// Блок кода с языком mermaid.
+struct MarkdownDiagram: Equatable {
+    /// `identity` блока в `presentationIntent`.
+    let identity: Int
+    var text: String
 }
 
 /// Оформленный документ: текст для `NSTextView` и позиции заголовков для якорей.
@@ -40,6 +65,9 @@ struct MarkdownRenderer {
 
     /// Картинки по адресу из документа; остальные показываются как alt-текст.
     var images: [String: NSImage] = [:]
+    /// Схемы по `identity` блока кода; блок без записи выводится кодом.
+    var diagrams: [Int: DiagramBlockState] = [:]
+    private var diagramSlots: [Int: Int] = [:]
 
     private let output = NSMutableAttributedString()
     private var anchors: [String: Int] = [:]
@@ -57,6 +85,7 @@ struct MarkdownRenderer {
     }
 
     mutating func render(_ source: MarkdownSource) -> MarkdownRendering {
+        for (slot, diagram) in source.diagrams.enumerated() { diagramSlots[diagram.identity] = slot }
         var intent: PresentationIntent?
         var runs: [AttributedString.Runs.Run] = []
         var started = false
@@ -310,8 +339,43 @@ struct MarkdownRenderer {
             .font: Self.codeFont(size: Self.bodySize - 1), .foregroundColor: NSColor.theme(.textPrimary),
             .paragraphStyle: paragraph,
         ]
-        output.append(NSAttributedString(string: text + "\n", attributes: attributes))
+        let start = output.length
+        if case .image(let image) = diagrams[identity] {
+            appendDiagram(image, outer: outer)
+        } else {
+            output.append(NSAttributedString(string: text + "\n", attributes: attributes))
+            if case .failed(let reason) = diagrams[identity] { appendReason(reason, outer: outer) }
+        }
         appendGap(outer)
+        if let slot = diagramSlots[identity] {
+            output.addAttribute(.diagramSlot, value: slot, range: NSRange(location: start, length: output.length - start))
+        }
+    }
+
+    private func appendDiagram(_ image: NSImage, outer: [NSTextBlock]) {
+        let attachment = NSTextAttachment()
+        attachment.attachmentCell = DiagramAttachmentCell(diagram: image)
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.textBlocks = outer
+        let string = NSMutableAttributedString(attachment: attachment)
+        string.append(NSAttributedString(string: "\n"))
+        string.addAttributes(
+            [.font: NSFont.systemFont(ofSize: Self.bodySize), .paragraphStyle: paragraph],
+            range: NSRange(location: 0, length: string.length))
+        output.append(string)
+    }
+
+    private func appendReason(_ reason: String, outer: [NSTextBlock]) {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.textBlocks = outer
+        paragraph.paragraphSpacingBefore = 4
+        output.append(
+            NSAttributedString(
+                string: reason + "\n",
+                attributes: [
+                    .font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.theme(.statusWarning),
+                    .paragraphStyle: paragraph,
+                ]))
     }
 
     private func appendRule(_ outer: [NSTextBlock]) {
