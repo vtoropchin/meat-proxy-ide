@@ -77,6 +77,7 @@ public final class CommandController: NSObject, NSMenuItemValidation {
                     let item = makeItem(for: command, appName: appName)
                     guard let name = command.spec.menu?.submenu else {
                         submenu.addItem(item)
+                        Self.plusAlias(of: item).map(submenu.addItem)
                         continue
                     }
                     if let menu = nested[name] {
@@ -137,6 +138,15 @@ public final class CommandController: NSObject, NSMenuItemValidation {
             break
         }
         return item
+    }
+
+    /// «+» набирают с ⇧, а меню сравнивает символ: скрытый двойник принимает ту же клавишу без ⇧ (⌘=).
+    private static func plusAlias(of item: NSMenuItem) -> NSMenuItem? {
+        guard item.keyEquivalent == "+", let alias = item.copy() as? NSMenuItem else { return nil }
+        alias.keyEquivalent = "="
+        alias.isHidden = true
+        alias.allowsKeyEquivalentWhenHidden = true
+        return alias
     }
 
     // MARK: Установка

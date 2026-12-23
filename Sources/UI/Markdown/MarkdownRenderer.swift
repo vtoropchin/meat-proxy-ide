@@ -358,6 +358,13 @@ struct MarkdownRenderer {
         let paragraph = NSMutableParagraphStyle()
         paragraph.textBlocks = outer
         let string = NSMutableAttributedString(attachment: attachment)
+        string.addAttributes(
+            [
+                .cursor: NSCursor.pointingHand,
+                .toolTip: String(
+                    localized: "Click to open the diagram at full size", table: "UIWorkspace",
+                    comment: "Markdown preview; diagram tooltip"),
+            ], range: NSRange(location: 0, length: string.length))
         string.append(NSAttributedString(string: "\n"))
         string.addAttributes(
             [.font: NSFont.systemFont(ofSize: Self.bodySize), .paragraphStyle: paragraph],

@@ -4,6 +4,8 @@ extension CommandID {
     public static let markdownSource: CommandID = "markdownSource"
     public static let markdownSplit: CommandID = "markdownSplit"
     public static let markdownPreview: CommandID = "markdownPreview"
+    public static let diagramZoomIn: CommandID = "diagramZoomIn"
+    public static let diagramZoomOut: CommandID = "diagramZoomOut"
 }
 
 extension Command {
@@ -19,5 +21,21 @@ extension Command {
                 isEnabled: { $0.context.editor.selectedPath.map(MarkdownFile.matches) == true },
                 perform: { $0.context.markdownViewMode.select(mode) })
         }
+    }
+
+    /// View ▸ Zoom In / Zoom Out — доступны, пока ключевое окно — окно схемы.
+    public static var diagramCommands: [Command] {
+        [
+            Command(
+                spec: CommandSpec(
+                    id: .diagramZoomIn, title: String(localized: "Zoom In", table: "UIWorkspace", comment: "Menu command"),
+                    menu: MenuPlacement(.view, group: 2, order: 100), defaultShortcut: .stroke("+", [.command])),
+                action: .responder(#selector(DiagramWindowController.diagramZoomIn(_:)))),
+            Command(
+                spec: CommandSpec(
+                    id: .diagramZoomOut, title: String(localized: "Zoom Out", table: "UIWorkspace", comment: "Menu command"),
+                    menu: MenuPlacement(.view, group: 2, order: 200), defaultShortcut: .stroke("-", [.command])),
+                action: .responder(#selector(DiagramWindowController.diagramZoomOut(_:)))),
+        ]
     }
 }
