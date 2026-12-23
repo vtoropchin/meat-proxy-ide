@@ -3881,6 +3881,8 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
 
 https://github.com/kieler/elkjs (0.12.0, EPL-2.0)
 
+The source code is available at the address above under the Eclipse Public License 2.0.
+
 ```
 # Eclipse Public License - v 2.0
 
@@ -4150,6 +4152,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
 ## EMF for GWT (inside elkjs)
 
 https://repo1.maven.org/maven2/com/genmymodel/emf/gwt (2.12.4, com.genmymodel.emf.gwt:emf-common and emf-ecore, EPL-1.0)
+
+The source code is available at the address above under the Eclipse Public License 1.0.
 
 ```
 Eclipse Public License - v 1.0
@@ -6045,6 +6049,8 @@ https://github.com/developit/web-worker (1.4.1)
 ## Xbase runtime library (inside elkjs)
 
 https://github.com/eclipse-xtext/xtext (2.36.0, EPL-2.0)
+
+The source code is available at the address above under the Eclipse Public License 2.0.
 
 ```
 # Eclipse Public License - v 2.0
