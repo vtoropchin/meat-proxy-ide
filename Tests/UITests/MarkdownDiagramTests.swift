@@ -6,7 +6,7 @@ import Testing
 
 /// Рисует «схему» размером из текста; умеет ждать разрешения.
 @MainActor
-private final class FakeDiagramRenderer: DiagramRendering {
+final class FakeDiagramRenderer: DiagramRendering {
     var calls: [(text: String, theme: DiagramTheme)] = []
     var released = 0
     var fail: [String: DiagramFailure] = [:]

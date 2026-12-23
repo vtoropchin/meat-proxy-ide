@@ -290,6 +290,34 @@ private struct Files: TextFileAccess {
         #expect(target as? EditorPane === f.pane.editor)
     }
 
+    /// Split с настоящей вкладкой: набор перерисовывает только изменённую схему, закрытие
+    /// вкладки освобождает рисовальщик.
+    @Test func splitTabDrawsDiagramsFollowsTypingAndReleasesOnClose() async throws {
+        let text = "```mermaid\nfirst\n```\n\n```mermaid\nsecond\n```\n"
+        let session = EditorSession(files: Files(files: ["a.md": Array(text.utf8)]), baseline: nil)
+        let renderer = FakeDiagramRenderer()
+        let model = MarkdownViewModeModel()
+        model.select(.split)
+        let container = EditorPanesContainer(
+            session: session, reader: NoDiffs(), markdownMode: model, diagrams: DiagramLibrary(renderer: renderer))
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 900, height: 500), styleMask: [.titled], backing: .buffered,
+            defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = container
+        await session.open("a.md")
+        await wait { renderer.texts.count == 2 }
+        let pane = try #require(container.shown as? MarkdownPane)
+        let end = (pane.editor.textView.string as NSString).range(of: "second")
+        pane.editor.textView.insertText(" edited", replacementRange: NSRange(location: NSMaxRange(end), length: 0))
+        await wait { renderer.texts.count == 3 }
+        #expect(renderer.texts == ["first", "second", "second edited"])
+        #expect(renderer.released == 0)
+        _ = await session.close("a.md", resolving: .discard)
+        await wait { renderer.released == 1 }
+        #expect(renderer.released == 1)
+    }
+
     @Test func containerWrapsOnlyMarkdownFiles() async throws {
         let session = EditorSession(files: Files(files: ["a.md": [], "b.txt": []]), baseline: nil)
         let container = EditorPanesContainer(session: session, reader: NoDiffs())
