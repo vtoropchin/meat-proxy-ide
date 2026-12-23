@@ -17,6 +17,11 @@ final class MarkdownPreviewView: NSView, NSTextViewDelegate {
     var readFile: (RepoPath, Int) async -> [UInt8]? = { _, _ in nil }
     /// Оформление заменено (после правки): прокрутку можно подстроить под исходник.
     var didRender: () -> Void = {}
+    /// Прокрутил пользователь (жест, клавиши, якорь) — не перерисовка, не смена размера и не `follow`.
+    var didScroll: () -> Void = {}
+    private var isAdjusting = false
+    private var lastTop: CGFloat = 0
+    private var laidOutSize = NSSize.zero
 
     private let path: RepoPath
     /// `nil` — блоки mermaid показываются кодом.
@@ -65,6 +70,10 @@ final class MarkdownPreviewView: NSView, NSTextViewDelegate {
             scrollView.topAnchor.constraint(equalTo: topAnchor),
             scrollView.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
+        let clip = scrollView.contentView
+        clip.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(clipBoundsDidChange), name: NSView.boundsDidChangeNotification, object: clip)
     }
 
     @available(*, unavailable)
@@ -144,7 +153,8 @@ final class MarkdownPreviewView: NSView, NSTextViewDelegate {
             if case .image(let image) = state { shownDiagrams[slot] = image } else { shownDiagrams[slot] = nil }
             var renderer = MarkdownRenderer(images: images)
             renderer.diagrams = states
-            replace(with: renderer.render(source))
+            let rendering = renderer.render(source)
+            adjusting { replace(with: rendering) }
         }
     }
 
@@ -181,6 +191,36 @@ final class MarkdownPreviewView: NSView, NSTextViewDelegate {
         hasDiagrams = false
         shownDiagrams = [:]
         diagrams?.releaseIfIdle()
+    }
+
+    @objc private func clipBoundsDidChange() {
+        let top = scrollView.contentView.bounds.minY
+        let moved = top != lastTop
+        lastTop = top
+        if moved, !isAdjusting { didScroll() }
+    }
+
+    /// Смена ширины переносит строки и сдвигает текст — это не прокрутка пользователя.
+    override func layout() {
+        adjusting {
+            super.layout()
+            let size = scrollView.contentView.bounds.size
+            guard size != laidOutSize else { return }
+            laidOutSize = size
+            _ = contentHeight
+        }
+    }
+
+    private func adjusting(_ change: () -> Void) {
+        let outer = isAdjusting
+        isAdjusting = true
+        change()
+        isAdjusting = outer
+    }
+
+    /// Прокрутка вслед за исходником: `didScroll` не вызывается.
+    func follow(toY y: CGFloat) {
+        adjusting { scroll(toY: y) }
     }
 
     /// Замена кода картинкой: видимый текст остаётся на месте, прокрутка исходника не нужна.
@@ -226,8 +266,10 @@ final class MarkdownPreviewView: NSView, NSTextViewDelegate {
     private func apply(_ rendering: MarkdownRendering) {
         let origin = scrollView.contentView.bounds.origin
         anchors = rendering.anchors
-        textView.textStorage?.setAttributedString(rendering.text)
-        scroll(toY: origin.y)
+        adjusting {
+            textView.textStorage?.setAttributedString(rendering.text)
+            scroll(toY: origin.y)
+        }
         didRender()
     }
 

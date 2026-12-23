@@ -284,6 +284,88 @@ private struct Files: TextFileAccess {
         #expect(f.pane.preview.scrollView.contentView.bounds.minY > 0)
     }
 
+    private func ratio(_ clip: NSClipView, content: CGFloat) -> CGFloat {
+        clip.bounds.minY / max(content - clip.bounds.height, 1)
+    }
+
+    /// Длинный документ с заголовками, кодом и эмодзи: высоты строк слева и справа разные.
+    private func scrollFixture() async throws -> Fixture {
+        let text = (1...150).map { "## Heading \($0) 📦\n\nparagraph \($0)\n\n```\ncode \($0)\n```\n" }.joined(separator: "\n")
+        let f = try await fixture(text: text)
+        await wait { f.pane.preview.textView.string.contains("paragraph 150") }
+        return f
+    }
+
+    @Test func syncsSourceScrollWithPreview() async throws {
+        let f = try await scrollFixture()
+        let source = f.pane.editor.sourceScrollView.contentView
+        let preview = f.pane.preview.scrollView.contentView
+        let left = source.bounds.minX
+        for part in [0.25, 0.5, 0.9, 0.4] {
+            let target = (f.pane.preview.contentHeight - preview.bounds.height) * part
+            preview.scroll(to: NSPoint(x: 0, y: target))
+            // Панель, которую крутят, не сдвигается ответной синхронизацией — и позже тоже.
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(abs(preview.bounds.minY - target) < 1, "\(part): \(preview.bounds.minY) != \(target)")
+            let actual = ratio(source, content: f.pane.editor.textView.frame.height)
+            #expect(abs(actual - part) < 0.05, "\(part): \(actual)")
+        }
+        #expect(source.bounds.minX == left)
+        preview.scroll(to: .zero)
+        #expect(source.bounds.minY <= 0.5)
+    }
+
+    @Test func scrollingSourceIsNotPulledBackByPreview() async throws {
+        let f = try await scrollFixture()
+        let source = f.pane.editor.sourceScrollView.contentView
+        let preview = f.pane.preview.scrollView.contentView
+        preview.scroll(to: NSPoint(x: 0, y: 3000))
+        // Пользователь начал крутить исходник.
+        NotificationCenter.default.post(
+            name: NSScrollView.willStartLiveScrollNotification, object: f.pane.editor.sourceScrollView)
+        defer {
+            NotificationCenter.default.post(
+                name: NSScrollView.didEndLiveScrollNotification, object: f.pane.editor.sourceScrollView)
+        }
+        let start = source.bounds.minY
+        for step in 1...8 {
+            let y = start - CGFloat(step) * 60
+            source.scroll(to: NSPoint(x: source.bounds.minX, y: y))
+            try await Task.sleep(for: .milliseconds(100))
+            // TextKit 2 уточняет высоты строк выше и сам сдвигает текст на строку-другую.
+            #expect(abs(source.bounds.minY - y) < 40, "\(source.bounds.minY) != \(y)")
+            let expected = ratio(source, content: f.pane.editor.textView.frame.height)
+            let actual = ratio(preview, content: f.pane.preview.contentHeight)
+            #expect(abs(actual - expected) < 0.05, "\(actual) != \(expected)")
+        }
+    }
+
+    /// Переход курсора в исходнике после прокрутки предпросмотра возвращает ведущую роль исходнику.
+    @Test func caretMoveInSourceBringsPreviewBack() async throws {
+        let f = try await scrollFixture()
+        let preview = f.pane.preview.scrollView.contentView
+        preview.scroll(to: NSPoint(x: 0, y: 6000))
+        try await Task.sleep(for: .milliseconds(100))
+        let text = f.pane.editor.textView
+        text.setSelectedRange(NSRange(location: 0, length: 0))
+        text.scrollRangeToVisible(NSRange(location: 0, length: 0))
+        await wait { preview.bounds.minY < 100 }
+        #expect(preview.bounds.minY < 100, "\(preview.bounds.minY)")
+    }
+
+    @Test func rerenderAndResizeDoNotScrollTheSource() async throws {
+        let f = try await scrollFixture()
+        let source = f.pane.editor.sourceScrollView.contentView
+        source.scroll(to: NSPoint(x: source.bounds.minX, y: 1500))
+        await f.pane.preview.show("# Short\n")
+        #expect(abs(source.bounds.minY - 1500) < 1, "\(source.bounds.minY)")
+        await f.pane.preview.show(f.pane.editor.textView.string)
+        f.pane.split.moveDivider(to: 550)
+        f.pane.split.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(abs(source.bounds.minY - 1500) < 1, "\(source.bounds.minY)")
+    }
+
     @Test func showDiffIsReachableFromPreview() async throws {
         let f = try await fixture(.preview)
         let target = f.pane.supplementalTarget(forAction: #selector(EditorPane.showDiff(_:)), sender: nil)
